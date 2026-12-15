@@ -1069,8 +1069,8 @@ EOF
   const { VEHICLE_CATALOG } = await import("../web/js/models/vehicles.js");
   const { evaluateEURegulation1230Maneuverability } = await import("../web/js/engine/collisions.js");
 
-  const vTruck = VEHICLE_CATALOG.renault_t_4x2_sko;
-  const vBus = VEHICLE_CATALOG.coach_bus_15m;
+  const vTruck = VEHICLE_CATALOG.daf_xf_4x2_eu;
+  const vBus = VEHICLE_CATALOG.city_bus_12m;
 
   const resTruck = evaluateEURegulation1230Maneuverability(vTruck);
   const resBus = evaluateEURegulation1230Maneuverability(vBus);
@@ -1078,11 +1078,18 @@ EOF
   const truckPass = resTruck.compliant && resTruck.tailSwingMeasuredM <= 0.80 && resTruck.rInnerMeasuredM >= 5.30 && resTruck.rOuterMeasuredM <= 12.50;
   const busPass = resBus.compliant && resBus.tailSwingMeasuredM <= 1.20 && resBus.rInnerMeasuredM >= 5.30 && resBus.rOuterMeasuredM <= 12.50;
 
+  // Los 5 perfiles cuya pared lateral invade 5,30 m deben ser rechazados (C-01)
+  const nonCompliantIds = ["renault_t_4x2_sko", "scania_r_sko", "coach_bus_15m", "spain_autobus_rigido_a", "generic_schlepp_1650"];
+  const allRejected = nonCompliantIds.every((id) => {
+    const r = evaluateEURegulation1230Maneuverability(VEHICLE_CATALOG[id]);
+    return r.compliant === false && r.rInnerPass === false && r.rInnerMeasuredM < 5.30;
+  });
+
   assertCondition(
     "TEST-25",
-    `Verificación reglamentaria completa Reglamento (UE) 1230/2012 / 2021/535 Anexo XIII (VAL-01)`,
-    truckPass && busPass,
-    `Camión articulado: tail swing=${resTruck.tailSwingMeasuredM} m (<=0.80), R_int=${resTruck.rInnerMeasuredM} m (>=5.30), R_ext=${resTruck.rOuterMeasuredM} m (<=12.50) | Autocar 15m: tail swing=${resBus.tailSwingMeasuredM} m (<=1.20)`
+    `Verificación reglamentaria completa Reglamento (UE) 1230/2012 / 2021/535 Anexo XIII (VAL-01, C-01)`,
+    truckPass && busPass && allRejected,
+    `Articulado DAF: tail=${resTruck.tailSwingMeasuredM} m (<=0.80), R_int=${resTruck.rInnerMeasuredM} m (>=5.30), R_ext=${resTruck.rOuterMeasuredM} m (<=12.50) | Bus 12m: tail=${resBus.tailSwingMeasuredM} m (<=1.20), R_int=${resBus.rInnerMeasuredM} m | 5 infractores rechazados=${allRejected}`
   );
 }
 
@@ -2511,6 +2518,166 @@ let simTrackingForRateTest = null;
     "Enlace de cúspide fillet con desvío angular inicial 30° alcanza el destino exacto (C-14)",
     errCusp < 0.05,
     `err=${errCusp.toFixed(4)} m (<0.05 m)`
+  );
+}
+
+// ============================================================================
+// TEST-56: Precisión analítica de radio interior UE 1230/2012 (C-01)
+// ============================================================================
+{
+  const { evaluateEURegulation1230Maneuverability } = await import("../web/js/engine/collisions.js");
+  const { computeEffectiveTrailerWheelbase } = await import("../web/js/models/vehicles.js");
+  const v = VEHICLE_CATALOG.renault_t_4x2_sko;
+  const res = evaluateEURegulation1230Maneuverability(v, { stepSizeM: 0.05, arcStepDeg: 0.25 });
+  const xf = v.tractor.wheelbase + v.tractor.frontOverhang;
+  const Rref = Math.sqrt(12.5 * 12.5 - xf * xf) - v.tractor.width / 2;
+  const Rhitch = Math.hypot(Rref, v.tractor.hitchOffset);
+  const Leff = computeEffectiveTrailerWheelbase(v.trailer);
+  const RtInf = Math.sqrt(Math.max(0.1, Rhitch * Rhitch - Leff * Leff));
+  const rInnerExact = RtInf - v.trailer.width / 2;
+  const errM = Math.abs(res.rInnerMeasuredM - rInnerExact);
+
+  assertCondition(
+    "TEST-56",
+    "evaluateEURegulation1230Maneuverability mide pared lateral interior con precisión analítica (C-01)",
+    res.compliant === false && errM <= 0.003,
+    `rInner=${res.rInnerMeasuredM} m, exact=${rInnerExact.toFixed(4)} m, err=${(errM * 1000).toFixed(2)} mm, compliant=${res.compliant}`
+  );
+}
+
+// ============================================================================
+// TEST-57: polygonToArcDistance en cruces 0/2π, end<start y vértices interiores (C-03)
+// ============================================================================
+{
+  const { polygonToArcDistance, getObstacleVertices } = await import("../web/js/engine/collisions.js");
+  const boxWest = [[-12, -1], [-8, -1], [-8, 1], [-12, 1]];
+  const dWrap = polygonToArcDistance(boxWest, 0, 0, 10, (350 * Math.PI) / 180, (10 * Math.PI) / 180);
+  const dRev = polygonToArcDistance(boxWest, 0, 0, 10, (45 * Math.PI) / 180, (-45 * Math.PI) / 180);
+  const exactRev = Math.hypot(10 * Math.cos(Math.PI / 4) - (-8), 10 * Math.sin(Math.PI / 4) - 1);
+
+  const boxInside = [[0, -3], [9.5, -3], [9.5, 3], [0, 3]];
+  const dInside = polygonToArcDistance(boxInside, 0, 0, 10, (-45 * Math.PI) / 180, (45 * Math.PI) / 180);
+  const exactInside = 10 - Math.hypot(9.5, 3);
+
+  const cteBox = [[0, -4], [11.2, -4], [11.2, 4], [0, 4]];
+  const dCte = polygonToArcDistance(cteBox, 0, 0, 12, (-45 * Math.PI) / 180, (45 * Math.PI) / 180);
+  const exactCte = 12 - Math.hypot(11.2, 4);
+
+  const arcVerts = getObstacleVertices({ shape: "arc_curb", x: 0, y: 0, radius: 10, startAngleDeg: 350, endAngleDeg: 10 });
+  const vertsOnEast = arcVerts.every(([vx]) => vx > 9.0);
+
+  assertCondition(
+    "TEST-57",
+    "polygonToArcDistance y getObstacleVertices exactos en 0/2π, end<start e interior cóncavo (C-03)",
+    !dWrap.intersects && Math.abs(dWrap.distance - 17.863) < 0.01 &&
+    !dRev.intersects && Math.abs(dRev.distance - exactRev) < 1e-6 &&
+    Math.abs(dInside.distance - exactInside) < 1e-6 &&
+    Math.abs(dCte.distance - exactCte) < 1e-6 &&
+    vertsOnEast,
+    `wrap=${dWrap.distance.toFixed(3)} m, rev=${dRev.distance.toFixed(3)} m (exact=${exactRev.toFixed(3)}), inside=${dInside.distance.toFixed(4)} m, cte=${dCte.distance.toFixed(4)} m`
+  );
+}
+
+// ============================================================================
+// TEST-58: Autocolisión cabina-semirremolque operativa con wb/fo/w (C-05)
+// ============================================================================
+{
+  const { evaluateObstacleInterferences } = await import("../web/js/engine/collisions.js");
+  const { buildCompleteSimulationResult } = await import("../web/js/engine/envelope.js");
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  v.tractor.wheelbase = 3.20;
+  const simRes = buildCompleteSimulationResult(v, {
+    startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 105 },
+    segments: [{ type: "arc", radius: 6.0, angle: 40, direction: -1 }]
+  }, { straightStepM: 0.10, arcStepDeg: 1.0 });
+  const colRes = evaluateObstacleInterferences(simRes, [], { safetyMargin: 0.30 });
+  const hasSelf = colRes.obstacleReports.some((r) => r.obstacleId === "__self_collision__");
+
+  assertCondition(
+    "TEST-58",
+    "Autocolisión cabina-semirremolque detectada sobre buildCompleteSimulationResult (C-05)",
+    hasSelf && colRes.globalStatus === "COLLISION",
+    `hasSelf=${hasSelf}, globalStatus=${colRes.globalStatus}`
+  );
+}
+
+// ============================================================================
+// TEST-59: Precisión interior de envolvente y ausencia de falso positivo CCD (C-10)
+// ============================================================================
+{
+  const { evaluateObstacleInterferences } = await import("../web/js/engine/collisions.js");
+  const { computeSweptEnvelope } = await import("../web/js/engine/envelope.js");
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  const R = 14.0;
+  // 1) Envolvente circular a paso estándar fino (0.25°): invasión interior <= 15 mm
+  const simFine = simulateManeuver(v, {
+    startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 0 },
+    segments: [{ type: "arc", radius: R, angle: 360, direction: 1 }]
+  }, { straightStep: 0.05, arcStepDeg: 0.25 });
+  const env = computeSweptEnvelope(simFine.states, v, 0.0);
+  // Radio interior analítico mínimo del remolque en régimen estacionario
+  const { computeEffectiveTrailerWheelbase } = await import("../web/js/models/vehicles.js");
+  const Rh = Math.hypot(R, v.tractor.hitchOffset);
+  const Leff = computeEffectiveTrailerWheelbase(v.trailer);
+  const Rt = Math.sqrt(Rh * Rh - Leff * Leff);
+  const rInnerExact = Rt - v.trailer.width / 2;
+  // En giro completo de 360°, el borde interior es el hueco envelopeHoles[0]
+  const innerRing = (env.envelopeHoles && env.envelopeHoles.length > 0) ? env.envelopeHoles[0] : env.envelopePolygon;
+  const rEnvMin = Math.min(...innerRing.map(([px, py]) => Math.hypot(px, py - R)));
+  const innerInvasionMm = Math.abs(rInnerExact - rEnvMin) * 1000;
+
+  // 2) Bolardo interior libre a 0.035 m en paso grueso arcStepDeg=1.0° (CCD sin falso positivo, C-10)
+  const sim = simulateManeuver(v, {
+    startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 0 },
+    segments: [{ type: "arc", radius: R, angle: 360, direction: 1 }]
+  }, { straightStep: 0.10, arcStepDeg: 1.0 });
+  const bollardAngle = 250 * Math.PI / 180;
+  const rBollard = rInnerExact - 0.035 - 0.5;
+  const obsBollard = [{
+    id: "bollard_in",
+    name: "Bolardo interior libre",
+    type: "fixed",
+    shape: "circle",
+    x: rBollard * Math.cos(bollardAngle),
+    y: R + rBollard * Math.sin(bollardAngle),
+    radius: 0.5
+  }];
+  const colBollard = evaluateObstacleInterferences(sim, obsBollard, { safetyMargin: 0.02, enableCCD: true });
+
+  assertCondition(
+    "TEST-59",
+    "Envolvente con invasión interior <= 15 mm y CCD sin falso positivo a 1.0° (C-10)",
+    innerInvasionMm <= 15.0 && colBollard.globalStatus === "CLEAR" && colBollard.minClearanceM >= 0.025,
+    `innerInvasion=${innerInvasionMm.toFixed(2)} mm (<=15 mm), ccdStatus=${colBollard.globalStatus}, minClear=${colBollard.minClearanceM} m`
+  );
+}
+
+// ============================================================================
+// TEST-60: buildAllOBBs multicuerpo exacto y respaldo states[] en colisiones (C-11, C-16)
+// ============================================================================
+{
+  const { buildAllOBBs } = await import("../web/js/engine/envelope.js");
+  const { evaluateObstacleInterferences } = await import("../web/js/engine/collisions.js");
+  const rt = VEHICLE_CATALOG.road_train_1875;
+  const simRT = simulateManeuver(rt, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.5, direction: 1 }] });
+  const obbsRT = buildAllOBBs(simRT.states, rt, 0.0);
+  const dollyLen = obbsRT[1].lFront + obbsRT[1].lRear;
+
+  const ems = VEHICLE_CATALOG.ems_megatruck_2525;
+  const simEMS = simulateManeuver(ems, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.5, direction: 1 }] });
+  const obbsEMS = buildAllOBBs(simEMS.states, ems, 0.0);
+  const secLen = obbsEMS[2].lFront + obbsEMS[2].lRear;
+
+  // Respaldo sobre states[] crudo sin .summary
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  const simBad = simulateManeuver(v, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "arc", radius: 3.0, angle: 30, direction: 1 }] });
+  const colRaw = evaluateObstacleInterferences(simBad.states, [{ id: "far", shape: "circle", x: 100, y: 100, radius: 1 }], { safetyMargin: 0.30 });
+
+  assertCondition(
+    "TEST-60",
+    "buildAllOBBs multicuerpo sin cajas fantasma y respaldo states[] en colisiones (C-11, C-16)",
+    Math.abs(dollyLen - 2.50) < 1e-6 && Math.abs(secLen - 10.10) < 1e-6 && colRaw.kinematicInvalid === true && colRaw.globalStatus === "NOT_EVALUABLE",
+    `dollyLen=${dollyLen.toFixed(2)} m (2.50), emsSecLen=${secLen.toFixed(2)} m (10.10), rawKinematicInvalid=${colRaw.kinematicInvalid}, status=${colRaw.globalStatus}`
   );
 }
 

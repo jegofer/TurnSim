@@ -250,32 +250,40 @@ export function polygonToCircleDistance(poly, cx, cy, radius) {
   };
 }
 
+function normalizeArcSpan(startAngleRad, endAngleRad) {
+  const TWO_PI = 2 * Math.PI;
+  if (Math.abs(endAngleRad - startAngleRad) >= TWO_PI - 1e-9) {
+    return { sRad: startAngleRad, eRad: startAngleRad + TWO_PI, deltaRad: TWO_PI, midRad: startAngleRad + Math.PI, isFullCircle: true };
+  }
+  let sRad, eRad;
+  if (startAngleRad >= 0 && endAngleRad >= 0 && endAngleRad < startAngleRad) {
+    sRad = startAngleRad;
+    eRad = endAngleRad + TWO_PI;
+  } else {
+    sRad = Math.min(startAngleRad, endAngleRad);
+    eRad = Math.max(startAngleRad, endAngleRad);
+  }
+  return { sRad, eRad, deltaRad: eRad - sRad, midRad: 0.5 * (sRad + eRad), isFullCircle: false };
+}
+
 /**
- * Distancia analítica exacta entre un polígono y un bordillo en arco circular (COL-02).
+ * Distancia analítica exacta entre un polígono y un bordillo en arco circular (COL-02, C-03).
  */
 export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAngleRad) {
   if (!poly || poly.length < 3) {
     return { distance: Infinity, intersects: false, pointA: [0, 0], pointB: [cx, cy] };
   }
 
-  const isFullCircle = Math.abs(endAngleRad - startAngleRad) >= 2 * Math.PI - 1e-9;
-  const wrap2Pi = (a) => {
-    const r = a % (2 * Math.PI);
-    return r < 0 ? r + 2 * Math.PI : r;
-  };
-  const sRad = wrap2Pi(startAngleRad);
-  const eRad = wrap2Pi(endAngleRad);
+  const TWO_PI = 2 * Math.PI;
+  const { sRad, deltaRad, midRad, isFullCircle } = normalizeArcSpan(startAngleRad, endAngleRad);
   const isAngleOnArc = (ang) => {
     if (isFullCircle) return true;
-    const a = wrap2Pi(ang);
-    if (sRad <= eRad) {
-      return a >= sRad - 1e-9 && a <= eRad + 1e-9;
-    }
-    return a >= sRad - 1e-9 || a <= eRad + 1e-9;
+    const d = (((ang - sRad) % TWO_PI) + TWO_PI) % TWO_PI;
+    return d <= deltaRad + 1e-9 || (TWO_PI - d) <= 1e-9;
   };
 
-  const pStart = [cx + radius * Math.cos(startAngleRad), cy + radius * Math.sin(startAngleRad)];
-  const pEnd = [cx + radius * Math.cos(endAngleRad), cy + radius * Math.sin(endAngleRad)];
+  const pStart = [cx + radius * Math.cos(sRad), cy + radius * Math.sin(sRad)];
+  const pEnd = [cx + radius * Math.cos(sRad + deltaRad), cy + radius * Math.sin(sRad + deltaRad)];
 
   let best = { distance: Infinity, intersects: false, pointA: poly[0], pointB: pStart };
 
@@ -289,6 +297,16 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
   for (let i = 0; i < n; i++) {
     const p1 = poly[i];
     const p2 = poly[(i + 1) % n];
+
+    // Distancia radial de los vértices del polígono cuyo ángulo pertenece al arco (C-03)
+    const vx = p1[0] - cx;
+    const vy = p1[1] - cy;
+    const vRad = Math.hypot(vx, vy);
+    if (vRad > 1e-9 && isAngleOnArc(Math.atan2(vy, vx))) {
+      checkPt(Math.abs(vRad - radius), p1, [cx + radius * (vx / vRad), cy + radius * (vy / vRad)]);
+    } else if (vRad <= 1e-9) {
+      checkPt(radius, p1, pStart);
+    }
 
     // Intersección analítica exacta segmento-circunferencia ||P(t) - C||^2 = R^2
     const segDx = p2[0] - p1[0];
@@ -336,9 +354,8 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
     }
   }
 
-  // Comprobación de inclusión interior cuando el arco completo yace dentro del polígono
-  const midAngle = 0.5 * (startAngleRad + endAngleRad);
-  const pMid = [cx + radius * Math.cos(midAngle), cy + radius * Math.sin(midAngle)];
+  // Comprobación de inclusión interior usando punto medio exacto sobre el arco dirigido (C-03)
+  const pMid = [cx + radius * Math.cos(midRad), cy + radius * Math.sin(midRad)];
   if (pointInPolygon(pStart[0], pStart[1], poly) || pointInPolygon(pMid[0], pMid[1], poly)) {
     const insidePt = pointInPolygon(pStart[0], pStart[1], poly) ? pStart : pMid;
     return { distance: 0, intersects: true, pointA: insidePt, pointB: insidePt };
@@ -375,10 +392,11 @@ export function getObstacleVertices(obstacle) {
     const r = Math.max(0.5, Number(obstacle.radius || 10.0));
     const startRad = ((Number(obstacle.startAngleDeg || 0)) * Math.PI) / 180;
     const endRad = ((Number(obstacle.endAngleDeg || 360)) * Math.PI) / 180;
+    const { sRad, deltaRad } = normalizeArcSpan(startRad, endRad);
     const segments = 48;
     const pts = [];
     for (let i = 0; i <= segments; i++) {
-      const ang = startRad + ((endRad - startRad) * i) / segments;
+      const ang = sRad + (deltaRad * i) / segments;
       pts.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
     }
     return pts;
@@ -453,7 +471,9 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
     {};
 
   const kinematicInvalid =
-    Boolean(simSummary.anySteerExceeded) || Boolean(simSummary.anyArticulationExceeded);
+    Boolean(simSummary.anySteerExceeded) ||
+    Boolean(simSummary.anyArticulationExceeded) ||
+    states.some((s) => Boolean(s.exceedsMaxSteer) || Boolean(s.exceedsMaxArticulation));
 
   const obstacleReports = [];
   let globalStatus = kinematicInvalid ? "NOT_EVALUABLE" : "CLEAR";
@@ -617,6 +637,47 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
         }
       }
 
+      const evalCapsuleRefined = (polyA, polyB, capPoly) => {
+        const resCap = evalPolyToObs(capPoly);
+        if (!(resCap.intersects || resCap.distance < 0.15)) return resCap;
+        // Subdivisión rígida cuando el ángulo entre poses supera 0.30° para evitar falsos positivos en borde cóncavo (C-10)
+        const hA = Math.atan2(polyA[3][1] - polyA[0][1], polyA[3][0] - polyA[0][0]);
+        const hB = Math.atan2(polyB[3][1] - polyB[0][1], polyB[3][0] - polyB[0][0]);
+        let dH = hB - hA;
+        while (dH > Math.PI) dH -= 2 * Math.PI;
+        while (dH <= -Math.PI) dH += 2 * Math.PI;
+        if (Math.abs(dH) <= 0.005236) return resCap; // <= 0.30 deg
+
+        const subSteps = Math.min(8, Math.max(4, Math.ceil(Math.abs(dH) / 0.00436)));
+        const cxA = 0.25 * (polyA[0][0] + polyA[1][0] + polyA[2][0] + polyA[3][0]);
+        const cyA = 0.25 * (polyA[0][1] + polyA[1][1] + polyA[2][1] + polyA[3][1]);
+        const cxB = 0.25 * (polyB[0][0] + polyB[1][0] + polyB[2][0] + polyB[3][0]);
+        const cyB = 0.25 * (polyB[0][1] + polyB[1][1] + polyB[2][1] + polyB[3][1]);
+        const relVerts = polyA.map((p) => [p[0] - cxA, p[1] - cyA]);
+
+        let bestSub = { distance: Infinity, intersects: false, pointA: resCap.pointA, pointB: resCap.pointB };
+        let prevSubPoly = polyA;
+        for (let k = 1; k <= subSteps; k++) {
+          const t = k / subSteps;
+          const cxSub = cxA + t * (cxB - cxA);
+          const cySub = cyA + t * (cyB - cyA);
+          const ang = t * dH;
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+          const curSubPoly = k === subSteps
+            ? polyB
+            : relVerts.map(([rx, ry]) => [cxSub + rx * cosA - ry * sinA, cySub + rx * sinA + ry * cosA]);
+          const subCap = convexHull8([...prevSubPoly, ...curSubPoly]);
+          const subRes = evalPolyToObs(subCap);
+          if (subRes.distance < bestSub.distance) {
+            bestSub = subRes;
+          }
+          if (bestSub.intersects && bestSub.distance === 0) return bestSub;
+          prevSubPoly = curSubPoly;
+        }
+        return bestSub;
+      };
+
       if (enableCCD && i < nStates - 1 && !(intersected && minDistance === 0)) {
         const sNext = states[i + 1];
         const capAabbT = tractorCapAABBs[i];
@@ -626,7 +687,7 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
             capPoly = convexHull8([...s.tractorPolygon, ...sNext.tractorPolygon]);
             tractorCapPolys[i] = capPoly;
           }
-          const resCap = evalPolyToObs(capPoly);
+          const resCap = evalCapsuleRefined(s.tractorPolygon, sNext.tractorPolygon, capPoly);
           if (resCap.distance < minDistance) {
             minDistance = resCap.distance;
             const b = minDistance + 1e-6;
@@ -664,7 +725,7 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
               capPoly = convexHull8([...trA.polygon, ...trB.polygon]);
               if (j === 0) trailerCapPolys[i] = capPoly;
             }
-            const resCap = evalPolyToObs(capPoly);
+            const resCap = evalCapsuleRefined(trA.polygon, trB.polygon, capPoly);
             if (resCap.distance < minDistance) {
               minDistance = resCap.distance;
               const b = minDistance + 1e-6;
@@ -685,7 +746,7 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
               capPoly = convexHull8([...s.trailerPolygon, ...sNext.trailerPolygon]);
               trailerCapPolys[i] = capPoly;
             }
-            const resCap = evalPolyToObs(capPoly);
+            const resCap = evalCapsuleRefined(s.trailerPolygon, sNext.trailerPolygon, capPoly);
             if (resCap.distance < minDistance) {
               minDistance = resCap.distance;
               const b = minDistance + 1e-6;
@@ -758,12 +819,12 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
         status = "COLLISION";
         statusLabel = `Colisión geométrica (${bestPart})`;
       }
-    } else if (minDistance < safetyMargin) {
-      status = "MARGIN_VIOLATION";
-      statusLabel = `Incumple margen de seguridad (${minDistance.toFixed(2)} m < ${safetyMargin.toFixed(2)} m)`;
     } else if (kinematicInvalid) {
       status = "NOT_EVALUABLE";
       statusLabel = "No concluyente (maniobra excede límite de dirección o articulación)";
+    } else if (minDistance < safetyMargin) {
+      status = "MARGIN_VIOLATION";
+      statusLabel = `Incumple margen de seguridad (${minDistance.toFixed(2)} m < ${safetyMargin.toFixed(2)} m)`;
     }
 
     const report = {
@@ -793,47 +854,95 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
     }
   }
 
-  // Comprobación de autocolisión geométrica cabina-semirremolque en giros cerrados (H-15)
-  const tvCab = !Array.isArray(statesOrSimResult) ? statesOrSimResult?.vehicle?.tractor : null;
+  // Comprobación de autocolisión geométrica cabina-semirremolque y entre remolques (H-15, C-05)
+  const tvCab = options.vehicle?.tractor || (!Array.isArray(statesOrSimResult) ? statesOrSimResult?.vehicle?.tractor : null);
   if (tvCab && nStates > 0) {
-    const cabRearDist = Math.max(0.8, (tvCab.wheelbase || 3.8) + (tvCab.frontOverhang || 1.4) - 2.35);
-    const cabFrontDist = (tvCab.wheelbase || 3.8) + (tvCab.frontOverhang || 1.4);
-    const halfCabW = (tvCab.width || 2.55) / 2;
+    const cabWb = tvCab.wheelbase ?? tvCab.wb ?? 3.8;
+    const cabFo = tvCab.frontOverhang ?? tvCab.fo ?? 1.4;
+    const cabW = tvCab.width ?? tvCab.w ?? 2.55;
+    const cabRearDist = Math.max(0.8, cabWb + cabFo - 2.35);
+    const cabFrontDist = cabWb + cabFo;
+    const halfCabW = cabW / 2;
+    const s0 = states[0];
+    const adjDisjoint0 = [];
+    if (s0.trailers && s0.trailers.length > 1) {
+      for (let j = 0; j < s0.trailers.length - 1; j++) {
+        const pA0 = s0.trailers[j]?.polygon;
+        const pB0 = s0.trailers[j + 1]?.polygon;
+        adjDisjoint0.push(Boolean(pA0 && pB0 && !polygonToGeometryDistance(pA0, pB0, false).intersects));
+      }
+    }
+
     for (let i = 0; i < nStates; i++) {
       const s = states[i];
       const tr0Poly = s.trailers?.[0]?.polygon || s.trailerPolygon;
-      if (!tr0Poly || Math.abs(s.articulationAngleDeg || 0) <= 50) continue;
-      const cosH = Math.cos(s.heading);
-      const sinH = Math.sin(s.heading);
-      const cabPoly = [
-        [s.x + cabRearDist * cosH + halfCabW * sinH, s.y + cabRearDist * sinH - halfCabW * cosH],
-        [s.x + cabRearDist * cosH - halfCabW * sinH, s.y + cabRearDist * sinH + halfCabW * cosH],
-        [s.x + cabFrontDist * cosH - halfCabW * sinH, s.y + cabFrontDist * sinH + halfCabW * cosH],
-        [s.x + cabFrontDist * cosH + halfCabW * sinH, s.y + cabFrontDist * sinH - halfCabW * cosH]
-      ];
-      const frontBulkhead = [tr0Poly[2], tr0Poly[3]];
-      const selfRes = polygonToGeometryDistance(cabPoly, frontBulkhead, true);
-      if (selfRes.intersects) {
-        const selfReport = {
-          obstacleId: "__self_collision__",
-          name: "Autocolisión cabina-semirremolque",
-          type: "self_collision",
-          status: "COLLISION",
-          statusLabel: "Colisión estructural cabina-semirremolque",
-          part: "Cabina / Semirremolque",
-          minDistanceM: 0,
-          stepIndex: i,
-          distAlongPathM: Number((s.dist || 0).toFixed(2)),
-          pointOnVehicle: selfRes.pointA,
-          pointOnObstacle: selfRes.pointB,
-          vertices: frontBulkhead,
-          isOpen: true
-        };
-        obstacleReports.unshift(selfReport);
-        globalStatus = "COLLISION";
-        globalMinClearanceM = 0;
-        criticalInteraction = selfReport;
-        break;
+      if (tr0Poly && Math.abs(s.articulationAngleDeg || 0) > 10) {
+        const cosH = Math.cos(s.heading);
+        const sinH = Math.sin(s.heading);
+        const cabPoly = [
+          [s.x + cabRearDist * cosH + halfCabW * sinH, s.y + cabRearDist * sinH - halfCabW * cosH],
+          [s.x + cabRearDist * cosH - halfCabW * sinH, s.y + cabRearDist * sinH + halfCabW * cosH],
+          [s.x + cabFrontDist * cosH - halfCabW * sinH, s.y + cabFrontDist * sinH + halfCabW * cosH],
+          [s.x + cabFrontDist * cosH + halfCabW * sinH, s.y + cabFrontDist * sinH - halfCabW * cosH]
+        ];
+        const selfRes = polygonToGeometryDistance(cabPoly, tr0Poly, false);
+        if (selfRes.intersects) {
+          const selfReport = {
+            obstacleId: "__self_collision__",
+            name: "Autocolisión cabina-semirremolque",
+            type: "self_collision",
+            status: "COLLISION",
+            statusLabel: "Colisión estructural cabina-semirremolque",
+            part: "Cabina / Semirremolque",
+            minDistanceM: 0,
+            stepIndex: i,
+            distAlongPathM: Number((s.dist || 0).toFixed(2)),
+            pointOnVehicle: selfRes.pointA,
+            pointOnObstacle: selfRes.pointB,
+            vertices: tr0Poly,
+            isOpen: false
+          };
+          obstacleReports.unshift(selfReport);
+          globalStatus = "COLLISION";
+          globalMinClearanceM = 0;
+          criticalInteraction = selfReport;
+          break;
+        }
+      }
+
+      if (s.trailers && s.trailers.length > 1) {
+        let multiHit = false;
+        for (let j = 0; j < s.trailers.length - 1; j++) {
+          if (!adjDisjoint0[j]) continue;
+          const pA = s.trailers[j]?.polygon;
+          const pB = s.trailers[j + 1]?.polygon;
+          if (!pA || !pB) continue;
+          const trSelfRes = polygonToGeometryDistance(pA, pB, false);
+          if (trSelfRes.intersects) {
+            const selfReport = {
+              obstacleId: "__self_collision__",
+              name: "Autocolisión entre remolques",
+              type: "self_collision",
+              status: "COLLISION",
+              statusLabel: `Colisión estructural entre remolque ${j + 1} y remolque ${j + 2}`,
+              part: `Remolque ${j + 1} / Remolque ${j + 2}`,
+              minDistanceM: 0,
+              stepIndex: i,
+              distAlongPathM: Number((s.dist || 0).toFixed(2)),
+              pointOnVehicle: trSelfRes.pointA,
+              pointOnObstacle: trSelfRes.pointB,
+              vertices: pB,
+              isOpen: false
+            };
+            obstacleReports.unshift(selfReport);
+            globalStatus = "COLLISION";
+            globalMinClearanceM = 0;
+            criticalInteraction = selfReport;
+            multiHit = true;
+            break;
+          }
+        }
+        if (multiHit) break;
       }
     }
   }
@@ -1111,21 +1220,37 @@ export function evaluateEURegulation1230Maneuverability(vehicle, options = {}) {
   const steadyDistThreshold = 2 * Math.PI * Rref;
 
   for (const s of sim.states) {
-    const trPts = Array.isArray(s.trailers) && s.trailers.length > 0
-      ? s.trailers.flatMap((tr) => tr.polygon || [])
-      : (s.trailerPolygon || []);
-    const allPts = [...s.tractorPolygon, ...trPts];
+    const bodyPolys = [s.tractorPolygon];
+    if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+      for (const tr of s.trailers) {
+        if (tr.polygon) bodyPolys.push(tr.polygon);
+      }
+    } else if (s.trailerPolygon) {
+      bodyPolys.push(s.trailerPolygon);
+    }
+
     if (s.dist <= tailSwingMaxDist) {
-      for (const [, py] of allPts) {
-        const swing = -py;
-        if (swing > maxTailSwing) maxTailSwing = swing;
+      for (const poly of bodyPolys) {
+        for (const [, py] of poly) {
+          const swing = -py;
+          if (swing > maxTailSwing) maxTailSwing = swing;
+        }
       }
     }
     if (s.dist >= steadyDistThreshold) {
-      for (const [px, py] of allPts) {
-        const d = Math.hypot(px - cirCenter[0], py - cirCenter[1]);
-        if (d > maxR) maxR = d;
-        if (d < minR) minR = d;
+      for (const poly of bodyPolys) {
+        if (pointInPolygon(cirCenter[0], cirCenter[1], poly)) {
+          minR = 0;
+        }
+        const nP = poly.length;
+        for (let i = 0; i < nP; i++) {
+          const p1 = poly[i];
+          const p2 = poly[(i + 1) % nP];
+          const dVert = Math.hypot(p1[0] - cirCenter[0], p1[1] - cirCenter[1]);
+          if (dVert > maxR) maxR = dVert;
+          const resEdge = pointToSeg(cirCenter[0], cirCenter[1], p1[0], p1[1], p2[0], p2[1]);
+          if (resEdge.dist < minR) minR = resEdge.dist;
+        }
       }
     }
   }

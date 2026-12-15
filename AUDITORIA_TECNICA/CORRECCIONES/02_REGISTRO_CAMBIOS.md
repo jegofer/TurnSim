@@ -35,3 +35,19 @@
   - `tests/test_engine.mjs`:
     - Añadidos `TEST-50` a `TEST-55` cubriendo `C-02`, `C-06`, `C-07`, `C-08`, `C-09`, `C-12`, `C-13`, `C-14` y `C-18` (parte cinemática).
 
+## Fase 3 — Geometría, envolventes barridas y colisiones
+- **Archivos de código fuente y pruebas modificados:**
+  - `web/js/engine/collisions.js`:
+    - `evaluateEURegulation1230Maneuverability`: evaluación de `minR` contra todas las aristas (`pointToSeg`) y comprobación `pointInPolygon`, eliminando falsos positivos de `+1,470 m` (`C-01`).
+    - `normalizeArcSpan`, `polygonToArcDistance` y `getObstacleVertices`: parametrización canónica compartida para `0/2π` y `endDeg < startDeg`, punto medio exacto y evaluación radial de vértices interiores (`C-03`).
+    - `evaluateObstacleInterferences`: autocolisión compatible con `wb/fo/w` y `wheelbase/frontOverhang/width`, soporte de `options.vehicle`, retirada de umbral fijo `50°` y detección entre remolques adyacentes (`C-05`).
+    - `evaluateObstacleInterferences`: subdivisión rígida de cápsulas CCD cuando $\Delta\theta > 0,30^\circ$ y distancia $< 0,15\text{ m}$ para evitar falsos positivos en bordes cóncavos (`C-10`).
+    - `evaluateObstacleInterferences`: respaldo de `kinematicInvalid` sobre `states[]` crudo sin `.summary` y prioridad `NOT_EVALUABLE > MARGIN_VIOLATION` por obstáculo (`C-16`, `H-22`).
+  - `web/js/engine/envelope.js`:
+    - `buildAllOBBs`: indexado de `vehicle.trailers[j] || tr` para eliminar cajas fantasma en multicuerpo (`C-11`).
+    - `computeAdaptiveSampledIndices`: acotación por defecto $\Delta\theta_{\max} = 0,25^\circ$ (umbral `0.98`) y $\Delta s_{\max} = 0,30\text{ m}$ para limitar la invasión lineal interior de `convexHull8` a $\le 15\text{ mm}$ (`C-10`).
+    - `buildCompleteSimulationResult`: registro de huellas de ejes para todos los cuerpos remolcados `j >= 1` (`C-18`).
+  - `tests/test_engine.mjs`:
+    - Actualizado `TEST-25` (validando cumplimiento de `daf_xf_4x2_eu` y `city_bus_12m` y rechazo real de los 5 perfiles infractores de `C-01`).
+    - Añadidos `TEST-56` a `TEST-60` cubriendo `C-01`, `C-03`, `C-05`, `C-10`, `C-11` y `C-16` (respaldo `states[]`).
+

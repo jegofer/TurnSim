@@ -14,3 +14,10 @@
 | `npm test` (`node tests/test_engine.mjs`) | 2026-12-15 | **73 superadas, 0 fallidas** | Incluye `TEST-00..TEST-49` (regresión) y `TEST-50..TEST-55` (nuevas pruebas Fase 2). |
 | `node scripts/test_normativa_espanola.mjs` | 2026-12-15 | **20 superadas, 0 fallidas** | Sin regresiones tras cambios en `kinematics.js` y `vehicles.js`. |
 
+## Fase 3 — Geometría, envolventes barridas y colisiones
+
+| Comando / Batería | Fecha | Resultado | Observaciones |
+| :--- | :--- | :---: | :--- |
+| `npm test` (`node tests/test_engine.mjs`) | 2026-12-15 | **78 superadas, 0 fallidas** | Incluye `TEST-00..TEST-55` (regresión, con `TEST-25` actualizado a `C-01`) y `TEST-56..TEST-60` (nuevas pruebas Fase 3). |
+| `node scripts/test_normativa_espanola.mjs` | 2026-12-15 | **20 superadas, 0 fallidas** | Diferencia Clipper vs Shapely reducida al `0,47%–0,69%` tras `C-10`. |
+

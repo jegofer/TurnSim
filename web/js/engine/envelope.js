@@ -132,6 +132,10 @@ export function buildAllOBBs(states, vehicle, margin = 0.0) {
   const tv = vehicle.tractor;
   const tr = vehicle.trailer;
 
+  const trDefs = Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0
+    ? vehicle.trailers
+    : (tr ? [tr] : []);
+
   for (let i = 0; i < states.length; i++) {
     const s = states[i];
     const obbT = createOBB(s.x, s.y, s.heading, tv, margin);
@@ -139,9 +143,11 @@ export function buildAllOBBs(states, vehicle, margin = 0.0) {
     obbT.dist = s.dist;
     obbs.push(obbT);
     if (s.trailers && s.trailers.length > 0) {
-      for (const trState of s.trailers) {
+      for (let j = 0; j < s.trailers.length; j++) {
+        const trState = s.trailers[j];
         if (trState.tx !== null) {
-          const obbTr = createOBB(trState.tx, trState.ty, trState.theading, trState.def || tr, margin);
+          const defJ = trState.def || trDefs[j] || tr;
+          const obbTr = createOBB(trState.tx, trState.ty, trState.theading, defJ, margin);
           obbTr.stateIndex = i;
           obbTr.dist = s.dist;
           obbs.push(obbTr);
@@ -318,8 +324,8 @@ export function computeAdaptiveSampledIndices(states, options = {}) {
     return all;
   }
 
-  const maxDeltaThetaRad = options.maxDeltaThetaRad ?? (1.5 * Math.PI / 180); // 1.5° = 0.02618 rad
-  const maxDeltaDistM = options.maxDeltaDistM ?? 0.60; // 0.60 m
+  const maxDeltaThetaRad = options.maxDeltaThetaRad ?? (0.25 * Math.PI / 180); // 0.25° = 0.00436 rad (acota corte lineal interior <= 15 mm, C-10)
+  const maxDeltaDistM = options.maxDeltaDistM ?? 0.30; // 0.30 m
   const maxIndexGap = options.maxIndexGap ?? 25; // Forzar al menos una cápsula cada 25 pasos
 
   const indices = [0];
@@ -348,8 +354,8 @@ export function computeAdaptiveSampledIndices(states, options = {}) {
     const gap = i - lastIdx;
 
     if (
-      dHeading >= maxDeltaThetaRad ||
-      dTheading >= maxDeltaThetaRad ||
+      dHeading >= maxDeltaThetaRad * 0.98 ||
+      dTheading >= maxDeltaThetaRad * 0.98 ||
       distSq >= maxDeltaDistM * maxDeltaDistM ||
       gap >= maxIndexGap
     ) {
@@ -882,11 +888,20 @@ export function buildCompleteSimulationResult(vehicle, maneuver, options = {}) {
     }
 
     if (Array.isArray(s.trailers) && s.trailers.length > 1) {
-      const lastTr = s.trailers[s.trailers.length - 1];
-      if (lastTr && Array.isArray(lastTr.axles) && lastTr.axles.length > 0) {
-        const refAx = lastTr.axles[lastTr.axles.length === 3 ? 1 : lastTr.axles.length - 1];
-        traces.wheels.secondary_left.push(refAx.left);
-        traces.wheels.secondary_right.push(refAx.right);
+      for (let j = 1; j < s.trailers.length; j++) {
+        const secTr = s.trailers[j];
+        if (!secTr || !Array.isArray(secTr.axles) || secTr.axles.length === 0) continue;
+        const refAx = secTr.axles[secTr.axles.length === 3 ? 1 : secTr.axles.length - 1];
+        if (j === s.trailers.length - 1) {
+          traces.wheels.secondary_left.push(refAx.left);
+          traces.wheels.secondary_right.push(refAx.right);
+        }
+        const keyL = `trailer_${j + 1}_left`;
+        const keyR = `trailer_${j + 1}_right`;
+        if (!traces.wheels[keyL]) traces.wheels[keyL] = [];
+        if (!traces.wheels[keyR]) traces.wheels[keyR] = [];
+        traces.wheels[keyL].push(refAx.left);
+        traces.wheels[keyR].push(refAx.right);
       }
     }
 
