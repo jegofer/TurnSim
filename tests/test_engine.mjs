@@ -19,7 +19,10 @@ import {
 
 import {
   simulateManeuver,
-  buildSegmentsFromWaypoints
+  simulatePathFollowing,
+  buildSegmentsFromWaypoints,
+  buildSegmentsFromSplineWaypoints,
+  normalizeAngle
 } from "../web/js/engine/kinematics.js";
 
 import {
@@ -2335,6 +2338,179 @@ let simTrackingForRateTest = null;
     "Trazado combinado avance + marcha atrás en modo polilínea (fillet) respeta el signo de giro en arcos y enlace en cúspide",
     errFillet < 2.0,
     `end=(${lastF.x.toFixed(2)}, ${lastF.y.toFixed(2)}), target=(45, -22), err=${errFillet.toFixed(2)} m`
+  );
+}
+
+// ============================================================================
+// TEST-50: Controlador spline marcha atrás sin bang-bang y detección j>=1 (C-02, C-09)
+// ============================================================================
+{
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  const spRect = buildSegmentsFromSplineWaypoints([{ x: 0, y: 0 }, { x: -20, y: 0 }], -1, { stepM: 0.20, vehicle: v });
+  const sim05 = simulateManeuver(v, { startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 2.0 }, segments: spRect.segments }, { straightStep: 0.05 });
+  const sim02 = simulateManeuver(v, { startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 2.0 }, segments: spRect.segments }, { straightStep: 0.02 });
+  const spHair = buildSegmentsFromSplineWaypoints([{ x: 0, y: 0 }, { x: -12, y: 0 }, { x: -12, y: 8 }, { x: 0, y: 8 }], -1, { stepM: 0.20, vehicle: v });
+  const simHair = simulateManeuver(v, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: spHair.segments }, { straightStep: 0.05 });
+
+  // Multicuerpo: cualquier |gamma_1| > maxArticDeg debe activar exceedsMaxArticulation
+  const ems = cloneVehicleProfile("ems_megatruck_2525");
+  const spEMS = buildSegmentsFromSplineWaypoints([{ x: 0, y: 0 }, { x: -25, y: 0 }, { x: -25, y: 12 }], -1, { stepM: 0.20, vehicle: ems });
+  const simEMS = simulateManeuver(ems, { startPose: spEMS.startPose, segments: spEMS.segments }, { straightStep: 0.10 });
+  const maxG1 = Math.max(...simEMS.states.map((s) => Math.abs(s.trailers?.[1]?.articulationAngleDeg || 0)));
+  const emsLimit = ems.limits?.maxArticulationAngleDeg || 85.0;
+  const emsFlagOk = maxG1 <= emsLimit || simEMS.summary.anyArticulationExceeded === true;
+
+  assertCondition(
+    "TEST-50",
+    "Spline marcha atrás sin saturación bang-bang, remuestreo straightStep, detección de jackknifing y flags j>=1 (C-02, C-09)",
+    !sim05.summary.anySteerExceeded && sim02.states.length > sim05.states.length * 2 && simHair.summary.anyArticulationExceeded && emsFlagOk,
+    `rectMaxSteer=${sim05.summary.maxSteerAngleDeg}°, n05=${sim05.states.length}, n02=${sim02.states.length}, hairArtic=${simHair.summary.maxArticulationAngleDeg}° (exceeded=${simHair.summary.anyArticulationExceeded}), emsMaxG1=${maxG1.toFixed(1)}°`
+  );
+}
+
+// ============================================================================
+// TEST-51: Norma 3.1-IC, déficits maxSteer, solape EMS y anclaje kingpin (C-06, C-13)
+// ============================================================================
+{
+  const { computeDerivedVehicleMetrics } = await import("../web/js/models/vehicles.js");
+  const normIds = ["spain_furgon_f", "spain_camion_ligero_c", "spain_camion_articulado_t"];
+  const normOk = normIds.every((id) => {
+    const v = VEHICLE_CATALOG[id];
+    const m = computeDerivedVehicleMetrics(v);
+    return Math.abs(m.minWallTurningRadius - v.tractor.wallTurningRadiusDeclared) <= 0.005;
+  });
+  const noSteerDeficit = Object.values(VEHICLE_CATALOG).every((v) => {
+    const m = computeDerivedVehicleMetrics(v);
+    return m.steerAngleEquivDeg <= v.tractor.maxSteerAngleDeg + 0.05;
+  });
+  // Solape cero en ems_megatruck_2525
+  const ems = VEHICLE_CATALOG.ems_megatruck_2525;
+  const simEMS0 = simulateManeuver(ems, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.1, direction: 1 }] });
+  const tr0Poly = simEMS0.states[0].trailers[0].polygon;
+  const tr1Poly = simEMS0.states[0].trailers[1].polygon;
+  const tr0RearX = Math.min(...tr0Poly.map((p) => p[0]));
+  const tr1FrontX = Math.max(...tr1Poly.map((p) => p[0]));
+  const emsGap = tr0RearX - tr1FrontX;
+
+  // Anclaje invariante al kingpin con hasSelfSteeringAxle
+  const vRigidAxle = cloneVehicleProfile("renault_t_4x2_sko");
+  const vSelfSteer = cloneVehicleProfile("renault_t_4x2_sko");
+  vSelfSteer.trailer.hasSelfSteeringAxle = true;
+  const sR = simulateManeuver(vRigidAxle, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.1, direction: 1 }] }).states[0];
+  const sS = simulateManeuver(vSelfSteer, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.1, direction: 1 }] }).states[0];
+  const frontShift = Math.abs(Math.max(...sS.trailerPolygon.map((p) => p[0])) - Math.max(...sR.trailerPolygon.map((p) => p[0])));
+
+  assertCondition(
+    "TEST-51",
+    "Norma 3.1-IC sin doble resta de semivía, cero déficits de dirección, solape cero en EMS y anclaje invariante al kingpin (C-06, C-13)",
+    normOk && noSteerDeficit && emsGap >= 0 && frontShift < 1e-9,
+    `normOk=${normOk}, noSteerDeficit=${noSteerDeficit}, emsGap=${emsGap.toFixed(3)} m, frontShift=${frontShift.toExponential(2)} m`
+  );
+}
+
+// ============================================================================
+// TEST-52: Pure Pursuit reporta anyArticulationExceeded y curvatura ejecutada (C-07)
+// ============================================================================
+{
+  const vPP = cloneVehicleProfile("renault_t_4x2_sko");
+  vPP.limits.maxArticulationAngleDeg = 25;
+  const pp = simulatePathFollowing(vPP, [{ x: 0, y: 0 }, { x: 12, y: 0 }, { x: 12, y: 12 }], { stepSizeM: 0.10 });
+  const maxCurvDiff = Math.max(
+    ...pp.states.map((s) => Math.abs(s.curvature - Math.tan(s.steerAngleRad) / vPP.tractor.wheelbase))
+  );
+
+  assertCondition(
+    "TEST-52",
+    "simulatePathFollowing reporta anyArticulationExceeded real y curvatura cinemática coherente (C-07)",
+    pp.summary.anyArticulationExceeded === true && maxCurvDiff < 1e-9,
+    `maxArtic=${pp.summary.maxArticulationAngleDeg}°, anyArticExceeded=${pp.summary.anyArticulationExceeded}, maxCurvDiff=${maxCurvDiff.toExponential(2)}`
+  );
+}
+
+// ============================================================================
+// TEST-53: Spline avance front_axle (RK4 sin saturar) y no holónomo al saturar (C-08)
+// ============================================================================
+{
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  const pts13 = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (Math.PI / 2) * (i / 16);
+    pts13.push({ x: 13 * Math.sin(a), y: 13 * (1 - Math.cos(a)) });
+  }
+  const sp13 = buildSegmentsFromSplineWaypoints(pts13, 1, { stepM: 0.20, vehicle: v, steeringReferencePoint: "front_axle" });
+  const sim13 = simulateManeuver(v, { startPose: sp13.startPose, segments: sp13.segments }, { straightStep: 0.20, steeringReferencePoint: "front_axle" });
+  const last13 = sim13.states[sim13.states.length - 1];
+  const err13 = Math.hypot(last13.x + v.tractor.wheelbase * Math.cos(last13.heading) - 13, last13.y + v.tractor.wheelbase * Math.sin(last13.heading) - 13);
+
+  const pts3 = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (Math.PI / 2) * (i / 16);
+    pts3.push({ x: 3 * Math.sin(a), y: 3 * (1 - Math.cos(a)) });
+  }
+  const sp3 = buildSegmentsFromSplineWaypoints(pts3, 1, { stepM: 0.10, vehicle: v, steeringReferencePoint: "front_axle" });
+  const sim3 = simulateManeuver(v, { startPose: sp3.startPose, segments: sp3.segments }, { straightStep: 0.10, steeringReferencePoint: "front_axle" });
+  let maxSlip3 = 0;
+  for (let i = 1; i < sim3.states.length; i++) {
+    const a = sim3.states[i - 1], b = sim3.states[i];
+    const ds = Math.hypot(b.x - a.x, b.y - a.y);
+    if (ds > 1e-6) {
+      const hMid = a.heading + 0.5 * normalizeAngle(b.heading - a.heading);
+      const lat = Math.abs(-(b.x - a.x) * Math.sin(hMid) + (b.y - a.y) * Math.cos(hMid));
+      maxSlip3 = Math.max(maxSlip3, lat / ds);
+    }
+  }
+
+  assertCondition(
+    "TEST-53",
+    "Spline avance front_axle exacta con RK4 y sin deslizamiento lateral bajo saturación (C-08)",
+    err13 < 1e-3 && maxSlip3 < 1e-4,
+    `err13=${err13.toExponential(2)} m, maxSlipSat=${maxSlip3.toExponential(2)}`
+  );
+}
+
+// ============================================================================
+// TEST-54: Inicialización H-12 en recta multicuerpo y cota Math.ceil (C-12, C-18)
+// ============================================================================
+{
+  const ems = cloneVehicleProfile("ems_megatruck_2525");
+  const simEMS = simulateManeuver(ems, { startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 20 }, segments: [{ type: "straight", length: 20, direction: 1 }] }, { straightStep: 0.10 });
+  const t0 = simEMS.states[0].trailers[1];
+  const t1 = simEMS.states[1].trailers[1];
+  const d1 = Math.hypot(t1.x - t0.x, t1.y - t0.y);
+  const hM = t0.heading + 0.5 * normalizeAngle(t1.heading - t0.heading);
+  const slip1 = Math.abs(-(t1.x - t0.x) * Math.sin(hM) + (t1.y - t0.y) * Math.cos(hM)) / Math.max(1e-9, d1);
+
+  const simShort = simulateManeuver(ems, { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "straight", length: 0.14, direction: 1 }] }, { straightStep: 0.10 });
+  const maxStepEff = simShort.states[1].dist - simShort.states[0].dist;
+
+  assertCondition(
+    "TEST-54",
+    "Inicialización H-12 sin salto en trailers[1] y cota estricta de paso mediante Math.ceil (C-12, C-18)",
+    slip1 < 1e-4 && maxStepEff <= 0.10 + 1e-9,
+    `step1_tr1_slip=${slip1.toExponential(2)}, maxStepEff=${maxStepEff.toFixed(4)} m (<=0.10)`
+  );
+}
+
+// ============================================================================
+// TEST-55: Enlace de cúspide en _buildSingleFilletChain con initDelta=30° (C-14)
+// ============================================================================
+{
+  const v = cloneVehicleProfile("renault_t_4x2_sko");
+  const wps = [
+    { x: 0, y: 0 },
+    { x: 20, y: 0, direction: 1 },
+    { x: 20 - 15 * Math.cos(Math.PI / 6), y: -15 * Math.sin(Math.PI / 6), direction: -1 }
+  ];
+  const mF = buildSegmentsFromWaypoints(wps, 8.0, 1, { mode: "fillet", vehicle: v });
+  const simF = simulateManeuver(v, mF, { straightStep: 0.05, arcStepDeg: 0.5 });
+  const endF = simF.states[simF.states.length - 1];
+  const errCusp = Math.hypot(endF.x - wps[2].x, endF.y - wps[2].y);
+
+  assertCondition(
+    "TEST-55",
+    "Enlace de cúspide fillet con desvío angular inicial 30° alcanza el destino exacto (C-14)",
+    errCusp < 0.05,
+    `err=${errCusp.toFixed(4)} m (<0.05 m)`
   );
 }
 

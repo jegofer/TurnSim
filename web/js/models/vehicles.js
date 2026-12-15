@@ -18,7 +18,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.550,     // m (h > 0: quinta rueda delante del eje motriz)
     kerbTurningRadiusDeclared: 6.856, // m
     wallTurningRadiusDeclared: 7.550, // m
-    maxSteerAngleDeg: 36.2,           // grados
+    maxSteerAngleDeg: 39.5,           // grados (coherente con ángulo equiv. central a R_bordillo)
     colorCab: 0x0284c7,
     colorStripe: 0x0284c7,
     verified: true,
@@ -38,7 +38,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.585,
     kerbTurningRadiusDeclared: 6.650,
     wallTurningRadiusDeclared: 7.400,
-    maxSteerAngleDeg: 36.5,
+    maxSteerAngleDeg: 40.0,
     colorCab: 0x0f766e,
     colorStripe: 0x0d9488,
     verified: true,
@@ -58,7 +58,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.540,
     kerbTurningRadiusDeclared: 6.720,
     wallTurningRadiusDeclared: 7.420,
-    maxSteerAngleDeg: 36.9,
+    maxSteerAngleDeg: 40.5,
     colorCab: 0xd97706,
     colorStripe: 0xf59e0b,
     verified: true,
@@ -78,7 +78,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.575,
     kerbTurningRadiusDeclared: 6.750,
     wallTurningRadiusDeclared: 7.450,
-    maxSteerAngleDeg: 36.5,
+    maxSteerAngleDeg: 40.5,
     colorCab: 0x2563eb,
     colorStripe: 0x3b82f6,
     verified: true,
@@ -98,7 +98,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.560,
     kerbTurningRadiusDeclared: 6.700,
     wallTurningRadiusDeclared: 7.410,
-    maxSteerAngleDeg: 36.6,
+    maxSteerAngleDeg: 40.0,
     colorCab: 0xdc2626,
     colorStripe: 0xef4444,
     verified: true,
@@ -118,7 +118,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.300,
     kerbTurningRadiusDeclared: 6.850,
     wallTurningRadiusDeclared: 7.550,
-    maxSteerAngleDeg: 36.0,
+    maxSteerAngleDeg: 39.5,
     colorCab: 0x475569,
     colorStripe: 0x64748b,
     verified: false,
@@ -140,7 +140,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.0,
     kerbTurningRadiusDeclared: 7.200,
     wallTurningRadiusDeclared: 8.100,
-    maxSteerAngleDeg: 38.0,
+    maxSteerAngleDeg: 44.5,
     colorCab: 0x2563eb,
     colorStripe: 0x3b82f6,
     verified: true,
@@ -162,7 +162,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.0,
     kerbTurningRadiusDeclared: 8.400,
     wallTurningRadiusDeclared: 9.300,
-    maxSteerAngleDeg: 36.0,
+    maxSteerAngleDeg: 42.5,
     colorCab: 0x059669,
     colorStripe: 0x10b981,
     verified: true,
@@ -184,7 +184,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.0,
     kerbTurningRadiusDeclared: 8.900,
     wallTurningRadiusDeclared: 10.600,
-    maxSteerAngleDeg: 42.0,
+    maxSteerAngleDeg: 46.5,
     colorCab: 0xd97706,
     colorStripe: 0xf59e0b,
     verified: true,
@@ -206,7 +206,7 @@ export const TRACTOR_CATALOG = {
     hitchOffset: 0.0,
     kerbTurningRadiusDeclared: 10.200,
     wallTurningRadiusDeclared: 11.900,
-    maxSteerAngleDeg: 40.0,
+    maxSteerAngleDeg: 49.0,
     colorCab: 0x7c3aed,
     colorStripe: 0x8b5cf6,
     verified: true,
@@ -270,6 +270,7 @@ export const TRACTOR_CATALOG = {
     trackWidthFront: 1.800,
     trackWidthRear: 1.800,
     hitchOffset: 0.0,
+    frontAxleCenterRadiusDeclared: 7.500,
     kerbTurningRadiusDeclared: 7.500,
     wallTurningRadiusDeclared: 8.877,
     maxSteerAngleDeg: 38.0,
@@ -292,6 +293,7 @@ export const TRACTOR_CATALOG = {
     trackWidthFront: 2.150,
     trackWidthRear: 2.150,
     hitchOffset: 0.0,
+    frontAxleCenterRadiusDeclared: 9.100,
     kerbTurningRadiusDeclared: 9.100,
     wallTurningRadiusDeclared: 10.989,
     maxSteerAngleDeg: 45.0,
@@ -314,9 +316,10 @@ export const TRACTOR_CATALOG = {
     trackWidthFront: 2.100,
     trackWidthRear: 2.050,
     hitchOffset: 0.0,
+    frontAxleCenterRadiusDeclared: 10.500,
     kerbTurningRadiusDeclared: 10.500,
     wallTurningRadiusDeclared: 13.378,
-    maxSteerAngleDeg: 45.0,
+    maxSteerAngleDeg: 46.0,
     colorCab: 0x7c3aed,
     colorStripe: 0x8b5cf6,
     verified: true,
@@ -335,6 +338,7 @@ export const TRACTOR_CATALOG = {
     trackWidthFront: 2.150,
     trackWidthRear: 2.150,
     hitchOffset: 0.700,
+    frontAxleCenterRadiusDeclared: 10.300,
     kerbTurningRadiusDeclared: 10.300,
     wallTurningRadiusDeclared: 11.988,
     maxSteerAngleDeg: 40.0,
@@ -428,8 +432,8 @@ export const TRAILER_CATALOG = {
   },
   spain_semitrailer_t: {
     id: "spain_semitrailer_t",
-    name: "Semirremolque trídem patrón 13,60 m — Norma 3.1-IC",
-    model: "Semirremolque estándar español trídem (13,60 m)",
+    name: "Semirremolque trídem patrón 12,60 m — Norma 3.1-IC",
+    model: "Semirremolque estándar español trídem (12,60 m)",
     manufacturer: "Norma 3.1-IC Fig. A3.5",
     axleCount: 3,
     axleSpacing: 1.300,
@@ -502,6 +506,7 @@ export function buildCombinedVehicle(tractorKey, trailerKey) {
       trackWidthFront: tractor.trackWidthFront,
       trackWidthRear: tractor.trackWidthRear,
       hitchOffset: isRigid ? 0 : tractor.hitchOffset,
+      ...(tractor.frontAxleCenterRadiusDeclared ? { frontAxleCenterRadiusDeclared: tractor.frontAxleCenterRadiusDeclared } : {}),
       kerbTurningRadiusDeclared: tractor.kerbTurningRadiusDeclared,
       wallTurningRadiusDeclared: tractor.wallTurningRadiusDeclared,
       maxSteerAngleDeg: tractor.maxSteerAngleDeg
@@ -624,9 +629,9 @@ export const VEHICLE_CATALOG = {
     presetKey: "coach_bus_15m",
     tractorKey: "coach_bus_15m",
     trailerKey: "none",
-    name: "Autobús interurbano 3 ejes (15,00 m)",
-    modelVariant: "Autocar de largo recorrido 3 ejes (Batalla 7.100 mm, longitud total 15,00 m)",
-    category: "Transporte de viajeros clase III (15,00 m)"
+    name: "Autobús interurbano 3 ejes (13,70 m)",
+    modelVariant: "Autocar de largo recorrido 3 ejes (Batalla 7.100 mm, longitud total 13,70 m)",
+    category: "Transporte de viajeros clase III (13,70 m)"
   },
   // 3. ESTÁNDARES Y NORMATIVA — ARTICULADOS, TRENES Y EMS
   spain_camion_articulado_t: {
@@ -636,7 +641,7 @@ export const VEHICLE_CATALOG = {
     tractorKey: "spain_tractor_t",
     trailerKey: "spain_semitrailer_t",
     name: "Camión articulado patrón (T) — Norma 3.1-IC",
-    modelVariant: "Tractora 4x2 (Batalla 3,90 m, h=0,70 m) + Semirremolque trídem 13,60 m (L_total 16,50 m)",
+    modelVariant: "Tractora 4x2 (Batalla 3,90 m, h=0,70 m) + Semirremolque trídem 12,60 m (L_total 15,80 m)",
     category: "Vehículo patrón oficial Norma 3.1-IC (Vehículo articulado T)"
   },
   generic_schlepp_1650: {
@@ -725,7 +730,7 @@ export const VEHICLE_CATALOG = {
       hitchOffset: -2.100,
       kerbTurningRadiusDeclared: 8.500,
       wallTurningRadiusDeclared: 9.600,
-      maxSteerAngleDeg: 37.0,
+      maxSteerAngleDeg: 39.0,
       colorCab: 0x0284c7,
       colorStripe: 0x38bdf8
     },
@@ -778,17 +783,17 @@ export const VEHICLE_CATALOG = {
       hitchOffset: 0.550,
       kerbTurningRadiusDeclared: 6.750,
       wallTurningRadiusDeclared: 7.450,
-      maxSteerAngleDeg: 36.5,
+      maxSteerAngleDeg: 40.5,
       colorCab: 0x16a34a,
       colorStripe: 0x4ade80
     },
     trailers: [
       {
         id: "primary_semitrailer",
-        name: "Semirremolque primario B-Link (13,62 m)",
+        name: "Semirremolque primario B-Link (12,02 m útil + cuello 5ª rueda)",
         wheelbase: 7.700,
         frontOverhang: 1.600,
-        rearOverhang: 4.200,
+        rearOverhang: 2.600,
         width: 2.550,
         hitchOffset: -4.100,
         axleCount: 3,
@@ -880,19 +885,20 @@ export function computeDerivedVehicleMetrics(vehicle) {
   const isRigid = !vehicle.hasTrailer || !tr;
 
   const tractorLength = tv.wheelbase + tv.frontOverhang + tv.rearOverhang;
-  const trailerLength = isRigid ? 0 : (tr.wheelbase + tr.frontOverhang + tr.rearOverhang);
-  const effectiveTrailerWheelbase = isRigid ? 0 : computeEffectiveTrailerWheelbase(tr);
-
-  let totalCoupledLength;
-  let kingpinToRear = 0;
-  let frontSwingRadius = 0;
-
   const trailersList =
     Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0
       ? vehicle.trailers
       : tr
         ? [tr]
         : [];
+  const trailerLength = isRigid
+    ? 0
+    : trailersList.reduce((acc, tDef) => acc + tDef.wheelbase + tDef.frontOverhang + tDef.rearOverhang, 0);
+  const effectiveTrailerWheelbase = isRigid ? 0 : computeEffectiveTrailerWheelbase(trailersList[0]);
+
+  let totalCoupledLength;
+  let kingpinToRear = 0;
+  let frontSwingRadius = 0;
 
   if (isRigid) {
     totalCoupledLength = tractorLength;
@@ -911,12 +917,12 @@ export function computeDerivedVehicleMetrics(vehicle) {
       frontExtremeX = Math.max(frontExtremeX, curTx + tDef.wheelbase + tDef.frontOverhang);
       rearExtremeX = Math.min(rearExtremeX, curTx - tDef.rearOverhang);
       parentAxleX = curTx;
-      parentHitchOffset = tDef.hitchOffset !== undefined ? tDef.hitchOffset : (tDef.rearOverhang || 0);
+      parentHitchOffset = tDef.hitchOffset !== undefined ? tDef.hitchOffset : -(tDef.rearOverhang || 0);
     }
 
     totalCoupledLength = frontExtremeX - rearExtremeX;
-    kingpinToRear = tr.wheelbase + tr.rearOverhang;
-    frontSwingRadius = Math.hypot(tr.frontOverhang, tr.width / 2);
+    kingpinToRear = Math.max(...trailersList.map((tDef) => tDef.wheelbase + tDef.rearOverhang));
+    frontSwingRadius = Math.max(...trailersList.map((tDef) => Math.hypot(tDef.frontOverhang, tDef.width / 2)));
   }
 
   const trackFront = tv.trackWidthFront || (tv.width - 0.40);
@@ -926,7 +932,15 @@ export function computeDerivedVehicleMetrics(vehicle) {
   let steerAngleExtDeg;
   let steerAngleIntDeg;
 
-  if (tv.kerbTurningRadiusDeclared && Number(tv.kerbTurningRadiusDeclared) > tv.wheelbase) {
+  if (tv.frontAxleCenterRadiusDeclared && Number(tv.frontAxleCenterRadiusDeclared) > tv.wheelbase) {
+    // OC 32/2012 (Norma 3.1-IC): el radio declarado corresponde al centro del eje director delantero (sin restar trackFront/2)
+    minKerbTurningRadius = Number(tv.frontAxleCenterRadiusDeclared);
+    const radSq = minKerbTurningRadius ** 2 - tv.wheelbase ** 2;
+    minRefRadius = Math.max(0.5, Math.sqrt(Math.max(0.1, radSq)));
+    steerAngleEquivDeg = (Math.atan(tv.wheelbase / minRefRadius) * 180) / Math.PI;
+    steerAngleExtDeg = (Math.asin(tv.wheelbase / Math.hypot(tv.wheelbase, minRefRadius + trackFront / 2)) * 180) / Math.PI;
+    steerAngleIntDeg = (Math.atan(tv.wheelbase / Math.max(0.5, minRefRadius - trackFront / 2)) * 180) / Math.PI;
+  } else if (tv.kerbTurningRadiusDeclared && Number(tv.kerbTurningRadiusDeclared) > tv.wheelbase) {
     // KIN-01: Homologación geométrica de Ackermann con radios oficiales de fabricantes
     minKerbTurningRadius = Number(tv.kerbTurningRadiusDeclared);
     const radSq = minKerbTurningRadius ** 2 - tv.wheelbase ** 2;
@@ -1050,14 +1064,16 @@ export function validateVehicleParams(vehicle) {
         `Distancia del kingpin al extremo trasero (${metrics.kingpinToRear.toFixed(2)} m) superior al máximo reglamentario de 12,00 m (Directiva 96/53/CE).`
       );
     }
-    if (tr.frontOverhang > 2.04) {
-      warnings.push(
-        `El voladizo frontal del semirremolque (${tr.frontOverhang.toFixed(2)} m) supera la cota cilíndrica de 2,04 m desde el kingpin de la Directiva 96/53/CE.`
-      );
-    } else if (metrics.frontSwingRadius > 2.04 && !tr.chamferedCorners && !tr.frontSwingRadiusDeclared) {
-      warnings.push(
-        `El radio diagonal rectangular a las esquinas (${metrics.frontSwingRadius.toFixed(2)} m) excede 2,04 m (Directiva 96/53/CE). Requiere esquinas achaflanadas o redondeadas reglamentarias.`
-      );
+    for (const tDef of trailersList) {
+      if (tDef.frontOverhang > 2.04) {
+        warnings.push(
+          `El voladizo frontal del semirremolque (${tDef.frontOverhang.toFixed(2)} m) supera la cota cilíndrica de 2,04 m desde el kingpin de la Directiva 96/53/CE.`
+        );
+      } else if (Math.hypot(tDef.frontOverhang, tDef.width / 2) > 2.04 && !tDef.chamferedCorners && !tDef.frontSwingRadiusDeclared) {
+        warnings.push(
+          `El radio diagonal rectangular a las esquinas (${Math.hypot(tDef.frontOverhang, tDef.width / 2).toFixed(2)} m) excede 2,04 m (Directiva 96/53/CE). Requiere esquinas achaflanadas o redondeadas reglamentarias.`
+        );
+      }
     }
   } else {
     if (metrics.totalCoupledLength > 15.00) {

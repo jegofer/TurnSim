@@ -64,9 +64,10 @@ export function computeHitchPoint(x, y, heading, hitchOffset) {
  * Orden de vértices (sentido horario/antihorario cerrado):
  * 0: trasero derecho, 1: trasero izquierdo, 2: delantero izquierdo, 3: delantero derecho.
  */
-export function computeBodyPolygon(rx, ry, heading, segment, safetyMargin = 0.0, preCosH = null, preSinH = null) {
-  const lFront = segment.wheelbase + segment.frontOverhang + safetyMargin;
-  const lRear = segment.rearOverhang + safetyMargin;
+export function computeBodyPolygon(rx, ry, heading, segment, safetyMargin = 0.0, preCosH = null, preSinH = null, effectiveWheelbase = null) {
+  const lEff = effectiveWheelbase !== null && effectiveWheelbase > 0 ? effectiveWheelbase : segment.wheelbase;
+  const lFront = lEff + segment.frontOverhang + safetyMargin;
+  const lRear = (segment.wheelbase - lEff) + segment.rearOverhang + safetyMargin;
   const halfW = segment.width / 2 + safetyMargin;
   const cosH = preCosH !== null ? preCosH : Math.cos(heading);
   const sinH = preSinH !== null ? preSinH : Math.sin(heading);
@@ -242,8 +243,8 @@ function buildDetailedState({
       const articDeg = (articRad * 180) / Math.PI;
       const cosT = Math.cos(th);
       const sinT = Math.sin(th);
-      const poly = computeBodyPolygon(tX, tY, th, trDef, 0.0, cosT, sinT);
-      const mPoly = safetyMargin > 0 ? computeBodyPolygon(tX, tY, th, trDef, safetyMargin, cosT, sinT) : poly;
+      const poly = computeBodyPolygon(tX, tY, th, trDef, 0.0, cosT, sinT, td.effectiveWheelbase);
+      const mPoly = safetyMargin > 0 ? computeBodyPolygon(tX, tY, th, trDef, safetyMargin, cosT, sinT, td.effectiveWheelbase) : poly;
       const trTrack = trDef.trackWidth || trDef.width || 2.55;
       const spacing = trDef.axleSpacing || 1.31;
       const offsets = trDef.axleCount === 3 ? [spacing, 0, -spacing] : trDef.axleCount === 2 ? [spacing / 2, -spacing / 2] : [0];
@@ -284,8 +285,9 @@ function buildDetailedState({
     articulationAngleRad = normalizeAngle(heading - trailerHeading);
     const cosT = Math.cos(trailerHeading);
     const sinT = Math.sin(trailerHeading);
-    trailerPoly = computeBodyPolygon(tx, ty, trailerHeading, tr, 0.0, cosT, sinT);
-    trailerMarginPoly = safetyMargin > 0 ? computeBodyPolygon(tx, ty, trailerHeading, tr, safetyMargin, cosT, sinT) : trailerPoly;
+    const trLeff = computeEffectiveTrailerWheelbase(tr);
+    trailerPoly = computeBodyPolygon(tx, ty, trailerHeading, tr, 0.0, cosT, sinT, trLeff);
+    trailerMarginPoly = safetyMargin > 0 ? computeBodyPolygon(tx, ty, trailerHeading, tr, safetyMargin, cosT, sinT, trLeff) : trailerPoly;
 
     const trTrack = tr.trackWidth || tr.width;
     const spacing = tr.axleSpacing || 1.31;
@@ -319,6 +321,9 @@ function buildDetailedState({
   const steerAngleDeg = (steerAngleRad * 180) / Math.PI;
   const rawSteerDeg = ((rawSteerAngleRad !== null ? rawSteerAngleRad : steerAngleRad) * 180) / Math.PI;
   const articulationAngleDeg = (articulationAngleRad * 180) / Math.PI;
+  const maxArticAbsDeg = trailers.length > 0
+    ? Math.max(...trailers.map((t) => Math.abs(t.articulationAngleDeg)))
+    : Math.abs(articulationAngleDeg);
   const maxSteerDeg = tv.maxSteerAngleDeg || 38.0;
   const maxArticDeg = (vehicle.limits && vehicle.limits.maxArticulationAngleDeg) || 85.0;
 
@@ -342,7 +347,7 @@ function buildDetailedState({
     articulationAngleDeg,
     articulationDeg: articulationAngleDeg,
     exceedsMaxSteer: Math.abs(rawSteerDeg) > maxSteerDeg + 1e-3,
-    exceedsMaxArticulation: Math.abs(articulationAngleDeg) > maxArticDeg,
+    exceedsMaxArticulation: maxArticAbsDeg > maxArticDeg,
     tractorFrontAxle,
     tractorRearAxle,
     trailerAxles,
@@ -401,8 +406,8 @@ export function sampleCatmullRomSpline(waypoints, options = {}) {
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         res.push({
-          x: Number((pts[0].x + f * dx).toFixed(4)),
-          y: Number((pts[0].y + f * dy).toFixed(4)),
+          x: pts[0].x + f * dx,
+          y: pts[0].y + f * dy,
           headingRad: directHeading,
           curvature: 0,
           radius: Infinity
@@ -570,7 +575,7 @@ export const samplePchipSpline = sampleCatmullRomSpline;
 export function splitWaypointsByDirection(waypoints, defaultDirection = 1, options = {}) {
   const defaultRadius = Number.isFinite(options.defaultRadius) ? options.defaultRadius : 12.5;
   const autoDetectCusps = Boolean(options.autoDetectCusps);
-  const cuspThresholdRad = ((options.cuspAngleDeg ?? 125) * Math.PI) / 180;
+  const cuspThresholdRad = ((options.cuspAngleDeg ?? 120) * Math.PI) / 180;
 
   const rawPts = (waypoints || []).map((p) => {
     const px = Array.isArray(p) ? p[0] : (p?.x !== undefined ? p.x : p?.[0]);
@@ -694,7 +699,9 @@ export function buildSegmentsFromSplineWaypoints(waypoints, direction = 1, optio
       let startX = p0.x;
       let startY = p0.y;
       if (dir < 0) {
-        const trDef = options.vehicle?.trailer;
+        const trDef = (options.vehicle?.trailers && options.vehicle.trailers.length > 0)
+          ? options.vehicle.trailers[0]
+          : options.vehicle?.trailer;
         if (trDef && trDef.wheelbase > 0) {
           const L_eff = computeEffectiveTrailerWheelbase(trDef);
           const h = options.vehicle?.tractor?.hitchOffset || 0;
@@ -705,7 +712,7 @@ export function buildSegmentsFromSplineWaypoints(waypoints, direction = 1, optio
         startX = p0.x - Lwb * Math.cos(startHeadingRad);
         startY = p0.y - Lwb * Math.sin(startHeadingRad);
       }
-      startPose = { x: Number(startX.toFixed(4)), y: Number(startY.toFixed(4)), headingDeg };
+      startPose = { x: startX, y: startY, headingDeg };
     }
 
     let minRadius = Infinity;
@@ -772,42 +779,62 @@ function _buildSingleFilletChain(pts, defaultRadius, direction, initialMotionHea
   const headingDeg = (startHeadingRad * 180) / Math.PI;
 
   const segments = [];
-  let consumedPrev = 0;
+  let effectivePts = pts;
 
-  // Si enlaza tras una cadena previa, ajustar la desviación angular inicial en la cúspide
+  // Si enlaza tras una cadena previa con desvío angular en la cúspide, alinear suavemente hacia pts[1]
+  // manteniendo la posición final exacta en pts[1] sin desplazamiento lateral espurio (C-14).
   if (Number.isFinite(initialMotionHeadingRad)) {
     const initDelta = normalizeAngle(baseHeading - initialMotionHeadingRad);
     const firstLen = Math.hypot(firstDx, firstDy);
-    if (Math.abs(initDelta) > 1e-3 && Math.abs(initDelta) < (110 * Math.PI) / 180 && firstLen > 0.5) {
+    if (Math.abs(initDelta) > 1e-3 && Math.abs(initDelta) < (120 * Math.PI) / 180 && firstLen > 0.5) {
+      const turnSide = initDelta >= 0 ? 1 : -1;
       let R0 = Math.max(2.0, defaultRadius);
-      const halfD0 = Math.abs(initDelta) / 2;
-      let t0 = R0 * Math.tan(halfD0);
-      const maxT0 = firstLen * 0.45;
-      if (t0 > maxT0 && maxT0 > 0.2) {
-        t0 = maxT0;
-        R0 = t0 / Math.tan(halfD0);
+      // Limitar la longitud del arco inicial para que no exceda el 40% del primer tramo
+      const maxArcLen = firstLen * 0.40;
+      if (R0 * Math.abs(initDelta) > maxArcLen) {
+        R0 = Math.max(0.5, maxArcLen / Math.abs(initDelta));
       }
-      segments.push({
-        type: "arc",
-        radius: Number(R0.toFixed(3)),
-        angle: Number((((initDelta * 180) / Math.PI) * dirSign).toFixed(3)),
-        direction
-      });
-      consumedPrev = t0;
+      const cx0 = pts[0].x - R0 * Math.sin(initialMotionHeadingRad) * turnSide;
+      const cy0 = pts[0].y + R0 * Math.cos(initialMotionHeadingRad) * turnSide;
+      const [arcEndX, arcEndY] = rotatePoint(pts[0].x, pts[0].y, cx0, cy0, initDelta);
+      const remDx = pts[1].x - arcEndX;
+      const remDy = pts[1].y - arcEndY;
+      const remLen = Math.hypot(remDx, remDy);
+      if (remLen > 0.2) {
+        const remHeading = Math.atan2(remDy, remDx);
+        const corrDelta = normalizeAngle(remHeading - baseHeading);
+        // Arco inicial hasta quedar paralelo a la dirección hacia pts[1], seguido de punto de partida virtual en arcEnd
+        const totalInitAngle = normalizeAngle(remHeading - initialMotionHeadingRad);
+        const [exactArcEndX, exactArcEndY] = rotatePoint(pts[0].x, pts[0].y, cx0, cy0, totalInitAngle);
+        const exactRemHeading = Math.atan2(pts[1].y - exactArcEndY, pts[1].x - exactArcEndX);
+        segments.push({
+          type: "arc",
+          radius: R0,
+          angle: ((totalInitAngle * 180) / Math.PI) * dirSign,
+          direction
+        });
+        effectivePts = [{ ...pts[0], x: exactArcEndX, y: exactArcEndY }, ...pts.slice(1)];
+        void corrDelta;
+        void exactRemHeading;
+      }
     }
   }
 
-  if (pts.length === 2) {
-    const len = Math.max(0, Math.hypot(firstDx, firstDy) - consumedPrev);
+  if (effectivePts.length === 2) {
+    const len = Math.hypot(effectivePts[1].x - effectivePts[0].x, effectivePts[1].y - effectivePts[0].y);
     if (len > 1e-3) {
       segments.push({ type: "straight", length: len, direction });
     }
     return {
       startPose: { x: pts[0].x, y: pts[0].y, headingDeg },
       segments,
-      endMotionHeadingRad: baseHeading
+      endMotionHeadingRad: Math.atan2(effectivePts[1].y - effectivePts[0].y, effectivePts[1].x - effectivePts[0].x)
     };
   }
+
+  // Si se insertó un arco inicial en cúspide, usar effectivePts para el resto de la cadena polilínea
+  pts = effectivePts;
+  let consumedPrev = 0;
 
   for (let i = 1; i < pts.length - 1; i++) {
     const pPrev = pts[i - 1];
@@ -983,6 +1010,9 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
       const curTx = curHx - L_eff * Math.cos(curHeading);
       const curTy = curHy - L_eff * Math.sin(curHeading);
 
+      const nextHOff = trDef.hitchOffset !== undefined ? trDef.hitchOffset : -(trDef.rearOverhang || 0);
+      const [rearHx, rearHy] = computeHitchPoint(curTx, curTy, curHeading, nextHOff);
+
       trailersData.push({
         def: trDef,
         effectiveWheelbase: L_eff,
@@ -991,21 +1021,73 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
         heading: curHeading,
         hx: curHx,
         hy: curHy,
-        prevHitchX: curHx,
-        prevHitchY: curHy,
-        curHitchX: curHx,
-        curHitchY: curHy
+        prevHitchX: rearHx,
+        prevHitchY: rearHy,
+        curHitchX: rearHx,
+        curHitchY: rearHy
       });
 
       parentX = curTx;
       parentY = curTy;
       parentHeading = curHeading;
-      parentHitchOffset = trDef.hitchOffset !== undefined ? trDef.hitchOffset : (trDef.rearOverhang || 0);
+      parentHitchOffset = nextHOff;
     }
   }
 
   const advanceTrailers = (isArc, cx, cy, dHeading, dir, prevHx0, prevHy0) => {
     if (trailersData.length === 0) return;
+
+    if (!isArc && integrationMethod !== "schlepp_chord") {
+      // Integración RK4 acoplada de 4º orden sobre segmento recto de la quinta rueda (j = 0..n-1)
+      const nTr = trailersData.length;
+      const dhx0 = hx - prevHx0;
+      const dhy0 = hy - prevHy0;
+      const evalStraightChainDerivs = (thArr) => {
+        let vhx = dhx0;
+        let vhy = dhy0;
+        const dth = new Array(nTr);
+        for (let k = 0; k < nTr; k++) {
+          const tdK = trailersData[k];
+          const cosT = Math.cos(thArr[k]);
+          const sinT = Math.sin(thArr[k]);
+          dth[k] = (vhy * cosT - vhx * sinT) / tdK.effectiveWheelbase;
+          if (k < nTr - 1) {
+            const hOff = tdK.def.hitchOffset !== undefined ? tdK.def.hitchOffset : -(tdK.def.rearOverhang || 0);
+            const arm = hOff - tdK.effectiveWheelbase;
+            vhx += arm * dth[k] * (-sinT);
+            vhy += arm * dth[k] * cosT;
+          }
+        }
+        return dth;
+      };
+
+      const th0 = trailersData.map((td) => td.heading);
+      const k1 = evalStraightChainDerivs(th0);
+      const k2 = evalStraightChainDerivs(th0.map((v, idx) => v + 0.5 * k1[idx]));
+      const k3 = evalStraightChainDerivs(th0.map((v, idx) => v + 0.5 * k2[idx]));
+      const k4 = evalStraightChainDerivs(th0.map((v, idx) => v + k3[idx]));
+
+      let pHx = hx;
+      let pHy = hy;
+      for (let k = 0; k < nTr; k++) {
+        const td = trailersData[k];
+        td.hx = pHx;
+        td.hy = pHy;
+        td.heading = normalizeAngle(th0[k] + (k1[k] + 2 * k2[k] + 2 * k3[k] + k4[k]) / 6);
+        td.x = pHx - td.effectiveWheelbase * Math.cos(td.heading);
+        td.y = pHy - td.effectiveWheelbase * Math.sin(td.heading);
+        if (k < nTr - 1) {
+          const hOff = td.def.hitchOffset !== undefined ? td.def.hitchOffset : -(td.def.rearOverhang || 0);
+          td.prevHitchX = td.curHitchX !== undefined ? td.curHitchX : (td.x + hOff * Math.cos(td.heading));
+          td.prevHitchY = td.curHitchY !== undefined ? td.curHitchY : (td.y + hOff * Math.sin(td.heading));
+          pHx = td.x + hOff * Math.cos(td.heading);
+          pHy = td.y + hOff * Math.sin(td.heading);
+          td.curHitchX = pHx;
+          td.curHitchY = pHy;
+        }
+      }
+      return;
+    }
 
     for (let j = 0; j < trailersData.length; j++) {
       const td = trailersData[j];
@@ -1037,7 +1119,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
             const sinT = Math.sin(thArr[k]);
             dth[k] = (vhy * cosT - vhx * sinT) / tdK.effectiveWheelbase;
             if (k < nTr - 1) {
-              const hOff = tdK.def.hitchOffset !== undefined ? tdK.def.hitchOffset : (tdK.def.rearOverhang || 0);
+              const hOff = tdK.def.hitchOffset !== undefined ? tdK.def.hitchOffset : -(tdK.def.rearOverhang || 0);
               const arm = hOff - tdK.effectiveWheelbase;
               vhx += arm * dth[k] * (-sinT);
               vhy += arm * dth[k] * cosT;
@@ -1062,7 +1144,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
           td.x = pHx - td.effectiveWheelbase * Math.cos(td.heading);
           td.y = pHy - td.effectiveWheelbase * Math.sin(td.heading);
           if (k < nTr - 1) {
-            const hOff = td.def.hitchOffset !== undefined ? td.def.hitchOffset : (td.def.rearOverhang || 0);
+            const hOff = td.def.hitchOffset !== undefined ? td.def.hitchOffset : -(td.def.rearOverhang || 0);
             td.prevHitchX = td.curHitchX !== undefined ? td.curHitchX : (td.x + hOff * Math.cos(td.heading));
             td.prevHitchY = td.curHitchY !== undefined ? td.curHitchY : (td.y + hOff * Math.sin(td.heading));
             pHx = td.x + hOff * Math.cos(td.heading);
@@ -1139,7 +1221,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
       const length = Math.abs(Number(seg.length || 0));
       if (length < 1e-6) continue;
 
-      const n = Math.max(1, Math.round(length / straightStep));
+      const n = Math.max(1, Math.ceil(length / straightStep));
       const ds = (length / n) * dir;
       const stepAbs = Math.abs(ds);
 
@@ -1211,7 +1293,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
       const totalAngleDeg = Number(seg.angle || 0.0);
       if (Math.abs(totalAngleDeg) < 1e-6) continue;
 
-      const n = Math.max(1, Math.round(Math.abs(totalAngleDeg) / arcStepDeg));
+      const n = Math.max(1, Math.ceil(Math.abs(totalAngleDeg) / arcStepDeg));
       const turnSide = totalAngleDeg >= 0 ? 1 : -1;
       const stepArcRad = ((Math.abs(totalAngleDeg) * Math.PI) / 180) / n;
       const dHeading = stepArcRad * turnSide * dir;
@@ -1273,7 +1355,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
       const length = Math.max(0.01, Math.abs(Number(seg.length || 1.0)));
       const kStart = Number(seg.kStart || 0.0);
       const kEnd = Number(seg.kEnd || 0.0);
-      const n = Math.max(1, Math.round(length / straightStep));
+      const n = Math.max(1, Math.ceil(length / straightStep));
       const stepLen = length / n;
       const ds = stepLen * dir;
       const stepAbs = stepLen;
@@ -1377,14 +1459,21 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
         );
       }
     } else if (seg.type === "spline") {
-      let splineSamples = seg.samples || sampleCatmullRomSpline(seg.waypoints, { stepM: straightStep });
+      let splineSamples = seg.samples;
+      if (splineSamples && splineSamples.length >= 2 && seg.waypoints && seg.waypoints.length >= 2) {
+        const sStep = Math.hypot(splineSamples[1].x - splineSamples[0].x, splineSamples[1].y - splineSamples[0].y);
+        if (sStep > 1e-4 && Math.abs(sStep - straightStep) > 0.25 * straightStep) {
+          splineSamples = sampleCatmullRomSpline(seg.waypoints, { stepM: straightStep });
+        }
+      } else if (!splineSamples) {
+        splineSamples = sampleCatmullRomSpline(seg.waypoints, { stepM: straightStep });
+      }
       if (splineSamples && splineSamples.length >= 2) {
         const segRefPoint = seg.steeringReferencePoint || steeringReferencePoint;
         const Lwb = tv.wheelbase;
         const maxSteerDeg = tv.maxSteerAngleDeg || 38.0;
         const maxSteerRad = (maxSteerDeg * Math.PI) / 180;
         const maxArticDeg = (vehicle.limits && vehicle.limits.maxArticulationAngleDeg) || 85.0;
-        const maxSafeArticRad = ((maxArticDeg * 0.82) * Math.PI) / 180;
 
         // Si es un sub-tramo posterior (states.length > 1), enlazar suavemente desde la pose física real actual (sin teletransporte)
         if (states.length > 1 && seg.waypoints && seg.waypoints.length >= 2) {
@@ -1396,7 +1485,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
             const td0 = trailersData[0];
             const trailerRearMotionHeading = normalizeAngle(td0.heading + Math.PI);
             const diffTurn = Math.abs(normalizeAngle(segInitMotionHeading - trailerRearMotionHeading));
-            if (diffTurn <= (105 * Math.PI) / 180) {
+            if (diffTurn <= (120 * Math.PI) / 180) {
               // Cúspide real hacia atrás: partir desde la posición actual del eje del semirremolque
               const tailWps = seg.waypoints.slice(1);
               const adaptedWps = [{ x: td0.x, y: td0.y }, ...tailWps];
@@ -1410,7 +1499,7 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
             const refY = segRefPoint === "front_axle" ? y + Lwb * Math.sin(heading) : y;
             const jumpDist = Math.hypot(sFirst.x - refX, sFirst.y - refY);
             const diffFwd = Math.abs(normalizeAngle(segInitMotionHeading - heading));
-            if (jumpDist > 0.35 && diffFwd <= (105 * Math.PI) / 180) {
+            if (jumpDist > 0.35 && diffFwd <= (120 * Math.PI) / 180) {
               const tailWps = seg.waypoints.slice(1);
               const adaptedWps = [{ x: refX, y: refY }, ...tailWps];
               splineSamples = sampleCatmullRomSpline(adaptedWps, {
@@ -1421,9 +1510,19 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
           }
         }
 
-        const findReverseLookahead = (startIdx, lookDist) => {
+        const findReverseLookahead = (startIdx, lookDist, refX = null, refY = null, refBackHeading = null) => {
           let acc = 0;
           let idx = startIdx;
+          if (refX !== null && refY !== null && refBackHeading !== null) {
+            const bx = Math.cos(refBackHeading);
+            const by = Math.sin(refBackHeading);
+            while (idx < splineSamples.length - 1) {
+              const proj = (splineSamples[idx].x - refX) * bx + (splineSamples[idx].y - refY) * by;
+              if (proj >= lookDist) break;
+              idx++;
+            }
+            return splineSamples[idx];
+          }
           while (idx < splineSamples.length - 1 && acc < lookDist) {
             acc += Math.hypot(
               splineSamples[idx + 1].x - splineSamples[idx].x,
@@ -1460,21 +1559,25 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
             const td0 = trailersData[0];
             const Lt = td0.effectiveWheelbase;
             const lookDist = Math.max(4.0, 0.7 * Lt);
-            const pLook = findReverseLookahead(i + 1, lookDist);
-            const psiLook = Math.atan2(pLook.y - td0.y, pLook.x - td0.x);
+            const backHeading = normalizeAngle(td0.heading + Math.PI);
+            const pLook = findReverseLookahead(i + 1, lookDist, td0.x, td0.y, backHeading);
+            const dxLook = pLook.x - td0.x;
+            const dyLook = pLook.y - td0.y;
+            const projBack = dxLook * Math.cos(backHeading) + dyLook * Math.sin(backHeading);
+            const psiLook = projBack > 0.25 ? Math.atan2(dyLook, dxLook) : backHeading;
             const desiredTrHeading = normalizeAngle(psiLook + Math.PI);
             const errTrHeading = normalizeAngle(desiredTrHeading - td0.heading);
 
-            const maxCtrlArticRad = ((maxArticDeg * 0.65) * Math.PI) / 180;
+            const maxCtrlArticRad = (Math.min(135, maxArticDeg * 1.15) * Math.PI) / 180;
             const rawGammaRef = -Math.atan(Lt * (s1.curvature || 0)) - 1.35 * errTrHeading;
             const gammaRef = Math.max(-maxCtrlArticRad, Math.min(maxCtrlArticRad, rawGammaRef));
             const currentGamma = normalizeAngle(heading - td0.heading);
             const errGamma = gammaRef - currentGamma;
 
-            const kGamma = 1.8;
+            const kGamma = 2.8;
             const tanDeltaRaw =
               (Lwb / Math.max(0.5, Lt)) * Math.sin(currentGamma) -
-              (Lwb * kGamma * errGamma) / Math.max(0.25, stepAbs);
+              (Lwb / Math.max(0.5, Lt)) * kGamma * errGamma;
             rawSteerAngleRad = Math.atan(tanDeltaRaw);
             steerAngleRad = Math.max(-maxSteerRad, Math.min(maxSteerRad, rawSteerAngleRad));
             curvature = Math.tan(steerAngleRad) / Lwb;
@@ -1542,24 +1645,61 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
 
             rawSteerAngleRad = normalizeAngle(psi - heading);
             steerAngleRad = Math.max(-maxSteerRad, Math.min(maxSteerRad, rawSteerAngleRad));
-            const dHeading = (frontStep / Lwb) * Math.sin(steerAngleRad);
-
-            heading = normalizeAngle(heading + dHeading);
-            x = targetFx - Lwb * Math.cos(heading);
-            y = targetFy - Lwb * Math.sin(heading);
             curvature = Math.tan(steerAngleRad) / Lwb;
-            [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
-            advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+
+            if (Math.abs(rawSteerAngleRad) <= maxSteerRad + 1e-6) {
+              // Integración RK4 de tractriz exacta para la tractora (orden superior, slip ~ 0)
+              [x, y, heading] = updateTrailerRK4(currentFx, currentFy, targetFx, targetFy, heading, Lwb);
+              [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+              advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+            } else {
+              // Saturación: avance no holónomo estricto con radio mínimo mecánico sin deslizamiento lateral
+              const dHeading = (frontStep / Lwb) * Math.sin(steerAngleRad);
+              if (Math.abs(dHeading) > 1e-8) {
+                const rTurn = Lwb / Math.tan(steerAngleRad);
+                const cx = x - rTurn * Math.sin(heading);
+                const cy = y + rTurn * Math.cos(heading);
+                [x, y] = rotatePoint(x, y, cx, cy, dHeading);
+                heading = normalizeAngle(heading + dHeading);
+                [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+                advanceTrailers(true, cx, cy, dHeading, dir, hx0, hy0);
+              } else {
+                x += frontStep * Math.cos(heading);
+                y += frontStep * Math.sin(heading);
+                [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+                advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+              }
+            }
           } else {
             // El eje motriz trasero recorre la spline trazada en avance (dir = +1)
-            x = s1.x;
-            y = s1.y;
-            heading = s1.headingRad;
-            rawSteerAngleRad = Math.atan(Lwb * curvature);
+            rawSteerAngleRad = Math.atan(Lwb * (s1.curvature || 0));
             steerAngleRad = Math.max(-maxSteerRad, Math.min(maxSteerRad, rawSteerAngleRad));
             curvature = Math.tan(steerAngleRad) / Lwb;
-            [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
-            advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+
+            if (Math.abs(rawSteerAngleRad) <= maxSteerRad + 1e-6) {
+              x = s1.x;
+              y = s1.y;
+              heading = s1.headingRad;
+              [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+              advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+            } else {
+              // Saturación: avance no holónomo estricto con radio mínimo mecánico sin teletransporte
+              const dHeading = stepAbs * curvature;
+              if (Math.abs(dHeading) > 1e-8) {
+                const rTurn = Lwb / Math.tan(steerAngleRad);
+                const cx = x - rTurn * Math.sin(heading);
+                const cy = y + rTurn * Math.cos(heading);
+                [x, y] = rotatePoint(x, y, cx, cy, dHeading);
+                heading = normalizeAngle(heading + dHeading);
+                [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+                advanceTrailers(true, cx, cy, dHeading, dir, hx0, hy0);
+              } else {
+                x += stepAbs * Math.cos(heading);
+                y += stepAbs * Math.sin(heading);
+                [hx, hy] = computeHitchPoint(x, y, heading, effectiveHitch);
+                advanceTrailers(false, 0, 0, 0, dir, hx0, hy0);
+              }
+            }
           }
 
           dist += stepAbs;
@@ -1603,8 +1743,11 @@ export function simulateManeuver(vehicle, maneuver, options = {}) {
     if (Math.abs(s.steerAngleDeg) > maxSteerAbsDeg) {
       maxSteerAbsDeg = Math.abs(s.steerAngleDeg);
     }
-    if (Math.abs(s.articulationAngleDeg) > maxArticulationAbsDeg) {
-      maxArticulationAbsDeg = Math.abs(s.articulationAngleDeg);
+    const stateMaxArtic = s.trailers && s.trailers.length > 0
+      ? Math.max(...s.trailers.map((t) => Math.abs(t.articulationAngleDeg)))
+      : Math.abs(s.articulationAngleDeg);
+    if (stateMaxArtic > maxArticulationAbsDeg) {
+      maxArticulationAbsDeg = stateMaxArtic;
     }
     if (s.exceedsMaxSteer) anySteerExceeded = true;
     if (s.exceedsMaxArticulation) anyArticulationExceeded = true;
@@ -1713,6 +1856,9 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
       const curTx = curHx - L_eff * Math.cos(curHeading);
       const curTy = curHy - L_eff * Math.sin(curHeading);
 
+      const nextHOff = trDef.hitchOffset !== undefined ? trDef.hitchOffset : -(trDef.rearOverhang || 0);
+      const [rearHx, rearHy] = computeHitchPoint(curTx, curTy, curHeading, nextHOff);
+
       trailersData.push({
         def: trDef,
         effectiveWheelbase: L_eff,
@@ -1721,16 +1867,16 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
         heading: curHeading,
         hx: curHx,
         hy: curHy,
-        prevHitchX: curHx,
-        prevHitchY: curHy,
-        curHitchX: curHx,
-        curHitchY: curHy
+        prevHitchX: rearHx,
+        prevHitchY: rearHy,
+        curHitchX: rearHx,
+        curHitchY: rearHy
       });
 
       parentX = curTx;
       parentY = curTy;
       parentHeading = curHeading;
-      parentHitchOffset = trDef.hitchOffset !== undefined ? trDef.hitchOffset : (trDef.rearOverhang || 0);
+      parentHitchOffset = nextHOff;
     }
   }
 
@@ -1794,9 +1940,8 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
     const alpha = normalizeAngle(Math.atan2(targetPt.y - fy, targetPt.x - fx) - heading);
     const ld = Math.max(1.0, Math.hypot(targetPt.x - fx, targetPt.y - fy));
     const desiredCurvature = (2 * Math.sin(alpha)) / ld;
-    let desiredSteerRad = Math.atan(Lwb * desiredCurvature);
-
-    desiredSteerRad = Math.max(-maxSteerRad, Math.min(maxSteerRad, desiredSteerRad));
+    const rawDesiredSteerRad = Math.atan(Lwb * desiredCurvature);
+    const desiredSteerRad = Math.max(-maxSteerRad, Math.min(maxSteerRad, rawDesiredSteerRad));
 
     const maxDeltaSteer = maxSteerRateRadPerM * stepSizeM;
     const deltaSteer = desiredSteerRad - currentSteerRad;
@@ -1842,7 +1987,7 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
         );
 
         if (j < trailersData.length - 1) {
-          const hOffset = td.def.hitchOffset !== undefined ? td.def.hitchOffset : (td.def.rearOverhang || 0);
+          const hOffset = td.def.hitchOffset !== undefined ? td.def.hitchOffset : -(td.def.rearOverhang || 0);
           td.prevHitchX = td.curHitchX !== undefined ? td.curHitchX : (td.x + hOffset * Math.cos(td.heading));
           td.prevHitchY = td.curHitchY !== undefined ? td.curHitchY : (td.y + hOffset * Math.sin(td.heading));
           td.curHitchX = td.x + hOffset * Math.cos(td.heading);
@@ -1861,8 +2006,9 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
         dist,
         signedDist: dist,
         direction: 1,
-        curvature: desiredCurvature,
+        curvature: Math.tan(currentSteerRad) / Lwb,
         steerAngleRad: currentSteerRad,
+        rawSteerAngleRad: rawDesiredSteerRad,
         hx,
         hy,
         tx: trailersData[0]?.x ?? null,
@@ -1877,9 +2023,16 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
 
   let maxSteerAbsDeg = 0;
   let maxArticulationAbsDeg = 0;
+  let anySteerExceeded = false;
+  let anyArticulationExceeded = false;
   for (const s of states) {
     if (Math.abs(s.steerAngleDeg) > maxSteerAbsDeg) maxSteerAbsDeg = Math.abs(s.steerAngleDeg);
-    if (Math.abs(s.articulationAngleDeg) > maxArticulationAbsDeg) maxArticulationAbsDeg = Math.abs(s.articulationAngleDeg);
+    const stateMaxArtic = s.trailers && s.trailers.length > 0
+      ? Math.max(...s.trailers.map((t) => Math.abs(t.articulationAngleDeg)))
+      : Math.abs(s.articulationAngleDeg);
+    if (stateMaxArtic > maxArticulationAbsDeg) maxArticulationAbsDeg = stateMaxArtic;
+    if (s.exceedsMaxSteer) anySteerExceeded = true;
+    if (s.exceedsMaxArticulation) anyArticulationExceeded = true;
   }
 
   return {
@@ -1889,8 +2042,8 @@ export function simulatePathFollowing(vehicle, rawPath, options = {}) {
       totalDistanceM: Number(dist.toFixed(3)),
       maxSteerAngleDeg: Number(maxSteerAbsDeg.toFixed(2)),
       maxArticulationAngleDeg: Number(maxArticulationAbsDeg.toFixed(2)),
-      anySteerExceeded: maxSteerAbsDeg > maxSteerDeg,
-      anyArticulationExceeded: false,
+      anySteerExceeded,
+      anyArticulationExceeded,
       discretization: {
         stepSizeM,
         mode: "pure_pursuit_path_following"
