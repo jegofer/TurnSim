@@ -34,6 +34,12 @@ import {
 } from "../web/js/engine/collisions.js";
 
 import {
+  deriveWebOdmTileJsonUrl,
+  buildXyzTileUrl,
+  computeWebMercatorTileGrid
+} from "../web/js/view2d/viewer2d.js";
+
+import {
   generateSVGDiagram,
   generateDXFContent,
   buildNormativeComplianceSummary,
@@ -1185,10 +1191,12 @@ EOF
 // TEST-29: Cinemática multicuerpo: Megacamión Euro-Modular EMS 25,25 m (KIN-04)
 // -----------------------------------------------------------------------------
 {
-  const { VEHICLE_CATALOG } = await import("../web/js/models/vehicles.js");
+  const { VEHICLE_CATALOG, computeDerivedVehicleMetrics, validateVehicleParams } = await import("../web/js/models/vehicles.js");
   const { simulateManeuver } = await import("../web/js/engine/kinematics.js");
 
   const megatruck = VEHICLE_CATALOG.ems_megatruck_2525;
+  const metrics = computeDerivedVehicleMetrics(megatruck);
+  const valRes = validateVehicleParams(megatruck);
   const maneuverTurn90 = {
     startPose: { x: 0, y: 0, headingDeg: 0, initialArticulationDeg: 0 },
     segments: [
@@ -1203,12 +1211,15 @@ EOF
   const megaNoNaN = simMega.states.every(
     s => !Number.isNaN(s.x) && !Number.isNaN(s.trailers[0].x) && !Number.isNaN(s.trailers[1].x)
   );
+  const s0 = simMega.states[0];
+  const noTelescoping = s0.trailers[1].tx < s0.trailers[0].tx - 8.0;
+  const lengthOk = Math.abs(metrics.totalCoupledLength - 25.25) < 0.05;
 
   assertCondition(
     "TEST-29",
     `Cinemática multicuerpo: Megacamión Euro-Modular EMS 25,25 m B-Double (KIN-04)`,
-    megaHas2Trailers && megaNoNaN && simMega.states.length > 300,
-    `2 semirremolques articulados en cascada=${megaHas2Trailers}, estabilidad numérica sin NaN=${megaNoNaN}, estados=${simMega.states.length}`
+    megaHas2Trailers && megaNoNaN && simMega.states.length > 300 && noTelescoping && lengthOk && valRes.valid,
+    `2 semirremolques=${megaHas2Trailers}, sinNaN=${megaNoNaN}, sinTelescopaje=${noTelescoping}, L_total=${metrics.totalCoupledLength} m, estados=${simMega.states.length}`
   );
 }
 
@@ -1249,15 +1260,27 @@ EOF
     [18.0, 0.5],
     [17.0, 0.5]
   ];
-  // Distancia exacta al arco R=15 en el eje X: 17.0 - 15.0 = 2.000000 m
-  const resArc = polygonToArcDistance(polySquare, 0.0, 0.0, 15.0, 0.0, 90.0);
+  // Distancia exacta al arco R=15 en el eje X: 17.0 - 15.0 = 2.000000 m (ángulo en radianes)
+  const resArc = polygonToArcDistance(polySquare, 0.0, 0.0, 15.0, 0.0, Math.PI / 2);
   const arcErr = Math.abs(resArc.distance - 2.00);
+
+  // Corte secante: caja [18..22] x [-1.275..1.275] cruzada por arco R=5 centrado en (15,0) de -80° a +80°
+  const boxSecant = [[18, -1.275], [22, -1.275], [22, 1.275], [18, 1.275]];
+  const resSecant = polygonToArcDistance(boxSecant, 15.0, 0.0, 5.0, (-80 * Math.PI) / 180, (80 * Math.PI) / 180);
+
+  // Inclusión interior: arco corto R=0.8 totalmente dentro de caja [10..20] x [-2..2]
+  const boxInside = [[10, -2], [20, -2], [20, 2], [10, 2]];
+  const resInside = polygonToArcDistance(boxInside, 15.0, 0.0, 0.8, (-20 * Math.PI) / 180, (20 * Math.PI) / 180);
+
+  // Arco completo 360° (0 a 2*PI) cortado por caja en y=0, x=5
+  const boxFull = [[4, -1], [6, -1], [6, 1], [4, 1]];
+  const resFull = polygonToArcDistance(boxFull, 0.0, 0.0, 5.0, 0.0, 2 * Math.PI);
 
   assertCondition(
     "TEST-31",
-    `Distancia analítica exacta a bordillo circular en arco (COL-02)`,
-    arcErr < 1e-12 && !resArc.intersects,
-    `distancia calculada=${resArc.distance.toFixed(9)} m, error analítico=${arcErr.toExponential(3)} m`
+    `Distancia analítica exacta y cortes secantes/interiores a bordillo circular en arco (COL-02)`,
+    arcErr < 1e-12 && !resArc.intersects && resSecant.intersects && resSecant.distance === 0 && resInside.intersects && resInside.distance === 0 && resFull.intersects,
+    `extErr=${arcErr.toExponential(2)} m, secant=${resSecant.distance}/${resSecant.intersects}, inside=${resInside.distance}/${resInside.intersects}, full360=${resFull.intersects}`
   );
 }
 
@@ -2033,6 +2056,35 @@ let simTrackingForRateTest = null;
     }
   }
 
+  // 3b. Verificar restricción no holónoma estricta en marcha atrás sobre spline (sin deslizamiento lateral espurio)
+  let maxReverseSlipRatio = 0;
+  for (let i = 1; i < simFront.states.length; i++) {
+    const prev = simFront.states[i - 1];
+    const curr = simFront.states[i];
+    if (curr.direction === -1 && prev.direction === -1) {
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+      const ds = Math.hypot(dx, dy);
+      if (ds > 1e-4) {
+        const midH = prev.heading + 0.5 * Math.atan2(Math.sin(curr.heading - prev.heading), Math.cos(curr.heading - prev.heading));
+        const slip = Math.abs(-dx * Math.sin(midH) + dy * Math.cos(midH)) / ds;
+        if (slip > maxReverseSlipRatio) maxReverseSlipRatio = slip;
+      }
+    }
+  }
+
+  // 3c. Verificar que un radio imposible en front_axle activa exceedsMaxSteer sin saturación silenciosa
+  const simImpossibleFront = simulateManeuver(
+    veh,
+    {
+      startPose: { x: 0, y: 0, headingDeg: 0 },
+      steeringReferencePoint: "front_axle",
+      segments: [{ type: "arc", radius: 2.0, angle: 30, direction: 1 }]
+    },
+    { straightStep: 0.05, arcStepDeg: 1.0 }
+  );
+  const frontSaturationFlagged = simImpossibleFront.summary.anySteerExceeded === true;
+
   // 4. Envolvente combinada completa sin errores
   const fullMixed = buildCompleteSimulationResult(veh, builtFront, { safetyMarginM: 0.30 });
   const envOk = fullMixed.envelope.length > 50 && fullMixed.summary.maxSweptWidthM > 2.5;
@@ -2049,10 +2101,12 @@ let simTrackingForRateTest = null;
       signedDistReversed &&
       trailerAlwaysLeadsInReverse &&
       reverseStepCount > 30 &&
+      maxReverseSlipRatio < 0.01 &&
+      frontSaturationFlagged &&
       autoDetected &&
       envOk &&
       simRear.states.length > 50,
-    `segs=${builtFront.segments.length}, trailerLeadsRev=${trailerAlwaysLeadsInReverse} (${reverseStepCount} pasos), maxJump=${maxJumpPos.toFixed(3)} m, maxDH=${(maxJumpHeading * 180 / Math.PI).toFixed(2)}°, autoCusp=${autoDetected}, maxW=${fullMixed.summary.maxSweptWidthM} m`
+    `segs=${builtFront.segments.length}, trailerLeadsRev=${trailerAlwaysLeadsInReverse} (${reverseStepCount} pasos), slip=${maxReverseSlipRatio.toFixed(6)}, frontSat=${frontSaturationFlagged}, maxJump=${maxJumpPos.toFixed(3)} m, maxDH=${(maxJumpHeading * 180 / Math.PI).toFixed(2)}°, autoCusp=${autoDetected}, maxW=${fullMixed.summary.maxSweptWidthM} m`
   );
 }
 
@@ -2186,6 +2240,101 @@ let simTrackingForRateTest = null;
     `Importación CAD DXF multicapa (EJES_VIALES/OBSTACULOS_ENVOLVENTES + UTM PNOA) y GeoJSON múltiple con origen compartido`,
     dxfDetectOk && dxfBuildOk && rolesSuggestedOk && multiGeoOk,
     `dxfAxes=${dxfSc.referenceAxes.length}, dxfObs=${dxfSc.obstacles.length} (${dxfSc.obstacles.map((o) => o.shape).join("+")}), dxfBg=${dxfSc.backgroundEntities.length}, pnoaLat=${pnoaDxf?.centerLat}, geoDrift=${driftM.toFixed(5)} m`
+  );
+}
+
+// ============================================================================
+// TEST-48: Servicio XYZ / WebODM (TileJSON, TMS, overzoom y recorte bounds)
+// ============================================================================
+{
+  const webodmUrl =
+    "https://visor.altergeosistemas.com/api/projects/1/tasks/c0692d6e-f35d-4522-ae8a-0b33770b1f1f/orthophoto/tiles/{z}/{x}/{y}.png";
+  const tjUrl = deriveWebOdmTileJsonUrl(webodmUrl);
+  const tjUrlWithQuery = deriveWebOdmTileJsonUrl(`${webodmUrl}?jwt=abc123`);
+  const genericUrl = deriveWebOdmTileJsonUrl("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+
+  const xyzTile = buildXyzTileUrl(webodmUrl, 18, 128000, 98000, "xyz");
+  const tmsTile = buildXyzTileUrl(webodmUrl, 18, 128000, 98000, "tms");
+  const expectedTmsY = Math.pow(2, 18) - 1 - 98000;
+
+  // Overzoom: escala muy alta (50 px/m => targetZ ~ 24) pero maxZoom = 21 => z debe quedar en 21
+  const gridOverzoom = computeWebMercatorTileGrid({
+    lat0: 40.3872,
+    lon0: -3.8785,
+    anchorWx: 0,
+    anchorWy: 0,
+    minWx: -20,
+    maxWx: 20,
+    minWy: -20,
+    maxWy: 20,
+    scale: 50,
+    minZoom: 12,
+    maxZoom: 21,
+    bounds: [-3.88, 40.386, -3.877, 40.3885]
+  });
+
+  // Fuera de bounds: el visor está en otro continente/región => empty = true
+  const gridOutOfBounds = computeWebMercatorTileGrid({
+    lat0: 40.3872,
+    lon0: -3.8785,
+    anchorWx: 0,
+    anchorWy: 0,
+    minWx: 50000,
+    maxWx: 50100,
+    minWy: 50000,
+    maxWy: 50100,
+    scale: 10,
+    minZoom: 12,
+    maxZoom: 21,
+    bounds: [-3.88, 40.386, -3.877, 40.3885]
+  });
+
+  const xyzOk =
+    tjUrl === "https://visor.altergeosistemas.com/api/projects/1/tasks/c0692d6e-f35d-4522-ae8a-0b33770b1f1f/orthophoto/tiles.json" &&
+    tjUrlWithQuery === `${tjUrl}?jwt=abc123` &&
+    genericUrl === null &&
+    xyzTile.endsWith("/18/128000/98000.png") &&
+    tmsTile.endsWith(`/18/128000/${expectedTmsY}.png`) &&
+    gridOverzoom.z === 21 &&
+    !gridOverzoom.empty &&
+    gridOutOfBounds.empty === true;
+
+  assertCondition(
+    "TEST-48",
+    "Servicio XYZ / WebODM (derivación tiles.json, esquema XYZ/TMS, overzoom y recorte por bounds)",
+    xyzOk,
+    `zOverzoom=${gridOverzoom.z}, tiles=${(gridOverzoom.colMax - gridOverzoom.colMin + 1) * (gridOverzoom.rowMax - gridOverzoom.rowMin + 1)}, outEmpty=${gridOutOfBounds.empty}`
+  );
+}
+
+// ============================================================================
+// TEST-49: Trazado marcha atrás en modo polilínea (fillet) tras cúspide
+// ============================================================================
+{
+  const vehicle = cloneVehicleProfile(VEHICLE_CATALOG.spain_camion_articulado_t);
+  const wps = [
+    { x: 0, y: 0 },
+    { x: 12, y: 10 },
+    { x: 22, y: 18 },
+    { x: 32, y: 23 },
+    { x: 40, y: 34 },
+    { x: 44, y: 48, direction: -1 },
+    { x: 39, y: 27, direction: -1 },
+    { x: 39, y: 15, direction: -1 },
+    { x: 40, y: 6, direction: -1 },
+    { x: 42, y: -6, direction: -1 },
+    { x: 45, y: -22, direction: -1 }
+  ];
+  const mFillet = buildSegmentsFromWaypoints(wps, 12.5, 1, { mode: "fillet", vehicle });
+  const simFillet = simulateManeuver(vehicle, mFillet, { straightStep: 0.15, arcStepDeg: 1.0 });
+  const lastF = simFillet.states[simFillet.states.length - 1];
+  const errFillet = Math.hypot(lastF.x - 45, lastF.y - (-22));
+
+  assertCondition(
+    "TEST-49",
+    "Trazado combinado avance + marcha atrás en modo polilínea (fillet) respeta el signo de giro en arcos y enlace en cúspide",
+    errFillet < 2.0,
+    `end=(${lastF.x.toFixed(2)}, ${lastF.y.toFixed(2)}), target=(45, -22), err=${errFillet.toFixed(2)} m`
   );
 }
 

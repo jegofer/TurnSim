@@ -186,8 +186,8 @@ export function polygonToGeometryDistance(polyA, polyB, isOpenPolylineB = false)
         const segBMaxX = b1x > b2x ? b1x : b2x;
         const segBMinY = b1y < b2y ? b1y : b2y;
         const segBMaxY = b1y > b2y ? b1y : b2y;
-        const dx = segAMaxX < segBMinX ? segBMinX - segAMaxX : segAMaxX < segAMinX ? segAMinX - segAMaxX : 0;
-        const dy = segAMaxY < segBMinY ? segBMinY - segAMaxY : segAMaxY < segAMinY ? segAMinY - segAMaxY : 0;
+        const dx = segAMaxX < segBMinX ? segBMinX - segAMaxX : segBMaxX < segAMinX ? segAMinX - segBMaxX : 0;
+        const dy = segAMaxY < segBMinY ? segBMinY - segAMaxY : segBMaxY < segAMinY ? segAMinY - segBMaxY : 0;
         if (dx * dx + dy * dy >= bestDistSq) continue;
       }
 
@@ -258,6 +258,22 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
     return { distance: Infinity, intersects: false, pointA: [0, 0], pointB: [cx, cy] };
   }
 
+  const isFullCircle = Math.abs(endAngleRad - startAngleRad) >= 2 * Math.PI - 1e-9;
+  const wrap2Pi = (a) => {
+    const r = a % (2 * Math.PI);
+    return r < 0 ? r + 2 * Math.PI : r;
+  };
+  const sRad = wrap2Pi(startAngleRad);
+  const eRad = wrap2Pi(endAngleRad);
+  const isAngleOnArc = (ang) => {
+    if (isFullCircle) return true;
+    const a = wrap2Pi(ang);
+    if (sRad <= eRad) {
+      return a >= sRad - 1e-9 && a <= eRad + 1e-9;
+    }
+    return a >= sRad - 1e-9 || a <= eRad + 1e-9;
+  };
+
   const pStart = [cx + radius * Math.cos(startAngleRad), cy + radius * Math.sin(startAngleRad)];
   const pEnd = [cx + radius * Math.cos(endAngleRad), cy + radius * Math.sin(endAngleRad)];
 
@@ -274,6 +290,33 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
     const p1 = poly[i];
     const p2 = poly[(i + 1) % n];
 
+    // Intersección analítica exacta segmento-circunferencia ||P(t) - C||^2 = R^2
+    const segDx = p2[0] - p1[0];
+    const segDy = p2[1] - p1[1];
+    const fx = p1[0] - cx;
+    const fy = p1[1] - cy;
+    const qa = segDx * segDx + segDy * segDy;
+    if (qa > 1e-18) {
+      const qb = 2 * (fx * segDx + fy * segDy);
+      const qc = fx * fx + fy * fy - radius * radius;
+      const disc = qb * qb - 4 * qa * qc;
+      if (disc >= -1e-12) {
+        const sqrtDisc = Math.sqrt(Math.max(0, disc));
+        const t1 = (-qb - sqrtDisc) / (2 * qa);
+        const t2 = (-qb + sqrtDisc) / (2 * qa);
+        for (const t of [t1, t2]) {
+          if (t >= -1e-9 && t <= 1 + 1e-9) {
+            const tc = Math.max(0, Math.min(1, t));
+            const ix = p1[0] + tc * segDx;
+            const iy = p1[1] + tc * segDy;
+            if (isAngleOnArc(Math.atan2(iy - cy, ix - cx))) {
+              return { distance: 0, intersects: true, pointA: [ix, iy], pointB: [ix, iy] };
+            }
+          }
+        }
+      }
+    }
+
     const resS = pointToSeg(pStart[0], pStart[1], p1[0], p1[1], p2[0], p2[1]);
     checkPt(resS.dist, resS.proj, pStart);
 
@@ -281,22 +324,9 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
     checkPt(resE.dist, resE.proj, pEnd);
 
     const resC = pointToSeg(cx, cy, p1[0], p1[1], p2[0], p2[1]);
-    let ang = Math.atan2(resC.proj[1] - cy, resC.proj[0] - cx);
-    while (ang < 0) ang += 2 * Math.PI;
+    const ang = Math.atan2(resC.proj[1] - cy, resC.proj[0] - cx);
 
-    let sRad = startAngleRad % (2 * Math.PI);
-    while (sRad < 0) sRad += 2 * Math.PI;
-    let eRad = endAngleRad % (2 * Math.PI);
-    while (eRad < 0) eRad += 2 * Math.PI;
-
-    let inRange = false;
-    if (sRad <= eRad) {
-      inRange = ang >= sRad && ang <= eRad;
-    } else {
-      inRange = ang >= sRad || ang <= eRad;
-    }
-
-    if (inRange) {
+    if (isAngleOnArc(ang)) {
       const distToArc = Math.abs(resC.dist - radius);
       const dx = resC.proj[0] - cx;
       const dy = resC.proj[1] - cy;
@@ -304,6 +334,14 @@ export function polygonToArcDistance(poly, cx, cy, radius, startAngleRad, endAng
       const ptArc = len > 1e-9 ? [cx + radius * (dx / len), cy + radius * (dy / len)] : pStart;
       checkPt(distToArc, resC.proj, ptArc);
     }
+  }
+
+  // Comprobación de inclusión interior cuando el arco completo yace dentro del polígono
+  const midAngle = 0.5 * (startAngleRad + endAngleRad);
+  const pMid = [cx + radius * Math.cos(midAngle), cy + radius * Math.sin(midAngle)];
+  if (pointInPolygon(pStart[0], pStart[1], poly) || pointInPolygon(pMid[0], pMid[1], poly)) {
+    const insidePt = pointInPolygon(pStart[0], pStart[1], poly) ? pStart : pMid;
+    return { distance: 0, intersects: true, pointA: insidePt, pointB: insidePt };
   }
 
   return best;
@@ -755,6 +793,51 @@ export function evaluateObstacleInterferences(statesOrSimResult, obstacles, opti
     }
   }
 
+  // Comprobación de autocolisión geométrica cabina-semirremolque en giros cerrados (H-15)
+  const tvCab = !Array.isArray(statesOrSimResult) ? statesOrSimResult?.vehicle?.tractor : null;
+  if (tvCab && nStates > 0) {
+    const cabRearDist = Math.max(0.8, (tvCab.wheelbase || 3.8) + (tvCab.frontOverhang || 1.4) - 2.35);
+    const cabFrontDist = (tvCab.wheelbase || 3.8) + (tvCab.frontOverhang || 1.4);
+    const halfCabW = (tvCab.width || 2.55) / 2;
+    for (let i = 0; i < nStates; i++) {
+      const s = states[i];
+      const tr0Poly = s.trailers?.[0]?.polygon || s.trailerPolygon;
+      if (!tr0Poly || Math.abs(s.articulationAngleDeg || 0) <= 50) continue;
+      const cosH = Math.cos(s.heading);
+      const sinH = Math.sin(s.heading);
+      const cabPoly = [
+        [s.x + cabRearDist * cosH + halfCabW * sinH, s.y + cabRearDist * sinH - halfCabW * cosH],
+        [s.x + cabRearDist * cosH - halfCabW * sinH, s.y + cabRearDist * sinH + halfCabW * cosH],
+        [s.x + cabFrontDist * cosH - halfCabW * sinH, s.y + cabFrontDist * sinH + halfCabW * cosH],
+        [s.x + cabFrontDist * cosH + halfCabW * sinH, s.y + cabFrontDist * sinH - halfCabW * cosH]
+      ];
+      const frontBulkhead = [tr0Poly[2], tr0Poly[3]];
+      const selfRes = polygonToGeometryDistance(cabPoly, frontBulkhead, true);
+      if (selfRes.intersects) {
+        const selfReport = {
+          obstacleId: "__self_collision__",
+          name: "Autocolisión cabina-semirremolque",
+          type: "self_collision",
+          status: "COLLISION",
+          statusLabel: "Colisión estructural cabina-semirremolque",
+          part: "Cabina / Semirremolque",
+          minDistanceM: 0,
+          stepIndex: i,
+          distAlongPathM: Number((s.dist || 0).toFixed(2)),
+          pointOnVehicle: selfRes.pointA,
+          pointOnObstacle: selfRes.pointB,
+          vertices: frontBulkhead,
+          isOpen: true
+        };
+        obstacleReports.unshift(selfReport);
+        globalStatus = "COLLISION";
+        globalMinClearanceM = 0;
+        criticalInteraction = selfReport;
+        break;
+      }
+    }
+  }
+
   const globalStatusLabels = {
     COLLISION: "COLISIÓN GEOMÉTRICA DETECTADA (Maniobra inviable)",
     RESTRICTED_INVASION: "INVASIÓN DE ZONA PROHIBIDA / RESTRINGIDA",
@@ -1018,7 +1101,8 @@ export function evaluateEURegulation1230Maneuverability(vehicle, options = {}) {
   };
 
   const stepSizeM = Math.max(0.01, Number(options.stepSizeM || 0.05));
-  const sim = simulateManeuver(vehicle, maneuver, { stepSizeM });
+  const arcStepDeg = Math.max(0.1, Number(options.arcStepDeg || Math.min(0.5, (stepSizeM * 180) / (Math.PI * Math.max(1.0, Rref)))));
+  const sim = simulateManeuver(vehicle, maneuver, { straightStep: stepSizeM, arcStepDeg });
 
   let maxTailSwing = 0;
   let maxR = 0;
@@ -1027,7 +1111,10 @@ export function evaluateEURegulation1230Maneuverability(vehicle, options = {}) {
   const steadyDistThreshold = 2 * Math.PI * Rref;
 
   for (const s of sim.states) {
-    const allPts = [...s.tractorPolygon, ...(s.trailerPolygon || [])];
+    const trPts = Array.isArray(s.trailers) && s.trailers.length > 0
+      ? s.trailers.flatMap((tr) => tr.polygon || [])
+      : (s.trailerPolygon || []);
+    const allPts = [...s.tractorPolygon, ...trPts];
     if (s.dist <= tailSwingMaxDist) {
       for (const [, py] of allPts) {
         const swing = -py;

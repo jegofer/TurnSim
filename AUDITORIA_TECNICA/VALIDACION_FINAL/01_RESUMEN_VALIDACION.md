@@ -1,0 +1,35 @@
+# 01. Resumen ejecutivo de validación final y línea base
+
+## 1. Línea base de la versión auditada (Fase A)
+
+Esta validación técnica independiente evalúa el estado del repositorio `TurnSim` (`/home/jesus/Documentos/GIT/TurnSim`, `https://github.com/jegofer/TurnSim`) tras las correcciones aplicadas en el árbol de trabajo sobre el último *commit* registrado:
+
+- **Rama y commit base:** `main`, `HEAD = 5d77f6f6999c00201f317c83e884b68c973e9e4a` (`feat(ui): default to Camión articulado patrón (T) and rename vehicle preset label`).
+- **Cambios locales en el árbol de trabajo:** `21` archivos modificados sin confirmar en git (`7.114` inserciones, `1.670` eliminaciones), registrados con sus hashes SHA-256 en [baseline_summary.json](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/baseline_summary.json). Entre ellos destacan [kinematics.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/engine/kinematics.js), [collisions.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/engine/collisions.js), [envelope.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/engine/envelope.js), [vehicles.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/models/vehicles.js), [exporters.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/export/exporters.js), [viewer2d.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/view2d/viewer2d.js), [viewer3d.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/view3d/viewer3d.js), [app.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/app.js), [worker_client.js](file:///home/jesus/Documentos/GIT/TurnSim/web/js/engine/worker_client.js), [build_standalone_html.mjs](file:///home/jesus/Documentos/GIT/TurnSim/scripts/build_standalone_html.mjs), [test_engine.mjs](file:///home/jesus/Documentos/GIT/TurnSim/tests/test_engine.mjs) y [test_normativa_espanola.mjs](file:///home/jesus/Documentos/GIT/TurnSim/scripts/test_normativa_espanola.mjs).
+- **Integridad de distribuciones HTML:** Los cinco archivos (`index.html`, `simulacion_threejs.html`, `TurnSim_Standalone.html`, `web/index.html` y `web/simulacion_threejs.html`) comparten exactamente `1.433.088` bytes y hash SHA-256 `81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58`.
+- **Entorno de verificación:** `Node.js v24.21.0`, `Python 3.14.4` (`.venv`) con `NumPy 2.5.4` y `Shapely 2.2.0`.
+- **Nota metodológica de trazabilidad:** El 15 de diciembre a las 09:20, la fase correctora reescribió los archivos `turnsim_results.json` y `validation_metrics.json` dentro de `AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/` con los datos posteriores al parche. Por ello, los valores previos a la corrección citados en las tablas comparativas proceden directamente de los informes congelados el 14 de diciembre ([08_VALIDACION_EXPERIMENTAL.md](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/08_VALIDACION_EXPERIMENTAL.md) y [09_HALLAZGOS_Y_PRIORIDADES.md](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/09_HALLAZGOS_Y_PRIORIDADES.md)).
+
+## 2. Orquestación y metodología independiente
+
+Se organizaron los diez equipos (`Agente 0` a `Agente 9`) en modo estricto de solo lectura sobre el código fuente:
+
+- **Baterías propias del repositorio:** `npm test` (`67/67` superadas) y `node scripts/test_normativa_espanola.mjs` (`20/20` superadas).
+- **Batería independiente de validación final (`AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/`):**
+  - [run_validation_turnsim.mjs](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/run_validation_turnsim.mjs): `18` casos históricos (`EXP-01`..`EXP-18`), `20` casos cinemáticos (`KIN-01`..`KIN-14`), `7` series de convergencia RK4 (`NUM`), `16` casos de marcha atrás (`REV-01`..`REV-12`), envolvente larga sin diezmado, `12` pruebas de colisión (`COL-01`..`COL-12`), auditoría de `18` vehículos y `9` pruebas de estrés (`STR-01`..`STR-09`), volcados en `turnsim_final_cases.json`.
+  - [independent_reference_validator.py](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/independent_reference_validator.py): contraste desacoplado con soluciones analíticas cerradas, integrador ODE RK4 propio ($\Delta s = 0.0005\text{–}0.002\text{ m}$), auditoría física no holónoma paso a paso, `Shapely 2.2.0` y comparación con `models/*.toml`, volcado en `independent_validation_report.json`.
+  - [audit_visual_and_exports.mjs](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/audit_visual_and_exports.mjs): verificación de rigidez poligonal, exportación `DXF`/`SVG`/`Markdown`, dictámenes normativos y compilación aislada en `/tmp/turnsim_build_check`, volcado en `visual_exports_compatibility_report.json`.
+- **Validación en navegador real:** Sesión interactiva en WebView/Chromium a `1440x900` sobre `http://127.0.0.1:8765`, verificando las tres versiones HTML y registrando `9` capturas en [evidencias/](file:///home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/VALIDACION_FINAL/evidencias).
+
+## 3. Síntesis de resultados por fase
+
+| Fase | Dominio validado | Resultado global | Síntesis de hallazgos |
+| :--- | :--- | :--- | :--- |
+| **B** | Correcciones `H-01`..`H-36` | **Parcial** | `6` corregidos y verificados, `19` corregidos parcialmente y `11` no corregidos |
+| **C** | Regresión cinemática | **Aprobado en paramétrico / Fallos en *spline*** | RK4 directo exacto (`1e-10`–`1e-12 m`); en *spline* avance persisten `47.97%` de deslizamiento en `front_axle` saturado y bucle en vértices antiparalelos |
+| **D** | Regresión numérica RK4 | **Mejorado / Brecha `H-12`** | `arc` y `clothoid` alcanzan orden $p \approx 4.0$ en `j=0` y `j=1`; persiste orden $p=2$ en *spline* avance y salto del `8.93%` en el paso 1 de `trailers[1]` (`KIN-11`) |
+| **E** | Campaña de marcha atrás | **Mejora mayor con fallos críticos en multicuerpo** | Deslizamiento tractora en *spline* baja de `87.80%` a `0.000012`; pero persiste saturación *bang-bang*, tope `0.65 * maxArticDeg` que oculta *jackknifing* y pliegue silencioso de `trailers[1]` a `±175°` |
+| **F** | Geometría, envolventes y colisiones | **Parcial** | Subestimación larga baja de `0.3352` a `0.0041 m²` y `EXP-15` secante pasa a `0.0 m`; persisten error interior `0.50 vs 0.038 m`, falso positivo `midAngle` en `0/2π`, `H-15` inoperante (`wb/fo/w`), solape EMS `3.57 m²` y `14/18` ángulos de dirección |
+| **G** | Visual 2D y 3D en navegador | **Aprobado con observaciones menores** | Paridad multicuerpo verificada en `2D+3D` para EMS (`25.25 m`) y Road Train (`dolly` + caja 2 ejes); sin errores WebGL; persiste solape de barra inferior a `1440x900` |
+| **H** | Compatibilidad e integración | **Parcial** | DXF/SVG/normativa `H-18` corregidos; persisten sobrescritura `H-28`, pérdida de `originOffset` DXF en UI y fallo `openStructuredTechnicalReport` con rígidos |
+| **I** | Pruebas de estrés | **Aprobado** | `6.401` estados (`1.028 m`) resueltos en `406 ms` sin techo 300; sin excepciones ni `NaN` ante entradas extremas o degeneradas |

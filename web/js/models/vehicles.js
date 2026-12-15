@@ -192,10 +192,10 @@ export const TRACTOR_CATALOG = {
   },
   coach_bus_15m: {
     id: "coach_bus_15m",
-    name: "Autobús interurbano 3 ejes (15,00 m)",
+    name: "Autobús interurbano 3 ejes (13,70 m)",
     isRigid: true,
     manufacturer: "Autocar de largo recorrido UE",
-    category: "Transporte de viajeros clase III (15,00 m)",
+    category: "Transporte de viajeros clase III (13,70 m)",
     axleConfig: "6x2 (1 directriz delantero + 1 motriz + 1 directriz pasivo)",
     wheelbase: 7.100,
     frontOverhang: 2.800,
@@ -479,6 +479,7 @@ export function buildCombinedVehicle(tractorKey, trailerKey) {
     tractorKey: tractor.id,
     trailerKey: isRigid ? "none" : trailer.id,
     hasTrailer: !isRigid,
+    isRigid,
     name: isRigid ? tractor.name : `${tractor.name} + ${trailer.name}`,
     manufacturer: isRigid ? tractor.manufacturer : `${tractor.manufacturer} / ${trailer.manufacturer}`,
     modelVariant: isRigid
@@ -789,17 +790,17 @@ export const VEHICLE_CATALOG = {
         frontOverhang: 1.600,
         rearOverhang: 4.200,
         width: 2.550,
-        hitchOffset: 4.100,
+        hitchOffset: -4.100,
         axleCount: 3,
         axleSpacing: 1.310,
         color: 0x15803d
       },
       {
         id: "secondary_semitrailer",
-        name: "Semirremolque secundario (7,82 m)",
-        wheelbase: 5.500,
+        name: "Semirremolque secundario (10,10 m)",
+        wheelbase: 6.000,
         frontOverhang: 1.300,
-        rearOverhang: 1.800,
+        rearOverhang: 2.800,
         width: 2.550,
         hitchOffset: 0.000,
         axleCount: 2,
@@ -827,7 +828,7 @@ export const VEHICLE_CATALOG = {
  */
 export function computeEffectiveTrailerWheelbase(trailer) {
   if (!trailer) return 0;
-  const baseL = Number(trailer.wheelbase || 7.70);
+  const baseL = Number(trailer.wheelbase ?? 7.70);
   const axleCount = Number(trailer.axleCount || 3);
   const axleSpacing = Number(trailer.axleSpacing || 1.31);
 
@@ -886,14 +887,33 @@ export function computeDerivedVehicleMetrics(vehicle) {
   let kingpinToRear = 0;
   let frontSwingRadius = 0;
 
+  const trailersList =
+    Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0
+      ? vehicle.trailers
+      : tr
+        ? [tr]
+        : [];
+
   if (isRigid) {
     totalCoupledLength = tractorLength;
   } else {
-    // En alineación recta, el kingpin está en x = hitchOffset respecto al eje motriz.
-    // El extremo delantero del conjunto es max(wheelbase + frontOverhang, hitchOffset + trailer.frontOverhang)
-    // El extremo trasero del conjunto es min(-rearOverhang, hitchOffset - trailer.wheelbase - trailer.rearOverhang)
-    const frontExtremeX = Math.max(tv.wheelbase + tv.frontOverhang, tv.hitchOffset + tr.frontOverhang);
-    const rearExtremeX = Math.min(-tv.rearOverhang, tv.hitchOffset - tr.wheelbase - tr.rearOverhang);
+    // En alineación recta, el kingpin/enganche está en x = hitchOffset respecto al eje del cuerpo precedente.
+    let frontExtremeX = tv.wheelbase + tv.frontOverhang;
+    let rearExtremeX = -tv.rearOverhang;
+    let parentAxleX = 0.0;
+    let parentHitchOffset = tv.hitchOffset !== undefined ? tv.hitchOffset : tv.rearOverhang;
+
+    for (let j = 0; j < trailersList.length; j++) {
+      const tDef = trailersList[j];
+      const curHx = parentAxleX + parentHitchOffset;
+      const curLeff = computeEffectiveTrailerWheelbase(tDef);
+      const curTx = curHx - curLeff;
+      frontExtremeX = Math.max(frontExtremeX, curTx + tDef.wheelbase + tDef.frontOverhang);
+      rearExtremeX = Math.min(rearExtremeX, curTx - tDef.rearOverhang);
+      parentAxleX = curTx;
+      parentHitchOffset = tDef.hitchOffset !== undefined ? tDef.hitchOffset : (tDef.rearOverhang || 0);
+    }
+
     totalCoupledLength = frontExtremeX - rearExtremeX;
     kingpinToRear = tr.wheelbase + tr.rearOverhang;
     frontSwingRadius = Math.hypot(tr.frontOverhang, tr.width / 2);
@@ -977,7 +997,13 @@ export function validateVehicleParams(vehicle) {
   if (!(tv.width >= 1.8 && tv.width <= 3.2)) {
     errors.push(`La anchura (${tv.width} m) debe estar entre 1,80 m y 3,20 m.`);
   }
-  const isMultiBody = Boolean(vehicle.trailers && vehicle.trailers.length > 0);
+  const trailersList =
+    Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0
+      ? vehicle.trailers
+      : tr
+        ? [tr]
+        : [];
+  const isMultiBody = trailersList.length > 1;
   const minHitch = isMultiBody ? -Math.max(3.0, (tv.rearOverhang || 0) + 0.5) : -1.5;
   if (!isRigid && !(tv.hitchOffset >= minHitch && tv.hitchOffset <= 2.0)) {
     errors.push(`El desplazamiento de la quinta rueda o enganche (${tv.hitchOffset} m) está fuera del rango admisible (${minHitch.toFixed(2)} m a +2,00 m).`);
@@ -987,26 +1013,36 @@ export function validateVehicleParams(vehicle) {
   }
 
   if (!isRigid) {
-    if (!(tr.wheelbase >= 3.0 && tr.wheelbase <= 12.0)) {
-      errors.push(`La distancia kingpin a centro del trídem (${tr.wheelbase} m) debe estar entre 3,00 m y 12,00 m.`);
-    }
-    if (!(tr.frontOverhang >= 0.5 && tr.frontOverhang <= 3.0)) {
-      errors.push(`El voladizo delantero del semirremolque (${tr.frontOverhang} m) debe estar entre 0,50 m y 3,00 m.`);
-    }
-    if (!(tr.rearOverhang >= 0.5 && tr.rearOverhang <= 6.0)) {
-      errors.push(`El voladizo trasero del semirremolque (${tr.rearOverhang} m) debe estar entre 0,50 m y 6,00 m.`);
-    }
-    if (!(tr.width >= 1.8 && tr.width <= 3.2)) {
-      errors.push(`La anchura del semirremolque (${tr.width} m) debe estar entre 1,80 m y 3,20 m.`);
+    for (let j = 0; j < trailersList.length; j++) {
+      const tDef = trailersList[j];
+      const label = trailersList.length > 1 ? `del cuerpo remolcado ${j + 1}` : "del semirremolque";
+      const minWb = isMultiBody ? 1.5 : 3.0;
+      const minFo = isMultiBody ? 0.2 : 0.5;
+      const minRo = isMultiBody ? 0.0 : 0.5;
+
+      if (!(tDef.wheelbase >= minWb && tDef.wheelbase <= 12.0)) {
+        errors.push(`La batalla ${label} (${tDef.wheelbase} m) debe estar entre ${minWb.toFixed(2)} m y 12,00 m.`);
+      }
+      if (!(tDef.frontOverhang >= minFo && tDef.frontOverhang <= 3.0)) {
+        errors.push(`El voladizo delantero ${label} (${tDef.frontOverhang} m) debe estar entre ${minFo.toFixed(2)} m y 3,00 m.`);
+      }
+      if (!(tDef.rearOverhang >= minRo && tDef.rearOverhang <= 6.0)) {
+        errors.push(`El voladizo trasero ${label} (${tDef.rearOverhang} m) debe estar entre ${minRo.toFixed(2)} m y 6,00 m.`);
+      }
+      if (!(tDef.width >= 1.8 && tDef.width <= 3.2)) {
+        errors.push(`La anchura ${label} (${tDef.width} m) debe estar entre 1,80 m y 3,20 m.`);
+      }
     }
   }
 
   // Comprobaciones normativas (Directiva 96/53/CE y RD 2822/1998)
   const metrics = computeDerivedVehicleMetrics(vehicle);
   if (!isRigid) {
-    if (metrics.totalCoupledLength > 16.50) {
+    const isEms = Boolean(vehicle.id && (vehicle.id.includes("ems") || vehicle.id.includes("mega")));
+    const maxAllowedCoupledLen = isEms ? 25.25 : isMultiBody ? 18.75 : 16.50;
+    if (metrics.totalCoupledLength > maxAllowedCoupledLen + 1e-3) {
       warnings.push(
-        `Longitud total acoplada (${metrics.totalCoupledLength.toFixed(2)} m) superior al límite general de 16,50 m para vehículos articulados en España/UE (RD 2822/1998).`
+        `Longitud total acoplada (${metrics.totalCoupledLength.toFixed(2)} m) superior al límite reglamentario de ${maxAllowedCoupledLen.toFixed(2)} m (RD 2822/1998 / Directiva 96/53/CE).`
       );
     }
     if (metrics.kingpinToRear > 12.00) {

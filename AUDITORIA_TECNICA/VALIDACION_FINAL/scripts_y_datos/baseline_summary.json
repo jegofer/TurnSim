@@ -1,0 +1,123 @@
+{
+  "head_commit": "5d77f6f97575a3aeaf7ee48766c402ccdf160090",
+  "head_short": "5d77f6f",
+  "head_subject": "feat(ui): default to Camión articulado patrón (T) and rename vehicle preset label",
+  "branch": "main",
+  "modified_files_count": 21,
+  "modified_files": [
+    "README.md",
+    "TurnSim_Standalone.html",
+    "index.html",
+    "scripts/build_standalone_html.mjs",
+    "scripts/test_normativa_espanola.mjs",
+    "simulacion_threejs.html",
+    "tests/test_engine.mjs",
+    "web/css/styles.css",
+    "web/index.html",
+    "web/js/app.js",
+    "web/js/engine/collisions.js",
+    "web/js/engine/envelope.js",
+    "web/js/engine/kinematics.js",
+    "web/js/engine/worker_client.js",
+    "web/js/engine/worker_source.js",
+    "web/js/export/exporters.js",
+    "web/js/i18n/locales.js",
+    "web/js/models/vehicles.js",
+    "web/js/view2d/viewer2d.js",
+    "web/js/view3d/viewer3d.js",
+    "web/simulacion_threejs.html"
+  ],
+  "git_diff_stat": "README.md                           |    4 +-\n scripts/build_standalone_html.mjs   |  179 ++-\n scripts/test_normativa_espanola.mjs |    9 +-\n tests/test_engine.mjs               |  167 +-\n web/css/styles.css                  |  339 ++++-\n web/index.html                      | 2868 ++++++++++++++++++++++++++++-------\n web/js/app.js                       |  463 +++++-\n web/js/engine/collisions.js         |  125 +-\n web/js/engine/envelope.js           |   23 +-\n web/js/engine/kinematics.js         |  450 ++++--\n web/js/engine/worker_client.js      |   15 +-\n web/js/engine/worker_source.js      |    2 +-\n web/js/export/exporters.js          |   87 +-\n web/js/i18n/locales.js              |   10 +-\n web/js/models/vehicles.js           |   88 +-\n web/js/view2d/viewer2d.js           |  619 ++++++--\n web/js/view3d/viewer3d.js           |  468 +++++-\n web/simulacion_threejs.html         | 2868 ++++++++++++++++++++++++++++-------\n 18 files changed, 7114 insertions(+), 1670 deletions(-)",
+  "file_hashes": {
+    "README.md": {
+      "size": 7249,
+      "sha256": "5dd904b1f069681a99b60761a2a1fa8f2d55e16fd318a351b7cc94901db14d99"
+    },
+    "TurnSim_Standalone.html": {
+      "size": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58"
+    },
+    "index.html": {
+      "size": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58"
+    },
+    "scripts/build_standalone_html.mjs": {
+      "size": 70174,
+      "sha256": "f0358a2c23b59ab697ee45c03b3a44bcc2745dd71897cc63c974b0c17a951234"
+    },
+    "scripts/test_normativa_espanola.mjs": {
+      "size": 12747,
+      "sha256": "de464b3f42ddfcd8ef3baa3724b42a80f38b2584322067d2e5104d8c336151db"
+    },
+    "simulacion_threejs.html": {
+      "size": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58"
+    },
+    "tests/test_engine.mjs": {
+      "size": 98549,
+      "sha256": "be2e1ca0fac1bf0c202f350212335ca8689e3081b8ee4b171cbb42e51433e606"
+    },
+    "web/css/styles.css": {
+      "size": 39608,
+      "sha256": "279aa6bc6c36d2f56bbd6c012a809298c8cbd0b9a64b6d07d8a37310ef722b1a"
+    },
+    "web/index.html": {
+      "size": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58"
+    },
+    "web/js/app.js": {
+      "size": 187419,
+      "sha256": "b49cc3088b397d85203187dd8d9afc9c4bec49869272136fdfed93abbad90d6e"
+    },
+    "web/js/engine/collisions.js": {
+      "size": 41653,
+      "sha256": "d3e6a958ee05607fa782afc801d0aad7982b4f6a42de6f73be0dc9bad9f91033"
+    },
+    "web/js/engine/envelope.js": {
+      "size": 32572,
+      "sha256": "dcf45e0322a0c7fc3690d5eda4f066cc2d1a72b4247eb2e5ab104024ee89be1b"
+    },
+    "web/js/engine/kinematics.js": {
+      "size": 72442,
+      "sha256": "8a95f04a85dba2621710cc610a1b2ebcf18363300f2d011159d5d08b6096d44d"
+    },
+    "web/js/engine/worker_client.js": {
+      "size": 4013,
+      "sha256": "46cd82cdfed3f13b8e5f06106e405fda72f1c811df871ec75b3421cdd4378571"
+    },
+    "web/js/engine/worker_source.js": {
+      "size": 424649,
+      "sha256": "a91929e72dcc8294f866db3dabbf3c4c1915a8b70ae1ff5c9f7e1f5827976e0e"
+    },
+    "web/js/export/exporters.js": {
+      "size": 63892,
+      "sha256": "cb443f5c2b57ee2612102907127f5645d6107978ef763e44bd1768a51af82b49"
+    },
+    "web/js/i18n/locales.js": {
+      "size": 18046,
+      "sha256": "244a2db660d0deb94718554fa1d1c2982d774b73f39ced7e1b960930efc3f9c2"
+    },
+    "web/js/models/vehicles.js": {
+      "size": 41042,
+      "sha256": "c4267ecdb69797fd36dd1268bd8c5d16ea9acde80d39b430ec2a3cdf1db3370c"
+    },
+    "web/js/view2d/viewer2d.js": {
+      "size": 90111,
+      "sha256": "bba5b3231a62d7746afcf1c371525bb11abb91b8088afc4decf19d2675debdc6"
+    },
+    "web/js/view3d/viewer3d.js": {
+      "size": 47012,
+      "sha256": "412096e31ed42d23524ca80fd223f391225dbd4b8aa39bfc5adb77f4e73e9fdb"
+    },
+    "web/simulacion_threejs.html": {
+      "size": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58"
+    }
+  },
+  "runtime": {
+    "node": "v24.21.0",
+    "python": "Python 3.14.4",
+    "numpy": "2.5.4",
+    "shapely": "2.2.0"
+  }
+}

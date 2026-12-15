@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-12-15T08:32:35.644Z",
+  "rigidityAudit": {
+    "T": {
+      "states": 291,
+      "maxTrLenErr": 4.440892098500626e-15,
+      "maxTrWidErr": 3.552713678800501e-15,
+      "maxOrthoErr": 1.220291973983001e-15,
+      "trailerErrs": [
+        {
+          "lenErr": 5.329070518200751e-15,
+          "widErr": 3.9968028886505635e-15
+        }
+      ]
+    },
+    "EMS": {
+      "states": 191,
+      "maxTrLenErr": 4.440892098500626e-15,
+      "maxTrWidErr": 4.440892098500626e-15,
+      "maxOrthoErr": 1.2335811384723965e-15,
+      "trailerErrs": [
+        {
+          "lenErr": 7.105427357601002e-15,
+          "widErr": 4.440892098500626e-15
+        },
+        {
+          "lenErr": 3.552713678800501e-15,
+          "widErr": 3.552713678800501e-15
+        }
+      ]
+    },
+    "RT": {
+      "states": 191,
+      "maxTrLenErr": 5.329070518200751e-15,
+      "maxTrWidErr": 3.9968028886505635e-15,
+      "maxOrthoErr": 2.824407374646394e-15,
+      "trailerErrs": [
+        {
+          "lenErr": 3.1086244689504383e-15,
+          "widErr": 3.552713678800501e-15
+        },
+        {
+          "lenErr": 5.329070518200751e-15,
+          "widErr": 3.9968028886505635e-15
+        }
+      ]
+    }
+  },
+  "exportAudit": {
+    "dxfT_wheelTracesCount": 6,
+    "dxfEMS_wheelTracesCount": 8,
+    "dxfRT_wheelTracesCount": 8,
+    "dxfT_silhouettePolys": 36,
+    "dxfEMS_silhouettePolys": 51,
+    "dxfRT_silhouettePolys": 51,
+    "dxfEnvMaxCoordErrT": 0,
+    "dxfSilPolysEMS_firstGhostCount": 51,
+    "svgT_polygonTags": 36,
+    "svgEMS_polygonTags": 51,
+    "svgRT_polygonTags": 51,
+    "svgT_wheelPolylines": 10,
+    "svgEMS_wheelPolylines": 12,
+    "mdEMS_hasCoupledLength2525": true
+  },
+  "normativeAudit": {
+    "rigidCatalog": {
+      "isRigidTopLevel": true,
+      "maxPermissibleLength": 12,
+      "lengthCompliant": true
+    },
+    "rigidCombined": {
+      "isRigidTopLevel": true,
+      "maxPermissibleLength": 12,
+      "lengthCompliant": true
+    },
+    "reeferCatalog": {
+      "width": 2.6,
+      "maxPermissibleWidth": 2.6,
+      "widthCompliant": true
+    },
+    "reeferCombined": {
+      "width": 2.6,
+      "maxPermissibleWidth": 2.6,
+      "widthCompliant": true
+    },
+    "ems": {
+      "totalLength": 25.25,
+      "maxPermissibleLength": 25.25,
+      "lengthCompliant": true
+    },
+    "roadTrain": {
+      "totalLength": 17.5,
+      "maxPermissibleLength": 18.75,
+      "lengthCompliant": true
+    }
+  },
+  "htmlAudit": {
+    "index.html": {
+      "sizeBytes": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+      "hasInlineModuleScripts": false,
+      "externalUrlsCount": 37
+    },
+    "simulacion_threejs.html": {
+      "sizeBytes": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+      "hasInlineModuleScripts": false,
+      "externalUrlsCount": 37
+    },
+    "TurnSim_Standalone.html": {
+      "sizeBytes": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+      "hasInlineModuleScripts": false,
+      "externalUrlsCount": 37
+    },
+    "web/index.html": {
+      "sizeBytes": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+      "hasInlineModuleScripts": false,
+      "externalUrlsCount": 37
+    },
+    "web/simulacion_threejs.html": {
+      "sizeBytes": 1433088,
+      "sha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+      "hasInlineModuleScripts": false,
+      "externalUrlsCount": 37
+    }
+  },
+  "isolatedBuildResult": {
+    "success": true,
+    "builtStandaloneSha256": "81026fa8224ee1be5a435b3c68afce02ca0c067ba0a123a661dcaa05d4284c58",
+    "matchesRepoStandalone": true,
+    "overwritesWebIndexHtml": true,
+    "builtSizeBytes": 1433088
+  }
+}

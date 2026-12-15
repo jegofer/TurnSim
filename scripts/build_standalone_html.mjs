@@ -227,6 +227,7 @@ ${cssContent}
         <button type="button" id="btn-save-project-top" class="hdr-btn" title="Guardar proyecto (.turnsim.json)">💾</button>
         <button type="button" id="btn-load-project-top" class="hdr-btn" title="Cargar proyecto (.turnsim.json)">📂</button>
         <button type="button" id="btn-lang-toggle" class="hdr-btn" title="Cambiar idioma / Switch language">🌐 EN</button>
+        <button type="button" id="btn-theme-toggle" class="hdr-btn" title="Cambiar a modo claro">☀️</button>
         <button type="button" id="btn-open-methodology" class="hdr-btn" title="Consultar guía técnica, formulación cinemática RK4 y normativa">📘</button>
       </div>
     </header>
@@ -242,7 +243,7 @@ ${cssContent}
     <div class="app-layout">
       <!-- BARRA DE ACTIVIDAD VERTICAL (52 px) -->
       <aside class="activity-bar">
-        <button type="button" class="act-btn active" data-stage="1" id="act-btn-1" title="1. Escenario y entorno CAD / GIS">📁</button>
+        <button type="button" class="act-btn active" data-stage="1" id="act-btn-1" title="1. Escenario y mapa base">📁</button>
         <button type="button" class="act-btn" data-stage="2" id="act-btn-2" title="2. Vehículo de diseño">🚛</button>
         <button type="button" class="act-btn" data-stage="3" id="act-btn-3" title="3. Maniobra y trazado">✏️</button>
         <button type="button" class="act-btn" data-stage="4" id="act-btn-4" title="4. Simulación cinemática y capas">⏱️</button>
@@ -255,22 +256,34 @@ ${cssContent}
       <!-- GAVETA LATERAL RETRÁCTIL (DRAWER) -->
       <aside class="left-sidebar drawer-panel" id="left-sidebar">
         <div class="drawer-header">
-          <span class="drawer-title" id="drawer-active-title">1. Escenario y entorno CAD / GIS</span>
+          <span class="drawer-title" id="drawer-active-title">1. Escenario y mapa base</span>
           <button type="button" id="btn-close-drawer" class="drawer-close-btn" title="Plegar panel (Ctrl+B)">✕</button>
         </div>
 
         <div class="sidebar-scroll">
-          <!-- ETAPA 1: ESCENARIO Y CAD -->
+          <!-- ETAPA 1: ESCENARIO Y MAPA BASE -->
           <div class="stage-section-block" id="stage-block-1">
+            <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:10px;margin-bottom:10px;">
+              <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;">🛰️ Opción 1: Usar solo mapa base (sin plano CAD)</div>
+              <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;">
+                Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Ortofoto PNOA</button>
+                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Servicio XYZ</button>
+              </div>
+            </div>
+
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">📂 Opción 2: Cargar plano CAD o GIS (opcional)</div>
             <!-- Zona de Carga de archivo CAD DXF / GIS GeoJSON -->
             <div id="dxf-drop-zone" class="dxf-drop-zone" title="Arrastre aquí un archivo .dxf o uno o varios archivos .geojson, o haga clic para seleccionarlos">
-              <div class="dxf-drop-title" data-i18n="dxf_drop_title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
-              <div class="dxf-drop-hint" data-i18n="dxf_drop_hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
+              <div class="dxf-drop-title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
+              <div class="dxf-drop-hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
               <input type="file" id="inp-dxf-file" accept=".dxf,.geojson,.json" multiple style="display:none;" />
             </div>
 
             <div class="form-group" style="margin-top:10px;">
-              <label class="form-label" for="select-scenario">Escenario viario preconfigurado</label>
+              <label class="form-label" for="select-scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
               <select id="select-scenario"></select>
             </div>
 
@@ -431,14 +444,14 @@ ${cssContent}
                   <button type="button" id="btn-add-arc" class="btn btn-outline btn-sm">+ Añadir curva</button>
                 </div>
 
-                <details style="margin-top:8px;background:rgba(11,17,32,0.6);padding:6px 8px;border-radius:5px;border:1px solid #334155;">
-                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:#38bdf8;">Generar por puntos de paso (Waypoints X, Y)</summary>
+                <details style="margin-top:8px;background:var(--bg-input);padding:6px 8px;border-radius:5px;border:1px solid var(--border-color);">
+                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent-cyan);">Generar por puntos de paso (Waypoints X, Y)</summary>
                   <div style="margin-top:6px;">
                     <label class="form-label" for="inp-waypoints-text">Lista de coordenadas X, Y [D|R] (una por línea)</label>
-                    <textarea id="inp-waypoints-text" rows="3" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-family:monospace;font-size:11px;padding:5px;">0, 0
+                    <textarea id="inp-waypoints-text" rows="3" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;font-family:monospace;font-size:11px;padding:5px;">0, 0
 20, 0
 20, 20</textarea>
-                    <div style="margin-top:5px;display:flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;">
+                    <div style="margin-top:5px;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-secondary);">
                       <input type="checkbox" id="chk-auto-cusps" checked style="width:auto;margin:0;" />
                       <label for="chk-auto-cusps" style="margin:0;cursor:pointer;" data-i18n="lbl_auto_cusps">Detectar cúspides marcha atrás automáticamente (&gt; 125°)</label>
                     </div>
@@ -513,6 +526,7 @@ ${cssContent}
                   <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> Ruedas y kingpin</label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> Cuadrícula métrica</label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> 🛰️ Ortofoto PNOA (IGN)</label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> 🛰️ Servicio XYZ</label>
                 </div>
               </div>
             </details>
@@ -632,17 +646,27 @@ ${cssContent}
               <button type="button" id="btn-toggle-spline-mode" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);font-size:11px;color:#38bdf8;border-color:#0284c7;" title="Alternar entre Spline CAD continua (sin quiebros en vértices) y Polilínea tradicional con acuerdos fijos">⚡ Spline CAD</button>
               <button type="button" id="btn-clear-path" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
               <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)">📏 Medir distancia</button>
-              <button type="button" id="btn-toggle-pnoa" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar o desactivar la capa de ortofotografía aérea oficial del PNOA (IGN)">🛰️ Ortofoto PNOA</button>
-              <button type="button" id="btn-config-pnoa" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);padding:4px 7px;" title="Configurar ubicación, buscador y opacidad de la ortofoto PNOA">⚙️</button>
-              <!-- Buscador Toponímico OpenStreetMap (España) -->
-              <div class="toponym-search-container" id="toponym-search-container">
-                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar la ortofoto PNOA" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
-                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
-                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
-              </div>
               <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
               <span id="measure-result-pill" class="badge" style="display:none;background:rgba(14,165,233,0.18);color:#38bdf8;border:1px solid #0284c7;font-family:monospace;font-size:11px;padding:3px 9px;border-radius:4px;align-self:center;"></span>
               <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);">⊡ Encuadrar 2D</button>
+            </div>
+
+            <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
+            <div class="basemap-dock" aria-label="Control de mapas base">
+              <span class="basemap-dock-label">Mapas base</span>
+              <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
+                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor">🛰️ PNOA</button>
+                <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
+              </div>
+              <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
+                <button type="button" id="btn-toggle-xyz" class="btn btn-sm" title="Mostrar u ocultar la ortoimagen del Servicio XYZ en el visor" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
+                <button type="button" id="btn-config-xyz" class="btn btn-sm basemap-gear-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
+              </div>
+              <div class="toponym-search-container" id="toponym-search-container">
+                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar el visor" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
+                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
+                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
+              </div>
             </div>
             <canvas id="canvas-2d"></canvas>
             <div id="wp-context-menu" class="wp-context-menu" style="display:none;"></div>
@@ -652,7 +676,10 @@ ${cssContent}
           <div id="pane-3d" class="viewport-pane">
             <div class="pane-badge">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
             <div class="pane-toolbar" style="right:14px;">
-              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);">⊡ Encuadrar 3D</button>
+              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación">🎥 Seguir vehículo</button>
+              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D">📐 Isométrica</button>
+              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D">🛰️ Cenital</button>
+              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);">⊡ Encuadrar 3D</button>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>
           </div>
@@ -776,19 +803,19 @@ ${cssContent}
   </div>
 
   <!-- Modal de Configuración y Búsqueda de Ortofotografía Aérea PNOA (IGN) -->
-  <dialog id="modal-pnoa-config" class="modal-dialog-large" style="display:none;position:fixed;inset:0;margin:auto;max-width:620px;max-height:85vh;overflow-y:auto;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:22px;box-shadow:0 12px 36px rgba(0,0,0,0.65);z-index:9999;">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:12px;margin-bottom:14px;">
-      <h2 style="margin:0;font-size:16px;color:#38bdf8;font-weight:700;" data-i18n="dialog_pnoa_title">🛰️ Capa de ortofotografías aéreas PNOA (IGN)</h2>
+  <dialog id="modal-pnoa-config" class="modal-dialog-large" style="display:none;position:fixed;inset:0;margin:auto;max-width:620px;max-height:85vh;overflow-y:auto;background:var(--bg-panel);color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:22px;box-shadow:var(--shadow-panel);z-index:9999;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:12px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:16px;color:var(--accent-cyan);font-weight:700;" data-i18n="dialog_pnoa_title">🛰️ Capa de ortofotografías aéreas PNOA (IGN)</h2>
       <button type="button" id="btn-close-pnoa-modal" class="btn btn-sm btn-outline" aria-label="Cerrar modal">✕</button>
     </div>
-    <div style="line-height:1.5;font-size:12px;color:#cbd5e1;">
+    <div style="line-height:1.5;font-size:12px;color:var(--text-secondary);">
       <p style="margin-top:0;margin-bottom:12px;">
         Visualice ortofotografías aéreas de alta resolución del <strong>Plan Nacional de Ortofotografía Aérea (PNOA)</strong> provistas por el Instituto Geográfico Nacional (IGN) y dibuje la ruta del vehículo pesado directamente sobre la infraestructura real.
       </p>
 
       <!-- Activar / Desactivar y Opacidad -->
-      <div style="background:rgba(30,41,59,0.5);border:1px solid #334155;border-radius:6px;padding:10px 14px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:#f8fafc;">
+      <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;padding:10px 14px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--text-main);">
           <input type="checkbox" id="modal-chk-pnoa-active" />
           <span>Activar capa de ortofotografía PNOA</span>
         </label>
@@ -802,17 +829,17 @@ ${cssContent}
       </div>
 
       <!-- Buscador Geográfico -->
-      <div style="background:rgba(30,41,59,0.5);border:1px solid #334155;border-radius:6px;padding:10px 14px;margin-bottom:12px;">
+      <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;padding:10px 14px;margin-bottom:12px;">
         <label class="form-label" for="inp-pnoa-search">Buscar municipio, glorieta o polígono industrial en España:</label>
         <div style="display:flex;gap:6px;margin-top:4px;">
-          <input type="text" id="inp-pnoa-search" placeholder="Ej. Alcalá de Henares, M-40, Mercamadrid, Plaza Zaragoza..." style="flex:1;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:5px 8px;color:#f8fafc;font-size:11.5px;" />
+          <input type="text" id="inp-pnoa-search" placeholder="Ej. Alcalá de Henares, M-40, Mercamadrid, Plaza Zaragoza..." style="flex:1;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px 8px;color:var(--text-main);font-size:11.5px;" />
           <button type="button" id="btn-pnoa-search" class="btn btn-primary btn-sm">🔍 Buscar</button>
         </div>
         <div id="pnoa-search-status" style="font-size:11px;min-height:16px;margin-top:5px;"></div>
       </div>
 
       <!-- Ubicaciones de prueba rápida -->
-      <div style="background:rgba(30,41,59,0.5);border:1px solid #334155;border-radius:6px;padding:10px 14px;margin-bottom:12px;">
+      <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;padding:10px 14px;margin-bottom:12px;">
         <div class="form-label">Ubicaciones de prueba rápida en España (1 clic):</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
           <button type="button" class="btn btn-outline btn-sm btn-pnoa-preset" data-lat="40.3872" data-lon="-3.8785" data-zone="30" data-x="425420" data-y="4471080" data-name="Madrid — Glorieta M-501 (Boadilla)">🔘 Madrid (Glorieta M-501)</button>
@@ -824,31 +851,31 @@ ${cssContent}
       </div>
 
       <!-- Coordenadas avanzadas (Lat/Lon o UTM) -->
-      <details style="background:rgba(30,41,59,0.3);border:1px solid #334155;border-radius:6px;padding:8px 12px;margin-bottom:14px;">
-        <summary style="cursor:pointer;font-weight:600;color:#38bdf8;font-size:11.5px;">Ajuste manual de coordenadas (Geográficas / UTM ETRS89)</summary>
+      <details style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;padding:8px 12px;margin-bottom:14px;">
+        <summary style="cursor:pointer;font-weight:600;color:var(--accent-cyan);font-size:11.5px;">Ajuste manual de coordenadas (Geográficas / UTM ETRS89)</summary>
         <div style="margin-top:8px;">
           <div class="form-row" style="margin-bottom:6px;">
             <div>
               <label class="form-label" for="inp-pnoa-lat">Latitud WGS84 (°)</label>
-              <input type="number" step="0.0001" id="inp-pnoa-lat" value="40.3872" style="width:100%;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:4px;color:#f8fafc;" />
+              <input type="number" step="0.0001" id="inp-pnoa-lat" value="40.3872" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:4px;color:var(--text-main);" />
             </div>
             <div>
               <label class="form-label" for="inp-pnoa-lon">Longitud WGS84 (°)</label>
-              <input type="number" step="0.0001" id="inp-pnoa-lon" value="-3.8785" style="width:100%;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:4px;color:#f8fafc;" />
+              <input type="number" step="0.0001" id="inp-pnoa-lon" value="-3.8785" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:4px;color:var(--text-main);" />
             </div>
           </div>
           <div class="form-row" style="margin-bottom:6px;">
             <div>
               <label class="form-label" for="inp-pnoa-utmx">UTM ETRS89 X (m)</label>
-              <input type="number" step="1" id="inp-pnoa-utmx" value="425420" style="width:100%;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:4px;color:#f8fafc;" />
+              <input type="number" step="1" id="inp-pnoa-utmx" value="425420" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:4px;color:var(--text-main);" />
             </div>
             <div>
               <label class="form-label" for="inp-pnoa-utmy">UTM ETRS89 Y (m)</label>
-              <input type="number" step="1" id="inp-pnoa-utmy" value="4471080" style="width:100%;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:4px;color:#f8fafc;" />
+              <input type="number" step="1" id="inp-pnoa-utmy" value="4471080" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:4px;color:var(--text-main);" />
             </div>
             <div style="max-width:80px;">
               <label class="form-label" for="sel-pnoa-huso">Huso</label>
-              <select id="sel-pnoa-huso" style="width:100%;background:#0b1120;border:1px solid #334155;border-radius:4px;padding:4px;color:#f8fafc;">
+              <select id="sel-pnoa-huso" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:4px;color:var(--text-main);">
                 <option value="28">28</option>
                 <option value="29">29</option>
                 <option value="30" selected>30</option>
@@ -869,16 +896,90 @@ ${cssContent}
     </div>
   </dialog>
 
+  <!-- Modal de Configuración de Capa de Ortoimagen por Servicio XYZ (WebODM / TMS) -->
+  <dialog id="modal-xyz-config" class="modal-dialog-large" style="position:fixed;inset:0;margin:auto;max-width:640px;max-height:86vh;overflow-y:auto;background:var(--bg-panel);color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:22px;box-shadow:var(--shadow-panel);z-index:9999;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:10px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:16px;color:var(--accent-cyan);font-weight:700;" data-i18n="dialog_xyz_title">🛰️ Servicio XYZ — Ortoimagen WebODM / Teselas EPSG:3857</h2>
+      <button type="button" id="btn-close-xyz-modal" class="btn btn-sm btn-outline" aria-label="Cerrar modal">✕</button>
+    </div>
+
+    <div style="font-size:12.5px;line-height:1.5;color:var(--text-secondary);">
+      <p style="margin-top:0;margin-bottom:12px;color:#94a3b8;">
+        Cargue una ortoimagen aérea procedente de cualquier servidor de teselas XYZ/TMS en proyección Web Mercator (EPSG:3857).
+      </p>
+
+      <div style="display:flex;gap:16px;align-items:center;background:var(--bg-card);padding:10px 12px;border-radius:6px;margin-bottom:14px;border:1px solid var(--border-color);">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--text-main);cursor:pointer;flex:1;">
+          <input type="checkbox" id="modal-chk-xyz-active" />
+          <span>Activar capa Servicio XYZ</span>
+        </label>
+        <div style="flex:1;">
+          <label class="form-label" for="slider-xyz-opacity" style="display:flex;justify-content:space-between;">
+            <span>Opacidad</span>
+            <strong id="lbl-xyz-opacity-val" style="color:#38bdf8;">90%</strong>
+          </label>
+          <input type="range" id="slider-xyz-opacity" min="10" max="100" step="5" value="90" style="width:100%;accent-color:#0284c7;" />
+        </div>
+      </div>
+
+      <div style="background:var(--bg-card);padding:12px;border-radius:6px;margin-bottom:14px;border:1px solid var(--border-color);">
+        <label class="form-label" for="inp-xyz-url" style="font-weight:600;color:var(--text-main);">URL de plantilla de teselas (<code>{z}/{x}/{y}</code>):</label>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <input type="url" id="inp-xyz-url" style="flex:1;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:6px 8px;color:var(--text-main);font-size:11.5px;font-family:monospace;" spellcheck="false" />
+          <button type="button" id="btn-xyz-detect" class="btn btn-primary btn-sm" title="Consultar tiles.json de WebODM para extraer bounds, centro y zoom">🔎 Detectar</button>
+        </div>
+        <div id="xyz-detect-status" style="font-size:11px;min-height:18px;margin-top:6px;color:var(--text-muted);"></div>
+
+        <div style="margin-top:10px;">
+          <label class="form-label" for="inp-xyz-token">Token / JWT WebODM (opcional, solo proyectos privados):</label>
+          <input type="password" id="inp-xyz-token" style="width:100%;box-sizing:border-box;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px 8px;color:var(--text-main);font-size:11.5px;font-family:monospace;" autocomplete="off" />
+        </div>
+      </div>
+
+      <details style="background:var(--bg-card);padding:10px 12px;border-radius:6px;margin-bottom:14px;border:1px solid var(--border-color);">
+        <summary style="cursor:pointer;font-weight:600;color:var(--text-secondary);font-size:12px;">Parámetros avanzados (Esquema, rango de zoom y etiqueta)</summary>
+        <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+          <div>
+            <label class="form-label" for="sel-xyz-scheme">Esquema de filas Y</label>
+            <select id="sel-xyz-scheme" style="width:100%;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px;color:var(--text-main);font-size:11.5px;">
+              <option value="xyz">XYZ estándar (WebODM / OSM)</option>
+              <option value="tms">TMS invertido (-y)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="inp-xyz-minzoom">Zoom mínimo</label>
+            <input type="number" id="inp-xyz-minzoom" min="0" max="24" value="12" style="width:100%;box-sizing:border-box;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px;color:var(--text-main);font-size:11.5px;" />
+          </div>
+          <div>
+            <label class="form-label" for="inp-xyz-maxzoom">Zoom máximo (overzoom > máx)</label>
+            <input type="number" id="inp-xyz-maxzoom" min="0" max="24" value="22" style="width:100%;box-sizing:border-box;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px;color:var(--text-main);font-size:11.5px;" />
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label class="form-label" for="inp-xyz-attribution">Etiqueta en visor</label>
+          <input type="text" id="inp-xyz-attribution" value="Servicio XYZ / WebODM" style="width:100%;box-sizing:border-box;background:var(--bg-input);border:1px solid var(--border-color);border-radius:4px;padding:5px 8px;color:var(--text-main);font-size:11.5px;" />
+        </div>
+      </details>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;padding-top:12px;">
+        <button type="button" id="btn-xyz-recenter" class="btn btn-outline btn-sm" title="Centrar el visor en la extensión de la ortoimagen XYZ">⊡ Centrar en ortoimagen</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btn-xyz-apply" class="btn btn-primary btn-sm">Aplicar y activar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Modal accesible de Guía Técnica, Metodología y Normativa (SEO-03) -->
-  <dialog id="modal-methodology" class="modal-dialog-large" style="display:none;position:fixed;inset:0;margin:auto;max-width:860px;max-height:85vh;overflow-y:auto;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:24px;box-shadow:0 12px 36px rgba(0,0,0,0.65);z-index:9999;">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:12px;margin-bottom:16px;">
-      <h2 style="margin:0;font-size:18px;color:#38bdf8;font-weight:700;" data-i18n="dialog_methodology_title">Guía técnica, metodología cinemática y normativa</h2>
+  <dialog id="modal-methodology" class="modal-dialog-large" style="display:none;position:fixed;inset:0;margin:auto;max-width:860px;max-height:85vh;overflow-y:auto;background:var(--bg-panel);color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:24px;box-shadow:var(--shadow-panel);z-index:9999;">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:12px;margin-bottom:16px;">
+      <h2 style="margin:0;font-size:18px;color:var(--accent-cyan);font-weight:700;" data-i18n="dialog_methodology_title">Guía técnica, metodología cinemática y normativa</h2>
       <button type="button" id="btn-close-methodology" class="btn btn-sm btn-outline" aria-label="Cerrar modal">✕</button>
     </div>
-    <article style="line-height:1.6;font-size:13px;color:#cbd5e1;">
+    <article style="line-height:1.6;font-size:13px;color:var(--text-secondary);">
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">1. Modelo cinemático de tractriz e integración Runge-Kutta 4 (RK4)</h3>
       <p>TurnSim modela el arrastre cinemático de conjuntos articulados mediante las ecuaciones diferenciales no holónomas de la curva tractriz generalizada. La orientación instantánea de la tractora y la geometría de la quinta rueda definen la trayectoria del kingpin, transmitiendo el arrastre al eje virtual del semirremolque mediante la formulación:</p>
-      <p style="font-family:monospace;background:#1e293b;padding:8px 12px;border-radius:4px;border-left:3px solid #38bdf8;">dθ_t / ds = -sin(θ_t - θ_tr) / L_t</p>
+      <p style="font-family:monospace;background:var(--bg-card);padding:8px 12px;border-radius:4px;border-left:3px solid var(--accent-cyan);">dθ_t / ds = -sin(θ_t - θ_tr) / L_t</p>
       <p>La integración espacial a lo largo del recorrido se realiza mediante un esquema numérico Runge-Kutta de 4.º orden (RK4), garantizando una convergencia con tolerancia analítica inferior a 1 mm frente a soluciones infinitesimales continuas.</p>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">2. Directiva Europea 96/53/CE y Reglamento General de Vehículos</h3>

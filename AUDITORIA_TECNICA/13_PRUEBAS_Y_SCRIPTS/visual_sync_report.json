@@ -1,0 +1,28 @@
+{
+  "rigidityAudit": {
+    "statesChecked": 291,
+    "maxTractorLenErrM": 4.440892098500626e-15,
+    "maxTractorWidthErrM": 3.552713678800501e-15,
+    "maxTrailerLenErrM": 7.105427357601002e-15,
+    "maxTrailerWidthErrM": 3.552713678800501e-15,
+    "maxOrthogonalityCosErr": 1.220291973983001e-15
+  },
+  "multibodyVisualAndExportAudit": {
+    "emsStatesTrailersCount": 2,
+    "roadTrainStatesTrailersCount": 2,
+    "roadTrain2DOmitsSecondTrailer": true,
+    "ems2DOmitsSecondTrailer": true,
+    "dxfHasWheelTracesLayer": false,
+    "dxfEmsPolygonCountInGhosts": 170,
+    "svgEmsTrailerPolygonsPerGhost": "solo trailerPolygon (trailers[0])",
+    "normativeBugRigidFlag": {
+      "maxPermissibleLengthComputedBySummary": 12,
+      "expectedForRigid": 12
+    },
+    "normativeBugReeferWidth": {
+      "reeferActualWidthM": 2.6,
+      "maxPermissibleWidthComputedBySummary": 2.55,
+      "widthCompliant": false
+    }
+  }
+}

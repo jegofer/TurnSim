@@ -33,12 +33,17 @@ export class EngineWorkerClient {
     }
     try {
       const blob = new Blob([INLINE_WORKER_SOURCE], { type: "application/javascript" });
-      const blobUrl = URL.createObjectURL(blob);
-      this.worker = new Worker(blobUrl);
+      this._blobUrl = URL.createObjectURL(blob);
+      this.worker = new Worker(this._blobUrl);
       this.worker.onmessage = (e) => this._handleMessage(e);
       this.worker.onerror = (err) => {
         console.warn("Advertencia en Worker TurnSim. Activando repliegue síncrono:", err);
         this.isWorkerReady = false;
+        this._callbacks.clear();
+        if (this._blobUrl) {
+          URL.revokeObjectURL(this._blobUrl);
+          this._blobUrl = null;
+        }
       };
       this.isWorkerReady = true;
     } catch (e) {
@@ -50,13 +55,15 @@ export class EngineWorkerClient {
   _handleMessage(e) {
     const data = e.data || {};
     const { id, success, error, simResult, interferenceReport } = data;
+    const cb = this._callbacks.get(id);
+    if (cb) {
+      this._callbacks.delete(id);
+    }
     if (id !== this.activeRequestId) {
       // Descartar peticiones obsoletas canceladas por cambios rápidos de usuario
       return;
     }
-    const cb = this._callbacks.get(id);
     if (cb) {
-      this._callbacks.delete(id);
       if (success) {
         cb(null, { simResult, interferenceReport });
       } else {

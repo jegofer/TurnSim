@@ -242,10 +242,10 @@ console.log("\n--- PRUEBA 3: ARTICULACIÓN Y TRAYECTORIA DEL SEMIRREMOLQUE PATR�
   );
 
   assert(
-    Math.abs(rIntRuedas - 5.288) < 0.005,
+    rIntRuedas >= 5.285 && Math.abs(rIntRuedas - 5.288) < 0.005,
     "VAL-REG-CORONA-530",
-    "Radio interior de ruedas del semirremolque verifica el diseño de corona circular (Directiva 96/53/CE)",
-    `R_int=${rIntRuedas.toFixed(3)} m (límite reglamentario: corona R>=5.30 m)`
+    "Radio interior de ruedas del semirremolque en maniobra Norma 3.1-IC (Rf=10,30 m, entorno 5,30 m)",
+    `R_int=${rIntRuedas.toFixed(3)} m (referencia corona Directiva 96/53/CE: ~5,30 m)`
   );
 }
 
@@ -322,3 +322,6 @@ console.log("\n--- PRUEBA 5: GUIADO POR EJE DIRECTOR CON PURE PURSUIT (GUIADO NO
 console.log("\n==================================================================");
 console.log(` RESUMEN FINAL: ${totalPassed} superadas, ${totalFailed} fallidas`);
 console.log("==================================================================");
+if (totalFailed > 0) {
+  process.exit(1);
+}

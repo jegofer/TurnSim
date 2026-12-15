@@ -10,6 +10,7 @@
  */
 
 import { getObstacleVertices } from "../engine/collisions.js";
+import { computeWebMercatorTileGrid, buildXyzTileUrl } from "../view2d/viewer2d.js";
 import earcut from "../vendor/earcut.js";
 
 export class Viewer3D {
@@ -29,7 +30,9 @@ export class Viewer3D {
       obstacles: true,
       cadBackground: true,
       referenceAxes: true,
-      dimensions: true
+      dimensions: true,
+      pnoa: false,
+      xyz: false
     };
 
     this.currentStateIndex = 0;
@@ -39,6 +42,12 @@ export class Viewer3D {
     this.cadBackgroundEntities = [];
     this.referenceAxes = [];
     this.interferenceReport = null;
+    this.pnoaConfig = { enabled: false, opacity: 0.8, centerLat: 40.3872, centerLon: -3.8785, anchorWorldX: 0, anchorWorldY: 0 };
+    this.xyzConfig = { enabled: false, urlTemplate: "", token: "", opacity: 0.9, minZoom: 12, maxZoom: 22, scheme: "xyz", bounds: null, centerLat: null, centerLon: null };
+    this.basemapTextureCache = new Map();
+    this.followVehicle = false;
+    this._lastFollowPos = null;
+    this.theme = "dark";
 
     if (!this.available) {
       this._renderFallbackNotice();
@@ -109,9 +118,10 @@ export class Viewer3D {
 
   _initScene() {
     const THREE = window.THREE;
+    const bgHex = this.theme === "light" ? 0xf1f5f9 : 0x0b1120;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1120);
-    this.scene.fog = new THREE.FogExp2(0x0b1120, 0.006);
+    this.scene.background = new THREE.Color(bgHex);
+    this.scene.fog = new THREE.FogExp2(bgHex, 0.0018);
 
     const w = this.container.clientWidth || 800;
     const h = this.container.clientHeight || 600;
@@ -140,22 +150,49 @@ export class Viewer3D {
     this.renderer.domElement.addEventListener("wheel", () => this.markDirty(30), { passive: true });
 
     // Iluminación
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
     this.scene.add(ambient);
 
-    const sun = new THREE.DirectionalLight(0xffffff, 0.85);
-    sun.position.set(35, 55, 35);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.55);
+    this.scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+    sun.position.set(35, 60, 35);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 2048;
     sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.left = -70;
+    sun.shadow.camera.right = 70;
+    sun.shadow.camera.top = 70;
+    sun.shadow.camera.bottom = -70;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 250;
+    sun.shadow.bias = -0.0005;
+    this.sunLight = sun;
     this.scene.add(sun);
+    this.scene.add(sun.target);
+
+    // Suelo receptor de sombras sobre ortofotos (transparente salvo en zonas en sombra)
+    const shadowGroundGeom = new THREE.PlaneGeometry(400, 400);
+    const shadowGroundMat = new THREE.ShadowMaterial({ opacity: 0.34 });
+    this.shadowGroundMesh = new THREE.Mesh(shadowGroundGeom, shadowGroundMat);
+    this.shadowGroundMesh.rotation.x = -Math.PI / 2;
+    this.shadowGroundMesh.position.y = 0.002;
+    this.shadowGroundMesh.receiveShadow = true;
+    this.scene.add(this.shadowGroundMesh);
 
     // Rejilla de pavimento (120 x 120 m)
     this.gridHelper = new THREE.GridHelper(120, 120, 0x334155, 0x1e293b);
-    this.gridHelper.position.y = 0;
+    this.gridHelper.position.y = 0.001;
+    if (this.gridHelper.material) {
+      this.gridHelper.material.transparent = true;
+      this.gridHelper.material.opacity = 0.7;
+    }
     this.scene.add(this.gridHelper);
 
     // Grupos dinámicos por capa
+    this.pnoaGroup = new THREE.Group();
+    this.xyzGroup = new THREE.Group();
     this.cadBackgroundGroup = new THREE.Group();
     this.referenceAxesGroup = new THREE.Group();
     this.envelopeGroup = new THREE.Group();
@@ -166,6 +203,8 @@ export class Viewer3D {
     this.dimsGroup = new THREE.Group();
     this.vehicleGroup = new THREE.Group();
 
+    this.scene.add(this.pnoaGroup);
+    this.scene.add(this.xyzGroup);
     this.scene.add(this.cadBackgroundGroup);
     this.scene.add(this.referenceAxesGroup);
     this.scene.add(this.marginGroup);
@@ -193,6 +232,15 @@ export class Viewer3D {
       }
     };
     animateLoop();
+  }
+
+  setTheme(theme) {
+    this.theme = theme === "light" ? "light" : "dark";
+    if (!this.available || !this.scene || !window.THREE) return;
+    const hex = this.theme === "light" ? 0xf1f5f9 : 0x0b1120;
+    this.scene.background = new window.THREE.Color(hex);
+    this.scene.fog = new window.THREE.FogExp2(hex, 0.0018);
+    this.markDirty(2);
   }
 
   markDirty(dampingFrames = 2) {
@@ -237,7 +285,13 @@ export class Viewer3D {
         if (s.tractorPolygon) {
           for (const p of s.tractorPolygon) addPt(p[0], p[1]);
         }
-        if (s.trailerPolygon) {
+        if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+          for (const tr of s.trailers) {
+            if (tr.polygon) {
+              for (const p of tr.polygon) addPt(p[0], p[1]);
+            }
+          }
+        } else if (s.trailerPolygon) {
           for (const p of s.trailerPolygon) addPt(p[0], p[1]);
         }
       }
@@ -331,6 +385,7 @@ export class Viewer3D {
       this._clearGroup(this.wheelTracesGroup);
       this._clearGroup(this.dimsGroup);
       this._clearGroup(this.vehicleGroup);
+      this._rebuildBasemaps3D();
       this.updateLayerVisibility();
       this.markDirty(4);
       return;
@@ -339,9 +394,253 @@ export class Viewer3D {
     this._rebuildEnvelopeAndTraces();
     this._rebuildDimensions();
     this._rebuildVehicleMeshes();
+    this._rebuildBasemaps3D();
     this.updateLayerVisibility();
     this.setFrameIndex(this.currentStateIndex);
     this.markDirty(6);
+  }
+
+  setBasemapConfig({ pnoaConfig, xyzConfig } = {}) {
+    if (pnoaConfig && typeof pnoaConfig === "object") {
+      this.pnoaConfig = { ...this.pnoaConfig, ...pnoaConfig };
+      this.layers.pnoa = Boolean(this.pnoaConfig.enabled);
+    }
+    if (xyzConfig && typeof xyzConfig === "object") {
+      this.xyzConfig = { ...this.xyzConfig, ...xyzConfig };
+      this.layers.xyz = Boolean(this.xyzConfig.enabled && this.xyzConfig.urlTemplate);
+    }
+    if (!this.available) return;
+    this._rebuildBasemaps3D();
+    this.updateLayerVisibility();
+    this.markDirty(4);
+  }
+
+  setFollowVehicle(enabled) {
+    this.followVehicle = Boolean(enabled);
+    this._lastFollowPos = null;
+    if (this.followVehicle) {
+      this.setFrameIndex(this.currentStateIndex);
+    }
+  }
+
+  setCameraPreset(preset = "iso") {
+    if (!this.available || !this.controls || !this.camera) return;
+    const t = this.controls.target.clone();
+    const dist = Math.max(18, Math.min(120, this.camera.position.distanceTo(t)));
+    if (preset === "top") {
+      this.camera.position.set(t.x, dist * 1.15, t.z + 0.01);
+    } else {
+      const d = dist * 0.65;
+      this.camera.position.set(t.x + d, d * 0.85, t.z + d);
+    }
+    this.controls.update();
+    this.markDirty(12);
+  }
+
+  _getBasemapWorldBounds2D() {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const expand = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    };
+
+    if (this.simResult?.states?.length) {
+      for (const s of this.simResult.states) expand(s.x, s.y);
+    }
+    for (const wp of this.waypoints || []) {
+      const wx = Array.isArray(wp) ? wp[0] : wp.x;
+      const wy = Array.isArray(wp) ? wp[1] : wp.y;
+      expand(wx, wy);
+    }
+    for (const obs of this.obstacles || []) {
+      const verts = getObstacleVertices(obs);
+      if (verts) for (const [vx, vy] of verts) expand(vx, vy);
+    }
+
+    if (!Number.isFinite(minX)) {
+      const cx = this.controls ? this.controls.target.x : 0;
+      const cy = this.controls ? -this.controls.target.z : 0;
+      return { minWx: cx - 75, maxWx: cx + 75, minWy: cy - 75, maxWy: cy + 75 };
+    }
+    const pad = 55;
+    return { minWx: minX - pad, maxWx: maxX + pad, minWy: minY - pad, maxWy: maxY + pad };
+  }
+
+  _loadBasemapTexture(cacheKey, url, token = "") {
+    if (this.basemapTextureCache.has(cacheKey)) {
+      return this.basemapTextureCache.get(cacheKey);
+    }
+    if (this.basemapTextureCache.size > 256) {
+      const firstKey = this.basemapTextureCache.keys().next().value;
+      const oldTex = this.basemapTextureCache.get(firstKey);
+      if (oldTex && typeof oldTex.dispose === "function") oldTex.dispose();
+      this.basemapTextureCache.delete(firstKey);
+    }
+
+    const THREE = window.THREE;
+    const tex = new THREE.Texture();
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if (this.renderer?.capabilities?.getMaxAnisotropy) {
+      tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    }
+    if ("SRGBColorSpace" in THREE) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+    }
+
+    const assignImage = (img) => {
+      tex.image = img;
+      tex.needsUpdate = true;
+      this.markDirty(4);
+    };
+
+    if (token) {
+      fetch(url, { headers: { Authorization: `JWT ${token}` } })
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((blob) => {
+          const objUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            assignImage(img);
+            try { URL.revokeObjectURL(objUrl); } catch (_) {}
+          };
+          img.src = objUrl;
+        })
+        .catch(() => {});
+    } else {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => assignImage(img);
+      img.onerror = () => {
+        if (!img._retriedNoCors) {
+          const fb = new Image();
+          fb._retriedNoCors = true;
+          fb.onload = () => assignImage(fb);
+          fb.src = url;
+        }
+      };
+      img.src = url;
+    }
+
+    this.basemapTextureCache.set(cacheKey, tex);
+    return tex;
+  }
+
+  _rebuildBasemaps3D() {
+    if (!this.available) return;
+    const bbox = this._getBasemapWorldBounds2D();
+    const span = Math.max(40, bbox.maxWx - bbox.minWx, bbox.maxWy - bbox.minWy);
+    // Escala equivalente (px/m) para elegir nivel de zoom óptimo en 3D
+    const eqScale = Math.max(2, Math.min(28, 1200 / span));
+
+    this._clearGroup(this.pnoaGroup);
+    if (this.layers.pnoa && this.pnoaConfig?.enabled) {
+      this._populateBasemapGroup3D(
+        this.pnoaGroup,
+        bbox,
+        eqScale,
+        {
+          opacity: this.pnoaConfig.opacity ?? 0.85,
+          minZoom: 4,
+          maxZoom: 20,
+          bounds: null,
+          yElev: -0.02,
+          prefix: "pnoa"
+        },
+        (z, col, row) =>
+          `https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix=${z}&TileRow=${row}&TileCol=${col}`
+      );
+    }
+
+    this._clearGroup(this.xyzGroup);
+    if (this.layers.xyz && this.xyzConfig?.enabled && this.xyzConfig.urlTemplate) {
+      this._populateBasemapGroup3D(
+        this.xyzGroup,
+        bbox,
+        eqScale,
+        {
+          opacity: this.xyzConfig.opacity ?? 0.92,
+          minZoom: this.xyzConfig.minZoom ?? 12,
+          maxZoom: this.xyzConfig.maxZoom ?? 22,
+          bounds: this.xyzConfig.bounds || null,
+          yElev: -0.01,
+          prefix: `xyz_${this.xyzConfig.urlTemplate}`,
+          token: this.xyzConfig.token || ""
+        },
+        (z, col, row) => buildXyzTileUrl(this.xyzConfig.urlTemplate, z, col, row, this.xyzConfig.scheme || "xyz")
+      );
+    }
+
+    if (this.gridHelper && this.gridHelper.material) {
+      const hasBasemap = (this.layers.pnoa && this.pnoaConfig?.enabled) || (this.layers.xyz && this.xyzConfig?.enabled);
+      this.gridHelper.material.opacity = hasBasemap ? 0.18 : 0.7;
+      this.gridHelper.material.needsUpdate = true;
+    }
+  }
+
+  _populateBasemapGroup3D(group, bbox, eqScale, cfg, buildUrlFn) {
+    const THREE = window.THREE;
+    const lat0 = this.pnoaConfig?.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = this.pnoaConfig?.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
+    const anchorWx = this.pnoaConfig?.anchorWorldX || 0.0;
+    const anchorWy = this.pnoaConfig?.anchorWorldY || 0.0;
+
+    const grid = computeWebMercatorTileGrid({
+      lat0,
+      lon0,
+      anchorWx,
+      anchorWy,
+      minWx: bbox.minWx,
+      maxWx: bbox.maxWx,
+      minWy: bbox.minWy,
+      maxWy: bbox.maxWy,
+      scale: eqScale,
+      minZoom: cfg.minZoom,
+      maxZoom: cfg.maxZoom,
+      bounds: cfg.bounds
+    });
+
+    if (grid.empty) return;
+    const opacity = Math.max(0.1, Math.min(1.0, cfg.opacity ?? 0.9));
+
+    for (let col = grid.colMin; col <= grid.colMax; col++) {
+      for (let row = grid.rowMin; row <= grid.rowMax; row++) {
+        const tileMinX3857 = col * grid.tileRes3857 - grid.halfC;
+        const tileMaxX3857 = (col + 1) * grid.tileRes3857 - grid.halfC;
+        const tileMaxY3857 = grid.halfC - row * grid.tileRes3857;
+        const tileMinY3857 = grid.halfC - (row + 1) * grid.tileRes3857;
+
+        const tileMinWx = anchorWx + (tileMinX3857 - grid.anchorX3857) * grid.cosLat0;
+        const tileMaxWx = anchorWx + (tileMaxX3857 - grid.anchorX3857) * grid.cosLat0;
+        const tileMinWy = anchorWy + (tileMinY3857 - grid.anchorY3857) * grid.cosLat0;
+        const tileMaxWy = anchorWy + (tileMaxY3857 - grid.anchorY3857) * grid.cosLat0;
+
+        const tileW = Math.abs(tileMaxWx - tileMinWx);
+        const tileH = Math.abs(tileMaxWy - tileMinWy);
+        const cx = (tileMinWx + tileMaxWx) / 2;
+        const cy = (tileMinWy + tileMaxWy) / 2;
+
+        const url = buildUrlFn(grid.z, col, row);
+        const tex = this._loadBasemapTexture(`${cfg.prefix}_${grid.z}/${col}/${row}`, url, cfg.token || "");
+        const geom = new THREE.PlaneGeometry(tileW, tileH);
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(cx, cfg.yElev, -cy);
+        group.add(mesh);
+      }
+    }
   }
 
   _rebuildCadBackground() {
@@ -389,20 +688,28 @@ export class Viewer3D {
   }
 
   updateLayerVisibility() {
-    if (!this.available) return;
-    this.gridHelper.visible = Boolean(this.layers.grid);
+    if (!this.available || !this.scene) return;
+    if (this.gridHelper) {
+      this.gridHelper.visible = Boolean(this.layers.grid);
+    }
+    if (this.pnoaGroup) {
+      this.pnoaGroup.visible = Boolean(this.layers.pnoa);
+    }
+    if (this.xyzGroup) {
+      this.xyzGroup.visible = Boolean(this.layers.xyz);
+    }
     if (this.cadBackgroundGroup) {
       this.cadBackgroundGroup.visible = Boolean(this.layers.cadBackground);
     }
     if (this.referenceAxesGroup) {
       this.referenceAxesGroup.visible = Boolean(this.layers.referenceAxes);
     }
-    this.envelopeGroup.visible = Boolean(this.layers.envelope);
-    this.marginGroup.visible = Boolean(this.layers.margin);
-    this.refTracesGroup.visible = Boolean(this.layers.refTraces);
-    this.wheelTracesGroup.visible = Boolean(this.layers.wheelTraces);
-    this.obstaclesGroup.visible = Boolean(this.layers.obstacles);
-    this.dimsGroup.visible = Boolean(this.layers.dimensions);
+    if (this.envelopeGroup) this.envelopeGroup.visible = Boolean(this.layers.envelope);
+    if (this.marginGroup) this.marginGroup.visible = Boolean(this.layers.margin);
+    if (this.refTracesGroup) this.refTracesGroup.visible = Boolean(this.layers.refTraces);
+    if (this.wheelTracesGroup) this.wheelTracesGroup.visible = Boolean(this.layers.wheelTraces);
+    if (this.obstaclesGroup) this.obstaclesGroup.visible = Boolean(this.layers.obstacles);
+    if (this.dimsGroup) this.dimsGroup.visible = Boolean(this.layers.dimensions);
     this.markDirty(2);
   }
 
@@ -420,9 +727,42 @@ export class Viewer3D {
       this.frontWheelRight.rotation.y = s.steerAngleRad || 0;
     }
 
-    if (this.trailerMeshGroup && s.tx !== null) {
+    if (Array.isArray(this.trailerMeshGroups) && this.trailerMeshGroups.length > 0 && Array.isArray(s.trailers)) {
+      for (let j = 0; j < this.trailerMeshGroups.length; j++) {
+        const grp = this.trailerMeshGroups[j];
+        const trState = s.trailers[j];
+        if (grp && trState && trState.tx !== null) {
+          grp.position.set(trState.tx, 0, -trState.ty);
+          grp.rotation.y = trState.theading;
+        }
+      }
+    } else if (this.trailerMeshGroup && s.tx !== null) {
       this.trailerMeshGroup.position.set(s.tx, 0, -s.ty);
       this.trailerMeshGroup.rotation.y = s.theading;
+    }
+
+    if (this.shadowGroundMesh) {
+      this.shadowGroundMesh.position.set(s.x, 0.002, -s.y);
+    }
+    if (this.sunLight && this.sunLight.target) {
+      this.sunLight.position.set(s.x + 35, 60, -s.y + 35);
+      this.sunLight.target.position.set(s.x, 0, -s.y);
+      this.sunLight.target.updateMatrixWorld();
+    }
+
+    if (this.followVehicle && this.controls && this.camera) {
+      if (this._lastFollowPos) {
+        const dx = s.x - this._lastFollowPos.x;
+        const dz = -s.y - this._lastFollowPos.z;
+        this.controls.target.x += dx;
+        this.controls.target.z += dz;
+        this.camera.position.x += dx;
+        this.camera.position.z += dz;
+      } else {
+        this.controls.target.set(s.x, 0.8, -s.y);
+      }
+      this._lastFollowPos = { x: s.x, z: -s.y };
+      this.controls.update();
     }
     this.markDirty(2);
   }
@@ -681,8 +1021,16 @@ export class Viewer3D {
       if (t.wheels) {
         this._addPolyline3D(this.wheelTracesGroup, t.wheels.tractor_front_left, 0x94a3b8, 0.022, true);
         this._addPolyline3D(this.wheelTracesGroup, t.wheels.tractor_front_right, 0x94a3b8, 0.022, true);
+        this._addPolyline3D(this.wheelTracesGroup, t.wheels.tractor_rear_left, 0x94a3b8, 0.020, true);
+        this._addPolyline3D(this.wheelTracesGroup, t.wheels.tractor_rear_right, 0x94a3b8, 0.020, true);
         this._addPolyline3D(this.wheelTracesGroup, t.wheels.trailer_tridem_left, 0xc084fc, 0.024, true);
         this._addPolyline3D(this.wheelTracesGroup, t.wheels.trailer_tridem_right, 0xc084fc, 0.024, true);
+        if (t.wheels.secondary_left && t.wheels.secondary_left.length > 1) {
+          this._addPolyline3D(this.wheelTracesGroup, t.wheels.secondary_left, 0xc084fc, 0.024, true);
+        }
+        if (t.wheels.secondary_right && t.wheels.secondary_right.length > 1) {
+          this._addPolyline3D(this.wheelTracesGroup, t.wheels.secondary_right, 0xc084fc, 0.024, true);
+        }
       }
     }
   }
@@ -828,12 +1176,14 @@ export class Viewer3D {
     windshield.position.set(tv.wheelbase + tv.frontOverhang - 0.06, 2.6, 0);
     this.tractorMeshGroup.add(windshield);
 
-    const fifthWheel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.48, 0.12, 18),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 })
-    );
-    fifthWheel.position.set(tv.hitchOffset, 0.86, 0);
-    this.tractorMeshGroup.add(fifthWheel);
+    if (this.vehicle.hasTrailer !== false && !this.vehicle.isRigid && tv.hitchOffset >= -0.2) {
+      const fifthWheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.48, 0.48, 0.12, 18),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 })
+      );
+      fifthWheel.position.set(tv.hitchOffset, 0.86, 0);
+      this.tractorMeshGroup.add(fifthWheel);
+    }
 
     const wheelGeom = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 16);
     wheelGeom.rotateX(Math.PI / 2);
@@ -848,8 +1198,9 @@ export class Viewer3D {
     this.tractorMeshGroup.add(this.frontWheelLeft);
     this.tractorMeshGroup.add(this.frontWheelRight);
 
-    // Ruedas traseras motrices
-    [-1.12, -0.92, 0.92, 1.12].forEach((zPos) => {
+    // Ruedas traseras motrices según trackWidthRear del vehículo
+    const halfTrackR = (tv.trackWidthRear || tv.width - 0.35) / 2;
+    [-halfTrackR - 0.10, -halfTrackR + 0.10, halfTrackR - 0.10, halfTrackR + 0.10].forEach((zPos) => {
       const w = new THREE.Mesh(wheelGeom, tireMat);
       w.position.set(0, 0.52, zPos);
       this.tractorMeshGroup.add(w);
@@ -857,47 +1208,68 @@ export class Viewer3D {
 
     this.vehicleGroup.add(this.tractorMeshGroup);
 
-    // 2. Semirremolque
-    if (tr) {
-      this.trailerMeshGroup = new THREE.Group();
-      const trailerTotalLen = tr.wheelbase + tr.frontOverhang + tr.rearOverhang;
-      const trailerCenterRelX = (tr.wheelbase + tr.frontOverhang - tr.rearOverhang) / 2;
+    // 2. Unidades remolcadas (soporte completo multicuerpo trailers[])
+    this.trailerMeshGroups = [];
+    this.trailerMeshGroup = null;
+    const trailersDefs =
+      Array.isArray(this.vehicle.trailers) && this.vehicle.trailers.length > 0
+        ? this.vehicle.trailers
+        : tr
+          ? [tr]
+          : [];
+
+    for (let j = 0; j < trailersDefs.length; j++) {
+      const tDef = trailersDefs[j];
+      const grp = new THREE.Group();
+      const isDolly = Boolean(tDef.id && tDef.id.includes("dolly"));
+      const trailerTotalLen = tDef.wheelbase + tDef.frontOverhang + tDef.rearOverhang;
+      const trailerCenterRelX = (tDef.wheelbase + tDef.frontOverhang - tDef.rearOverhang) / 2;
 
       const box = new THREE.Mesh(
-        new THREE.BoxGeometry(trailerTotalLen, 2.75, tr.width),
-        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 })
+        new THREE.BoxGeometry(trailerTotalLen, isDolly ? 0.35 : 2.75, tDef.width),
+        new THREE.MeshStandardMaterial({ color: isDolly ? 0x475569 : 0xf1f5f9, roughness: 0.35 })
       );
-      box.position.set(trailerCenterRelX, 2.45, 0);
+      box.position.set(trailerCenterRelX, isDolly ? 0.65 : 2.45, 0);
       box.castShadow = true;
-      this.trailerMeshGroup.add(box);
+      grp.add(box);
 
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(trailerTotalLen - 0.15, 0.42, tr.width + 0.02),
-        new THREE.MeshStandardMaterial({ color: stripeColor })
-      );
-      stripe.position.set(trailerCenterRelX, 2.25, 0);
-      this.trailerMeshGroup.add(stripe);
+      if (!isDolly) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(trailerTotalLen - 0.15, 0.42, tDef.width + 0.02),
+          new THREE.MeshStandardMaterial({ color: tDef.color || stripeColor })
+        );
+        stripe.position.set(trailerCenterRelX, 2.25, 0);
+        grp.add(stripe);
+      }
 
-      if (tr.isReefer) {
+      if (tDef.isReefer) {
         const reefer = new THREE.Mesh(
           new THREE.BoxGeometry(0.45, 1.35, 1.75),
           new THREE.MeshStandardMaterial({ color: 0x334155 })
         );
-        reefer.position.set(tr.wheelbase + tr.frontOverhang + 0.22, 2.8, 0);
-        this.trailerMeshGroup.add(reefer);
+        reefer.position.set(tDef.wheelbase + tDef.frontOverhang + 0.22, 2.8, 0);
+        grp.add(reefer);
       }
 
-      const spacing = tr.axleSpacing || 1.31;
-      const axleOffsets = tr.axleCount === 3 ? [-spacing, 0, spacing] : [0];
+      const spacing = tDef.axleSpacing || 1.31;
+      const axleOffsets =
+        tDef.axleCount === 3
+          ? [-spacing, 0, spacing]
+          : tDef.axleCount === 2
+            ? [-spacing / 2, spacing / 2]
+            : [0];
+      const trHalfTrack = (tDef.trackWidth || tDef.width - 0.35) / 2;
       axleOffsets.forEach((dx) => {
-        [-1.12, 1.12].forEach((zPos) => {
+        [-trHalfTrack, trHalfTrack].forEach((zPos) => {
           const tw = new THREE.Mesh(wheelGeom, tireMat);
           tw.position.set(dx, 0.52, zPos);
-          this.trailerMeshGroup.add(tw);
+          grp.add(tw);
         });
       });
 
-      this.vehicleGroup.add(this.trailerMeshGroup);
+      this.trailerMeshGroups.push(grp);
+      if (j === 0) this.trailerMeshGroup = grp;
+      this.vehicleGroup.add(grp);
     }
   }
 }

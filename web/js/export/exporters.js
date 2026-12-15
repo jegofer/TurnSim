@@ -257,7 +257,15 @@ export function generateSVGDiagram(
         lines.push(
           `    <polygon points="${polyToPointsAttr(s.tractorPolygon)}" fill="#fecaca" fill-opacity="0.35" stroke="none" />`
         );
-        if (s.trailerPolygon) {
+        if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+          for (const tr of s.trailers) {
+            if (tr.polygon) {
+              lines.push(
+                `    <polygon points="${polyToPointsAttr(tr.polygon)}" fill="#fecaca" fill-opacity="0.35" stroke="none" />`
+              );
+            }
+          }
+        } else if (s.trailerPolygon) {
           lines.push(
             `    <polygon points="${polyToPointsAttr(s.trailerPolygon)}" fill="#fecaca" fill-opacity="0.35" stroke="none" />`
           );
@@ -310,7 +318,9 @@ export function generateSVGDiagram(
       "tractor_rear_left",
       "tractor_rear_right",
       "trailer_tridem_left",
-      "trailer_tridem_right"
+      "trailer_tridem_right",
+      "secondary_left",
+      "secondary_right"
     ]) {
       if (w[key] && w[key].length > 1) {
         lines.push(`    <polyline points="${polyToPointsAttr(w[key])}" />`);
@@ -356,7 +366,15 @@ export function generateSVGDiagram(
       lines.push(
         `    <polygon points="${polyToPointsAttr(g.tractorPolygon)}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" />`
       );
-      if (g.trailerPolygon) {
+      if (Array.isArray(g.trailers) && g.trailers.length > 0) {
+        for (const tr of g.trailers) {
+          if (tr.polygon) {
+            lines.push(
+              `    <polygon points="${polyToPointsAttr(tr.polygon)}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-dasharray="${isEndpoint ? "none" : "0.2 0.1"}" />`
+            );
+          }
+        }
+      } else if (g.trailerPolygon) {
         lines.push(
           `    <polygon points="${polyToPointsAttr(g.trailerPolygon)}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-dasharray="${isEndpoint ? "none" : "0.2 0.1"}" />`
         );
@@ -471,18 +489,41 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
     pushEntityPolylines(simResult.marginRightBoundary, "0_MARGEN_SEGURIDAD", false, 2);
   }
 
-  // 3. Trazas de ejes de referencia
+  // 3. Trazas de ejes de referencia y huellas de neumáticos
   if (simResult.traces) {
     pushEntityPolylines(simResult.traces.tractor_front, "0_HUELLA_EJE_DIRECTRIZ", false, 5);
     pushEntityPolylines(simResult.traces.tractor_rear, "0_HUELLA_EJE_REFERENCIA", false, 3);
     pushEntityPolylines(simResult.traces.hitch, "0_HUELLA_QUINTA_RUEDA", false, 2);
     pushEntityPolylines(simResult.traces.trailer_rear, "0_HUELLA_EJE_REMOLQUE", false, 4);
+    if (simResult.traces.wheels) {
+      for (const key of [
+        "tractor_front_left",
+        "tractor_front_right",
+        "tractor_rear_left",
+        "tractor_rear_right",
+        "trailer_tridem_left",
+        "trailer_tridem_right",
+        "secondary_left",
+        "secondary_right"
+      ]) {
+        const wPts = simResult.traces.wheels[key];
+        if (wPts && wPts.length > 1) {
+          pushEntityPolylines(wPts, "0_HUELLA_NEUMATICO", false, 8);
+        }
+      }
+    }
   }
 
   // 4. Siluetas muestreadas (ghosts)
   for (const g of simResult.ghosts || []) {
     pushEntityPolylines(g.tractorPolygon, "0_SILUETAS_VEHICULO", true, 8);
-    if (g.trailerPolygon) {
+    if (Array.isArray(g.trailers) && g.trailers.length > 0) {
+      for (const tr of g.trailers) {
+        if (tr.polygon) {
+          pushEntityPolylines(tr.polygon, "0_SILUETAS_VEHICULO", true, 8);
+        }
+      }
+    } else if (g.trailerPolygon) {
       pushEntityPolylines(g.trailerPolygon, "0_SILUETAS_VEHICULO", true, 8);
     }
   }
@@ -532,11 +573,22 @@ export function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, 
   const isSpainC = vehicle?.id === "spain_camion_ligero_c";
   const isSpainT = vehicle?.id === "spain_camion_articulado_t";
   const isSpainA = vehicle?.id === "spain_autobus_rigido_a";
+  const isRigidVehicle = Boolean(vehicle?.isRigid || vehicle?.hasTrailer === false || !vehicle?.trailer);
+  const trailersArr = Array.isArray(vehicle?.trailers) && vehicle.trailers.length > 0
+    ? vehicle.trailers
+    : vehicle?.trailer
+      ? [vehicle.trailer]
+      : [];
+  const isMultiBody = trailersArr.length > 1;
+  const isReefer = Boolean(
+    vehicle?.trailer?.isReefer ||
+    (Array.isArray(vehicle?.trailers) && vehicle.trailers.some((t) => t?.isReefer))
+  );
 
   let patternCode = "Vehículo comercial / Ficha de fabricante";
   let minNormRf = 10.30; // Camión articulado como referencia más estricta
   let maxPermissibleLength = 16.50; // RD 2822/1998 Anexo IX
-  let maxPermissibleWidth = 2.55;
+  let maxPermissibleWidth = isReefer ? 2.60 : 2.55;
 
   if (isSpainF) {
     patternCode = "Furgón patrón (F) — Norma 3.1-IC Tabla A3.1";
@@ -554,9 +606,13 @@ export function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, 
     patternCode = "Autobús rígido 3 ejes patrón (A) — Norma 3.1-IC Tabla A3.1";
     minNormRf = 10.50;
     maxPermissibleLength = 15.00;
-  } else if (vehicle?.isRigid) {
+  } else if (isRigidVehicle) {
     minNormRf = 9.10;
-    maxPermissibleLength = 12.00;
+    maxPermissibleLength = vehicle?.id?.includes("bus") ? 15.00 : 12.00;
+  } else if (isMultiBody) {
+    const isEms = Boolean(vehicle?.id && (vehicle.id.includes("ems") || vehicle.id.includes("mega")));
+    patternCode = isEms ? "Conjunto Euro-Modular EMS (25,25 m)" : "Tren de carretera europeo (18,75 m)";
+    maxPermissibleLength = isEms ? 25.25 : 18.75;
   }
 
   // Comprobar radio de dirección en la maniobra respecto al eje director delantero
@@ -582,7 +638,11 @@ export function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, 
   // Comprobar gálibos máximos (RD 2822/1998 Anexo IX)
   const metrics = computeDerivedVehicleMetrics(vehicle);
   const totalLength = metrics.totalCoupledLength;
-  const maxWidth = Math.max(vehicle?.tractor?.width || 0, vehicle?.trailer?.width || 0);
+  const maxWidth = Math.max(
+    vehicle?.tractor?.width || 0,
+    vehicle?.trailer?.width || 0,
+    ...trailersArr.map((t) => t?.width || 0)
+  );
   const lengthCompliant = totalLength <= maxPermissibleLength + 0.05;
   const widthCompliant = maxWidth <= maxPermissibleWidth + 0.05;
 
@@ -1264,7 +1324,14 @@ export function exportGraphicViewSnapshot({
   interferenceReport
 }) {
   if (!canvasElement) return;
-  const dataUrl = canvasElement.toDataURL("image/png");
+  let dataUrl = "";
+  try {
+    dataUrl = canvasElement.toDataURL("image/png");
+  } catch (err) {
+    throw new Error(
+      "No se pudo capturar el lienzo porque el servidor de ortoimagen XYZ externo no habilita cabeceras CORS (canvas tainted). Desactive temporalmente la capa XYZ o habilite Access-Control-Allow-Origin en el servidor."
+    );
+  }
   const nowStr = new Date().toLocaleString("es-ES");
 
   const html = `<!DOCTYPE html>

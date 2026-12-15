@@ -38,7 +38,7 @@ import {
   buildScenarioFromGeoJSONFiles,
   buildPnoaConfigFromUtmOrigin
 } from "./export/geojson_importer.js";
-import { Viewer2D } from "./view2d/viewer2d.js";
+import { Viewer2D, deriveWebOdmTileJsonUrl } from "./view2d/viewer2d.js";
 import { Viewer3D } from "./view3d/viewer3d.js";
 import { I18nManager } from "./i18n/locales.js";
 import { EngineWorkerClient } from "./engine/worker_client.js";
@@ -296,7 +296,9 @@ export class SweptPathApp {
       obstacles: JSON.parse(JSON.stringify(this.obstacles)),
       referenceAxes: JSON.parse(JSON.stringify(this.referenceAxes || [])),
       safetyMarginM: this.safetyMarginM,
-      discretization: JSON.parse(JSON.stringify(this.discretization))
+      discretization: JSON.parse(JSON.stringify(this.discretization)),
+      pnoaConfig: this.viewer2D?.pnoaConfig ? JSON.parse(JSON.stringify({ ...this.viewer2D.pnoaConfig, enabled: Boolean(this.viewer2D.layers?.pnoa && this.viewer2D.pnoaConfig.enabled) })) : null,
+      xyzConfig: this.viewer2D?.xyzConfig ? JSON.parse(JSON.stringify({ ...this.viewer2D.xyzConfig, enabled: Boolean(this.viewer2D.layers?.xyz && this.viewer2D.xyzConfig.enabled), token: "" })) : null
     };
   }
 
@@ -315,6 +317,20 @@ export class SweptPathApp {
     this.safetyMarginM = typeof s.safetyMarginM === "number" ? s.safetyMarginM : 0.30;
     if (s.discretization) {
       this.discretization = { ...this.discretization, ...s.discretization };
+    }
+    if (s.pnoaConfig && typeof s.pnoaConfig === "object" && this.viewer2D) {
+      this.viewer2D.setPnoaConfig(s.pnoaConfig);
+      const chkLayerPnoa = document.getElementById("chk-layer-pnoa");
+      if (chkLayerPnoa) chkLayerPnoa.checked = Boolean(s.pnoaConfig.enabled);
+      const btnTogglePnoa = document.getElementById("btn-toggle-pnoa");
+      if (btnTogglePnoa) btnTogglePnoa.classList.toggle("active", Boolean(s.pnoaConfig.enabled));
+    }
+    if (s.xyzConfig && typeof s.xyzConfig === "object" && this.viewer2D) {
+      this.viewer2D.setXyzConfig(s.xyzConfig);
+      const chkLayerXyz = document.getElementById("chk-layer-xyz");
+      if (chkLayerXyz) chkLayerXyz.checked = Boolean(s.xyzConfig.enabled);
+      const btnToggleXyz = document.getElementById("btn-toggle-xyz");
+      if (btnToggleXyz) btnToggleXyz.classList.toggle("active", Boolean(s.xyzConfig.enabled));
     }
 
     const vehSel = document.getElementById("select-vehicle");
@@ -404,7 +420,24 @@ export class SweptPathApp {
         utmZone: this.viewer2D?.pnoaConfig?.utmZone,
         anchorWorldX: this.viewer2D?.pnoaConfig?.anchorWorldX,
         anchorWorldY: this.viewer2D?.pnoaConfig?.anchorWorldY
-      }
+      },
+      xyzConfig: {
+        enabled: Boolean(this.viewer2D?.layers?.xyz && this.viewer2D?.xyzConfig?.enabled),
+        urlTemplate: this.viewer2D?.xyzConfig?.urlTemplate || "",
+        opacity: this.viewer2D?.xyzConfig?.opacity ?? 0.9,
+        minZoom: this.viewer2D?.xyzConfig?.minZoom ?? 12,
+        maxZoom: this.viewer2D?.xyzConfig?.maxZoom ?? 22,
+        scheme: this.viewer2D?.xyzConfig?.scheme || "xyz",
+        bounds: this.viewer2D?.xyzConfig?.bounds || null,
+        centerLat: this.viewer2D?.xyzConfig?.centerLat ?? null,
+        centerLon: this.viewer2D?.xyzConfig?.centerLon ?? null,
+        attribution: this.viewer2D?.xyzConfig?.attribution || "Servicio XYZ / WebODM"
+      },
+      camera: this.viewer2D ? {
+        camX: this.viewer2D.camX,
+        camY: this.viewer2D.camY,
+        scale: this.viewer2D.scale
+      } : null
     };
     const jsonStr = JSON.stringify(sessionData, null, 2);
     const dateStr = new Date().toISOString().slice(0, 10);
@@ -454,12 +487,27 @@ export class SweptPathApp {
             btnTogglePnoa.classList.toggle("active", Boolean(data.pnoaConfig.enabled));
           }
         }
+        if (data.xyzConfig && typeof data.xyzConfig === "object") {
+          this.viewer2D.setXyzConfig(data.xyzConfig);
+          const chkLayerXyz = document.getElementById("chk-layer-xyz");
+          if (chkLayerXyz) chkLayerXyz.checked = Boolean(data.xyzConfig.enabled);
+          const btnToggleXyz = document.getElementById("btn-toggle-xyz");
+          if (btnToggleXyz) {
+            btnToggleXyz.classList.toggle("active", Boolean(data.xyzConfig.enabled));
+          }
+        }
         this._populateVehicleInputs();
         this._populateManeuverInputs();
         this._renderObstaclesListUI();
         this.history.pushState(this.getSnapshot());
         this._updateUndoRedoButtonsUI();
         this.recomputeAll(true);
+        if (data.camera && typeof data.camera.camX === "number" && typeof data.camera.camY === "number" && typeof data.camera.scale === "number" && this.viewer2D) {
+          this.viewer2D.camX = data.camera.camX;
+          this.viewer2D.camY = data.camera.camY;
+          this.viewer2D.scale = data.camera.scale;
+          this.viewer2D.render();
+        }
         this.showToast(this.i18n.t("toast_session_loaded"), "success");
       } catch (err) {
         this.showToast(`Error al cargar proyecto: ${err.message}`, "danger");
@@ -1658,6 +1706,7 @@ export class SweptPathApp {
     if (btnMethodology && modalMethodology) {
       btnMethodology.addEventListener("click", () => {
         if (typeof modalMethodology.showModal === "function") {
+          modalMethodology.style.display = "block";
           modalMethodology.showModal();
         } else {
           modalMethodology.style.display = "flex";
@@ -1668,9 +1717,8 @@ export class SweptPathApp {
       btnCloseMethodology.addEventListener("click", () => {
         if (typeof modalMethodology.close === "function") {
           modalMethodology.close();
-        } else {
-          modalMethodology.style.display = "none";
         }
+        modalMethodology.style.display = "none";
       });
     }
 
@@ -1786,9 +1834,6 @@ export class SweptPathApp {
           const btnTogglePnoa = document.getElementById("btn-toggle-pnoa");
           if (btnTogglePnoa) {
             btnTogglePnoa.classList.toggle("active", el.checked);
-            btnTogglePnoa.style.borderColor = el.checked ? "#0284c7" : "#334155";
-            btnTogglePnoa.style.color = el.checked ? "#38bdf8" : "#94a3b8";
-            btnTogglePnoa.style.background = el.checked ? "rgba(2, 132, 199, 0.28)" : "rgba(15,23,42,0.85)";
           }
         }
         if (layerName in this.viewer3D.layers) {
@@ -1801,6 +1846,9 @@ export class SweptPathApp {
 
     // Configuración y gestión de capa PNOA (IGN)
     this._setupPnoaUI();
+    this._setupXyzUI();
+    this._setupThemeToggle();
+    this._setup3DCameraUI();
 
     // Margen de seguridad
     const marginInput = document.getElementById("inp-safety-margin");
@@ -2103,6 +2151,7 @@ export class SweptPathApp {
           this._pending3DData = null;
         }
         if (this.viewer3D.available) {
+          this._syncBasemapTo3D();
           this.viewer3D.fitToScene();
         }
       } else if (mode === "2d") {
@@ -2479,7 +2528,7 @@ export class SweptPathApp {
         ? `📍 Ir al PK (${rep.distAlongPathM.toFixed(1)}m)`
         : "📍 Ir al PK";
       const jumpBtnHtml = canJump
-        ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:rgba(15,23,42,0.7);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Saltar al punto de mayor aproximación a este obstáculo (${rep.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista">${jumpLabel}</button>`
+        ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:var(--bg-overlay);color:var(--accent-cyan);border-color:var(--accent-primary);font-weight:600;" title="Saltar al punto de mayor aproximación a este obstáculo (${rep.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista">${jumpLabel}</button>`
         : "";
 
       const header = document.createElement("div");
@@ -2874,7 +2923,11 @@ export class SweptPathApp {
           if (this.viewMode !== "2d") this.viewer3D.fitToScene();
         }
 
-        this._syncFrameToViewers(Math.floor(this.currentFrameFloat));
+        if (this.viewMode === "2d") {
+          this.viewer2D.setFrameIndex(Math.floor(this.currentFrameFloat));
+        } else {
+          this._syncFrameToViewers(Math.floor(this.currentFrameFloat));
+        }
         this._updateTopTelemetryBar();
         if (!previewMode) {
           this._renderObstaclesListUI();
@@ -3158,7 +3211,7 @@ export class SweptPathApp {
         .map(([val, lbl]) => `<option value="${val}" ${info.suggestedRole === val ? "selected" : ""}>${escapeHTML(lbl)}</option>`)
         .join("");
       return `
-        <div class="layer-field-row" style="margin-bottom:10px;padding:8px;background:rgba(15,23,42,0.55);border:1px solid #334155;border-radius:6px;">
+        <div class="layer-field-row" style="margin-bottom:10px;padding:8px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;">
           <div class="layer-field-label" style="margin-bottom:4px;">
             <span style="font-weight:600;color:#e2e8f0;">📄 ${escapeHTML(info.fileName)}</span>
             <span class="layer-match-badge">${info.featureCount} ent. · ${crsLabel}</span>
@@ -3487,7 +3540,7 @@ export class SweptPathApp {
       const safeL = escapeHTML(l);
       const isSpecial = assignedSet.has(l);
       return `
-        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${isSpecial ? "#64748b" : "#cbd5e1"};padding:2px 0;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${isSpecial ? "var(--text-muted)" : "var(--text-secondary)"};padding:2px 0;cursor:pointer;">
           <input type="checkbox" class="modal-bg-layer-chk" value="${safeL}" checked />
           <span>${safeL}</span>
           <span style="color:#64748b;font-size:10px;">(${count} ent.)</span>
@@ -3517,7 +3570,7 @@ export class SweptPathApp {
               <span>Ejes viales de referencia (guía visual + snap magnético):</span>
               ${refAxesMatchBadge}
             </div>
-            <select id="modal-sel-ref-axes" multiple size="3" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #0891b2;border-radius:4px;padding:4px;">
+            <select id="modal-sel-ref-axes" multiple size="3" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid #0891b2;border-radius:4px;padding:4px;">
               ${buildMultiOptions(suggested.referenceAxisLayers || [])}
             </select>
             <div class="layer-desc-hint">Se muestran en cian eje-punto; al trazar ruta permiten imantar vértices y adoptar un eje con Shift+Clic.</div>
@@ -3529,7 +3582,7 @@ export class SweptPathApp {
               <span>Obstáculos físicos / envolventes / edificaciones:</span>
               ${obsMatchBadge}
             </div>
-            <select id="modal-sel-obstacles" multiple size="3" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:4px;">
+            <select id="modal-sel-obstacles" multiple size="3" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;padding:4px;">
               ${buildMultiOptions(suggested.obstacleLayers)}
             </select>
             <div class="layer-desc-hint">Líneas abiertas o polígonos que provocan colisión física (Ctrl/Cmd para selección múltiple).</div>
@@ -3540,7 +3593,7 @@ export class SweptPathApp {
             <div class="layer-field-label">
               <span>Bordes de calzada / bordillos:</span>
             </div>
-            <select id="modal-sel-boundaries" multiple size="2" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:4px;">
+            <select id="modal-sel-boundaries" multiple size="2" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;padding:4px;">
               ${buildMultiOptions(suggested.boundaryLayers)}
             </select>
           </div>
@@ -3550,7 +3603,7 @@ export class SweptPathApp {
             <div class="layer-field-label">
               <span>Zonas restringidas / excluidas:</span>
             </div>
-            <select id="modal-sel-restricted" multiple size="2" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:4px;">
+            <select id="modal-sel-restricted" multiple size="2" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;padding:4px;">
               ${buildMultiOptions(suggested.restrictedLayers)}
             </select>
           </div>
@@ -3601,8 +3654,8 @@ export class SweptPathApp {
           ` : ""}
 
           <!-- 6. RESTO DE CAPAS CONTEXTUALES -->
-          <details style="margin-top:8px;border:1px solid #334155;border-radius:6px;padding:6px 8px;background:rgba(15,23,42,0.45);">
-            <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:#cbd5e1;">
+          <details style="margin-top:8px;border:1px solid var(--border-color);border-radius:6px;padding:6px 8px;background:var(--bg-card);">
+            <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--text-secondary);">
               Capas contextuales de fondo (desmarque las que desee omitir)
             </summary>
             <div style="display:flex;gap:8px;margin:6px 0;">
@@ -3789,9 +3842,6 @@ export class SweptPathApp {
       const active = Boolean(this.viewer2D.layers.pnoa && this.viewer2D.pnoaConfig.enabled);
       if (btnTogglePnoa) {
         btnTogglePnoa.classList.toggle("active", active);
-        btnTogglePnoa.style.borderColor = active ? "#0284c7" : "#334155";
-        btnTogglePnoa.style.color = active ? "#38bdf8" : "#94a3b8";
-        btnTogglePnoa.style.background = active ? "rgba(2, 132, 199, 0.28)" : "rgba(15,23,42,0.85)";
       }
       if (chkLayerPnoa) {
         chkLayerPnoa.checked = active;
@@ -3799,6 +3849,7 @@ export class SweptPathApp {
       if (chkActive) {
         chkActive.checked = active;
       }
+      this._syncBasemapTo3D();
     };
 
     if (btnTogglePnoa) {
@@ -3830,6 +3881,7 @@ export class SweptPathApp {
       if (inpLon) inpLon.value = (this.viewer2D.pnoaConfig.centerLon || -3.8785).toFixed(5);
 
       if (typeof modalPnoa.showModal === "function") {
+        modalPnoa.style.display = "block";
         modalPnoa.showModal();
       } else {
         modalPnoa.style.display = "flex";
@@ -3840,13 +3892,21 @@ export class SweptPathApp {
       if (!modalPnoa) return;
       if (typeof modalPnoa.close === "function") {
         modalPnoa.close();
-      } else {
-        modalPnoa.style.display = "none";
       }
+      modalPnoa.style.display = "none";
     };
 
     if (btnConfigPnoa) {
       btnConfigPnoa.addEventListener("click", openPnoaModal);
+    }
+
+    const btnStage1Pnoa = document.getElementById("btn-stage1-pnoa");
+    if (btnStage1Pnoa) {
+      btnStage1Pnoa.addEventListener("click", () => {
+        this.viewer2D.setPnoaConfig({ enabled: true });
+        syncPnoaButtonState();
+        openPnoaModal();
+      });
     }
     if (btnCloseModal) {
       btnCloseModal.addEventListener("click", closePnoaModal);
@@ -3962,9 +4022,6 @@ export class SweptPathApp {
     const chkActive = document.getElementById("modal-chk-pnoa-active");
     if (btnTogglePnoa) {
       btnTogglePnoa.classList.add("active");
-      btnTogglePnoa.style.borderColor = "#0284c7";
-      btnTogglePnoa.style.color = "#38bdf8";
-      btnTogglePnoa.style.background = "rgba(2, 132, 199, 0.28)";
     }
     if (chkLayerPnoa) chkLayerPnoa.checked = true;
     if (chkActive) chkActive.checked = true;
@@ -3987,6 +4044,360 @@ export class SweptPathApp {
     }
 
     this.showToast(`🛰️ Ortofoto PNOA posicionada en ${name}.`, "success");
+  }
+
+  _setupXyzUI() {
+    const btnToggleXyz = document.getElementById("btn-toggle-xyz");
+    const btnConfigXyz = document.getElementById("btn-config-xyz");
+    const chkLayerXyz = document.getElementById("chk-layer-xyz");
+    const modalXyz = document.getElementById("modal-xyz-config");
+    const btnCloseModal = document.getElementById("btn-close-xyz-modal");
+    const chkActive = document.getElementById("modal-chk-xyz-active");
+    const sliderOpacity = document.getElementById("slider-xyz-opacity");
+    const lblOpacity = document.getElementById("lbl-xyz-opacity-val");
+    const inpUrl = document.getElementById("inp-xyz-url");
+    const btnDetect = document.getElementById("btn-xyz-detect");
+    const detectStatus = document.getElementById("xyz-detect-status");
+    const inpToken = document.getElementById("inp-xyz-token");
+    const selScheme = document.getElementById("sel-xyz-scheme");
+    const inpMinZoom = document.getElementById("inp-xyz-minzoom");
+    const inpMaxZoom = document.getElementById("inp-xyz-maxzoom");
+    const inpAttribution = document.getElementById("inp-xyz-attribution");
+    const btnRecenter = document.getElementById("btn-xyz-recenter");
+    const btnApply = document.getElementById("btn-xyz-apply");
+
+    let detectedMeta = {
+      url: "",
+      bounds: null,
+      centerLat: null,
+      centerLon: null
+    };
+
+    const syncXyzButtonState = () => {
+      const active = Boolean(this.viewer2D.layers.xyz && this.viewer2D.xyzConfig.enabled && this.viewer2D.xyzConfig.urlTemplate);
+      if (btnToggleXyz) {
+        btnToggleXyz.classList.toggle("active", active);
+      }
+      if (chkLayerXyz) chkLayerXyz.checked = active;
+      if (chkActive) chkActive.checked = Boolean(this.viewer2D.xyzConfig.enabled);
+      this._syncBasemapTo3D();
+    };
+
+    const openXyzModal = () => {
+      if (!modalXyz) return;
+      const cfg = this.viewer2D.xyzConfig;
+      if (chkActive) chkActive.checked = Boolean(cfg.enabled);
+      const op = Math.round((cfg.opacity ?? 0.9) * 100);
+      if (sliderOpacity) sliderOpacity.value = op;
+      if (lblOpacity) lblOpacity.textContent = `${op}%`;
+      if (inpUrl) inpUrl.value = cfg.urlTemplate || "";
+      if (inpToken) inpToken.value = cfg.token || "";
+      if (selScheme) selScheme.value = cfg.scheme || "xyz";
+      if (inpMinZoom) inpMinZoom.value = cfg.minZoom ?? 12;
+      if (inpMaxZoom) inpMaxZoom.value = cfg.maxZoom ?? 22;
+      if (inpAttribution) inpAttribution.value = cfg.attribution || "Servicio XYZ / WebODM";
+      detectedMeta = {
+        url: cfg.urlTemplate || "",
+        bounds: cfg.bounds || null,
+        centerLat: cfg.centerLat ?? null,
+        centerLon: cfg.centerLon ?? null
+      };
+      if (detectStatus) {
+        detectStatus.textContent = cfg.bounds
+          ? `Bounds activos: [${cfg.bounds.map((n) => n.toFixed(5)).join(", ")}]`
+          : "";
+        detectStatus.style.color = "#94a3b8";
+      }
+      if (typeof modalXyz.showModal === "function") {
+        modalXyz.style.display = "block";
+        modalXyz.showModal();
+      } else {
+        modalXyz.style.display = "flex";
+      }
+    };
+
+    const closeXyzModal = () => {
+      if (!modalXyz) return;
+      if (typeof modalXyz.close === "function") modalXyz.close();
+      modalXyz.style.display = "none";
+    };
+
+    const detectTileJson = async (urlTemplate, token = "") => {
+      const tjUrl = deriveWebOdmTileJsonUrl(urlTemplate);
+      if (!tjUrl) {
+        if (detectStatus) {
+          detectStatus.textContent = "URL genérica (sin /tiles/{z}/{x}/{y}): se usará el anclaje actual o PNOA.";
+          detectStatus.style.color = "#94a3b8";
+        }
+        return null;
+      }
+      if (detectStatus) {
+        detectStatus.textContent = "Consultando tiles.json en servidor WebODM...";
+        detectStatus.style.color = "#38bdf8";
+      }
+      try {
+        const headers = token ? { Authorization: `JWT ${token}` } : {};
+        const res = await fetch(tjUrl, { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const tj = await res.json();
+        const bounds = Array.isArray(tj.bounds) && tj.bounds.length === 4 ? tj.bounds.map(Number) : null;
+        let centerLat = null;
+        let centerLon = null;
+        if (Array.isArray(tj.center) && tj.center.length >= 2) {
+          centerLon = Number(tj.center[0]);
+          centerLat = Number(tj.center[1]);
+        } else if (bounds) {
+          centerLon = (bounds[0] + bounds[2]) / 2;
+          centerLat = (bounds[1] + bounds[3]) / 2;
+        }
+        if (typeof tj.minzoom === "number" && inpMinZoom) inpMinZoom.value = tj.minzoom;
+        if (typeof tj.maxzoom === "number" && inpMaxZoom) inpMaxZoom.value = Math.max(tj.maxzoom, 20);
+        if (tj.scheme && selScheme && (tj.scheme === "xyz" || tj.scheme === "tms")) {
+          selScheme.value = tj.scheme;
+        }
+        if (tj.name && inpAttribution && (!inpAttribution.value || inpAttribution.value === "Servicio XYZ / WebODM")) {
+          inpAttribution.value = tj.name;
+        }
+        detectedMeta = { url: urlTemplate, bounds, centerLat, centerLon };
+        if (detectStatus) {
+          const zRange = `${tj.minzoom ?? "?"}–${tj.maxzoom ?? "?"}`;
+          detectStatus.textContent = `✓ TileJSON WebODM detectado (zoom ${zRange}${bounds ? `, centro ${centerLat.toFixed(5)}, ${centerLon.toFixed(5)}` : ""}).`;
+          detectStatus.style.color = "#4ade80";
+        }
+        return detectedMeta;
+      } catch (err) {
+        if (detectStatus) {
+          detectStatus.textContent = `No se pudo leer tiles.json (${err.message}). Se cargarán teselas directamente.`;
+          detectStatus.style.color = "#fbbf24";
+        }
+        return null;
+      }
+    };
+
+    const recenterOnXyz = (centerLat, centerLon, bounds) => {
+      if (!Number.isFinite(centerLat) || !Number.isFinite(centerLon)) {
+        this.viewer2D.fitToScene();
+        return;
+      }
+      const pnoa = this.viewer2D.pnoaConfig;
+      const hasExistingGeoAnchor =
+        Boolean(this.viewer2D.layers.pnoa && pnoa.enabled) ||
+        (this.cadBackgroundEntities && this.cadBackgroundEntities.length > 0) ||
+        (this.referenceAxes && this.referenceAxes.length > 0) ||
+        (this.obstacles && this.obstacles.length > 0);
+
+      let targetWx = 0;
+      let targetWy = 0;
+
+      if (!hasExistingGeoAnchor) {
+        this.viewer2D.setPnoaConfig({
+          centerLat,
+          centerLon,
+          anchorWorldX: 0,
+          anchorWorldY: 0
+        });
+      } else {
+        const C = 40075016.68557849;
+        const radLat0 = (pnoa.centerLat * Math.PI) / 180;
+        const cosLat0 = Math.cos(radLat0);
+        const to3857 = (lon, lat) => {
+          const x = (lon * C) / 360;
+          const s = Math.max(-0.9999, Math.min(0.9999, Math.sin((lat * Math.PI) / 180)));
+          const y = (Math.log((1 + s) / (1 - s)) / 2) * (C / (2 * Math.PI));
+          return [x, y];
+        };
+        const [ax, ay] = to3857(pnoa.centerLon, pnoa.centerLat);
+        const [cx, cy] = to3857(centerLon, centerLat);
+        targetWx = (pnoa.anchorWorldX || 0) + (cx - ax) * cosLat0;
+        targetWy = (pnoa.anchorWorldY || 0) + (cy - ay) * cosLat0;
+      }
+
+      this.viewer2D.camX = targetWx;
+      this.viewer2D.camY = targetWy;
+
+      if (Array.isArray(bounds) && bounds.length === 4) {
+        const dLatM = Math.abs(bounds[3] - bounds[1]) * 111320;
+        const dLonM = Math.abs(bounds[2] - bounds[0]) * 111320 * Math.cos((centerLat * Math.PI) / 180);
+        const maxSpanM = Math.max(20, dLatM, dLonM);
+        const viewMinPx = Math.min(this.viewer2D.width || 800, this.viewer2D.height || 600);
+        this.viewer2D.scale = Math.max(0.5, Math.min(40, (viewMinPx * 0.78) / maxSpanM));
+      } else {
+        this.viewer2D.scale = Math.max(this.viewer2D.scale, 8);
+      }
+      this.viewer2D.render();
+    };
+
+    if (btnToggleXyz) {
+      btnToggleXyz.addEventListener("click", () => {
+        if (!this.viewer2D.xyzConfig.urlTemplate) {
+          openXyzModal();
+          return;
+        }
+        const next = !this.viewer2D.layers.xyz;
+        this.viewer2D.setXyzConfig({ enabled: next });
+        syncXyzButtonState();
+        this.showToast(next ? "🛰️ Capa Servicio XYZ activada." : "🛰️ Capa Servicio XYZ desactivada.", "info");
+      });
+    }
+
+    if (chkLayerXyz) {
+      chkLayerXyz.addEventListener("change", () => {
+        if (chkLayerXyz.checked && !this.viewer2D.xyzConfig.urlTemplate) {
+          chkLayerXyz.checked = false;
+          openXyzModal();
+          return;
+        }
+        this.viewer2D.setXyzConfig({ enabled: chkLayerXyz.checked });
+        syncXyzButtonState();
+      });
+    }
+
+    if (btnConfigXyz) btnConfigXyz.addEventListener("click", openXyzModal);
+    const btnStage1Xyz = document.getElementById("btn-stage1-xyz");
+    if (btnStage1Xyz) btnStage1Xyz.addEventListener("click", openXyzModal);
+    if (btnCloseModal) btnCloseModal.addEventListener("click", closeXyzModal);
+
+    if (sliderOpacity && lblOpacity) {
+      sliderOpacity.addEventListener("input", () => {
+        const val = Number(sliderOpacity.value);
+        lblOpacity.textContent = `${val}%`;
+        this.viewer2D.setXyzConfig({ opacity: val / 100 });
+      });
+    }
+
+    if (btnDetect && inpUrl) {
+      btnDetect.addEventListener("click", () => {
+        const url = inpUrl.value.trim();
+        if (!url) return;
+        detectTileJson(url, inpToken?.value.trim() || "");
+      });
+    }
+
+    if (btnRecenter) {
+      btnRecenter.addEventListener("click", () => {
+        const lat = detectedMeta.centerLat ?? this.viewer2D.xyzConfig.centerLat;
+        const lon = detectedMeta.centerLon ?? this.viewer2D.xyzConfig.centerLon;
+        const bounds = detectedMeta.bounds ?? this.viewer2D.xyzConfig.bounds;
+        recenterOnXyz(lat, lon, bounds);
+      });
+    }
+
+    if (btnApply) {
+      btnApply.addEventListener("click", async () => {
+        const urlTemplate = inpUrl?.value.trim() || "";
+        const hasPlaceholders =
+          /\{z\}/i.test(urlTemplate) &&
+          /\{x\}/i.test(urlTemplate) &&
+          (/\{y\}/i.test(urlTemplate) || /\{-y\}/i.test(urlTemplate));
+        if (!urlTemplate || !hasPlaceholders) {
+          if (detectStatus) {
+            detectStatus.textContent = "⚠️ URL inválida: debe incluir los marcadores {z}, {x} y {y} (o {-y}).";
+            detectStatus.style.color = "#f87171";
+          }
+          this.showToast("Introduce una URL de teselas XYZ válida con {z}/{x}/{y}.", "warning");
+          return;
+        }
+        const token = inpToken?.value.trim() || "";
+        if (detectedMeta.url !== urlTemplate) {
+          await detectTileJson(urlTemplate, token);
+        }
+        const opacity = sliderOpacity ? Number(sliderOpacity.value) / 100 : 0.9;
+        const scheme = selScheme?.value || "xyz";
+        const minZoom = Number(inpMinZoom?.value ?? 12);
+        const maxZoom = Number(inpMaxZoom?.value ?? 22);
+        const attribution = inpAttribution?.value.trim() || "Servicio XYZ / WebODM";
+
+        if (chkActive) chkActive.checked = true;
+        this.viewer2D.setXyzConfig({
+          enabled: true,
+          urlTemplate,
+          token,
+          opacity,
+          scheme,
+          minZoom,
+          maxZoom,
+          bounds: detectedMeta.bounds,
+          centerLat: detectedMeta.centerLat,
+          centerLon: detectedMeta.centerLon,
+          attribution
+        });
+        syncXyzButtonState();
+        if (Number.isFinite(detectedMeta.centerLat) && Number.isFinite(detectedMeta.centerLon)) {
+          recenterOnXyz(detectedMeta.centerLat, detectedMeta.centerLon, detectedMeta.bounds);
+        }
+        closeXyzModal();
+        this.showToast("🛰️ Servicio XYZ configurado y activo en el visor.", "success");
+      });
+    }
+
+    syncXyzButtonState();
+  }
+
+  _setupThemeToggle() {
+    const btnTheme = document.getElementById("btn-theme-toggle");
+    const applyTheme = (theme) => {
+      const normalized = theme === "light" ? "light" : "dark";
+      document.body.dataset.theme = normalized;
+      if (this.viewer2D && typeof this.viewer2D.setTheme === "function") {
+        this.viewer2D.setTheme(normalized);
+      }
+      if (this.viewer3D && typeof this.viewer3D.setTheme === "function") {
+        this.viewer3D.setTheme(normalized);
+      }
+      if (btnTheme) {
+        btnTheme.textContent = normalized === "light" ? "🌙" : "☀️";
+        btnTheme.title = normalized === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+      }
+      try {
+        localStorage.setItem("turnsim_theme", normalized);
+      } catch (_) {}
+    };
+
+    let savedTheme = "dark";
+    try {
+      savedTheme = localStorage.getItem("turnsim_theme") || "dark";
+    } catch (_) {}
+    applyTheme(savedTheme);
+
+    if (btnTheme) {
+      btnTheme.addEventListener("click", () => {
+        const current = document.body.dataset.theme === "light" ? "light" : "dark";
+        applyTheme(current === "light" ? "dark" : "light");
+      });
+    }
+  }
+
+  _syncBasemapTo3D() {
+    if (!this.viewer3D || typeof this.viewer3D.setBasemapConfig !== "function" || !this.viewer2D) return;
+    this.viewer3D.setBasemapConfig({
+      pnoaConfig: {
+        ...this.viewer2D.pnoaConfig,
+        enabled: Boolean(this.viewer2D.layers?.pnoa && this.viewer2D.pnoaConfig?.enabled)
+      },
+      xyzConfig: {
+        ...this.viewer2D.xyzConfig,
+        enabled: Boolean(this.viewer2D.layers?.xyz && this.viewer2D.xyzConfig?.enabled && this.viewer2D.xyzConfig?.urlTemplate)
+      }
+    });
+  }
+
+  _setup3DCameraUI() {
+    const btnFollow = document.getElementById("btn-follow-3d");
+    const btnIso = document.getElementById("btn-iso-3d");
+    const btnTop = document.getElementById("btn-top-3d");
+    if (btnFollow) {
+      btnFollow.addEventListener("click", () => {
+        const next = !this.viewer3D.followVehicle;
+        this.viewer3D.setFollowVehicle(next);
+        btnFollow.classList.toggle("active", next);
+      });
+    }
+    if (btnIso) {
+      btnIso.addEventListener("click", () => this.viewer3D.setCameraPreset("iso"));
+    }
+    if (btnTop) {
+      btnTop.addEventListener("click", () => this.viewer3D.setCameraPreset("top"));
+    }
   }
 
   _setupToponymSearch(syncPnoaButtonState) {

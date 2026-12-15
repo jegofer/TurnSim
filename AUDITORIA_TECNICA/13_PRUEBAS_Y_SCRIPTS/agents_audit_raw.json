@@ -1,0 +1,843 @@
+[
+  {
+    "agent": "Agente 1: Cinemática y Dinámica Vehicular",
+    "files_inspected": [
+      "web/js/engine/kinematics.js",
+      "web/js/models/vehicles.js",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/export_turnsim_cases.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/independent_validator.py"
+    ],
+    "findings": [
+      {
+        "consequence": "En la cinemática inversa trailer-first para spline en retroceso, el término effCurvature anula prácticamente la curvatura nominal s1.curvature de la trayectoria. En EXP-10_spline, en lugar de comandar el ángulo de articulación de equilibrio gamma ~ -atan(Lt * curvature) (~ -10.8° a -14.8°), rawTargetGamma colapsa a ~ +0.04° (signo incluso invertido) y la tractora únicamente sigue el giro del semirremolque por el retardo de primer orden (1 - alpha) hacia targetGamma ~ 0°.",
+        "evidence": "web/js/engine/kinematics.js líneas 1380-1381: `const effCurvature = dTrHeading / (-stepAbs);` seguido de `const rawTargetGamma = -Math.atan(Lt * (0.5 * curvature + 0.5 * effCurvature));`. Dado que en sampleCatmullRomSpline (líneas 542-544) s1.headingRad es la tangente del recorrido s0->s1 y targetTrHeading = s1.headingRad + PI (línea 1368), se cumple dTrHeading / stepAbs = +s1.curvature. Medido directamente en EXP-10 (turnsim_results.json, splineReverseStates/samples): en i=88, s1.curvature = +0.02728 m^-1, dTrHeading/ds = +0.02749 m^-1, effCurvature = -0.02749 m^-1 y 0.5*(curvature + effCurvature) = -0.00011 m^-1; en i=132, s1.curvature = +0.02908 m^-1, effCurvature = -0.02914 m^-1 y la suma promediada cae a -0.00003 m^-1.",
+        "fix_proposal": "Corregir el signo de effCurvature a `dTrHeading / stepAbs` (coherente con el sentido de parametrización de la spline) y verificar el signo de rawTargetGamma con la ecuación exacta de equilibrio circular en retroceso sin*(gamma) + (h/R)*cos(gamma) = -Lt/R (o usar integración hacia delante con controlador de seguimiento de trayectoria para el semirremolque en lugar de promediar curvaturas con signo opuesto).",
+        "location": "web/js/engine/kinematics.js:1380-1381",
+        "severity": "CRÍTICO",
+        "title": "Cancelación por error de signo en curvatura efectiva de la heurística trailer-first en spline (dir < 0)"
+      },
+      {
+        "consequence": "La heurística trailer-first fuerza al eje del semirremolque sobre la spline y pivota/desliza lateralmente el eje motriz de la tractora alrededor del kingpin sin respetar la restricción no holónoma de rodadura sin deslizamiento. Además, en maniobras con cúspide > 105° teletransporta instantáneamente la pose de tractora y semirremolque, y al acotar artificialmente la articulación a 0.82 * 85° = 69.7° oculta situaciones reales de tijera (jackknifing) que sí ocurren bajo cinemática física (como demuestra EXP-11 fillet vs spline: 179.95° vs 23.12°).",
+        "evidence": "web/js/engine/kinematics.js líneas 1289, 1301-1322 y 1358-1395. Contrastado en validation_metrics.json (slip_audit): EXP-10_rev_spline_trailer_first presenta maxLateralSlipTractorRatio = 0.317478 (31.7% de deriva lateral, 0.065509 m/paso frente a 0.0 en EXP-10_rev_arc_rk4); EXP-11_dock_spline alcanza maxLateralSlipTractorRatio = 0.878023 (87.8%, 0.157222 m/paso) y maxLateralSlipTrailerRatio = 0.100394 (frente a 0.0 y 0.001283 en EXP-11_dock_fillet); EXP-18_cusp_gt_105_spline registra maxLateralSlipTractorRatio = 0.993931 (99.4%), maxLateralSlipTrailerRatio = 0.999967 (99.997%) y saltos discretos de 0.300 m (tractora) y 0.6617 m (semirremolque) con anyArticulationExceeded = false.",
+        "fix_proposal": "Sustituir la heurística trailer-first por un controlador feedback de retroceso (p. ej. seguimiento de trayectoria virtual del semirremolque mediante ángulo de dirección acotado integrado hacia delante con la ODE no holónoma exacta de tractora + updateTrailerRK4) y prohibir la reorientación instantánea en cúspides > 105° exigiendo un cambio explícito de sentido o maniobra intermedia físicamente integrable.",
+        "location": "web/js/engine/kinematics.js:1289-1395",
+        "severity": "CRÍTICO",
+        "title": "Violación severa de la restricción no holónoma (deslizamiento lateral de hasta 87.8%-99.9%), teletransporte en cúspides >105° y ocultación de jackknifing en spline en retroceso"
+      },
+      {
+        "consequence": "En vehículos multicuerpo (tren de carretera 18,75 m y megacamión EMS 25,25 m), el paso 0 de cualquier maniobra que no comience en línea recta alineada (por ejemplo, inicio directo en arco, clotoide o con initialArticulationDeg != 0 o headingDeg != 0 con curva) inyecta en updateTrailerRK4 del segundo remolque un vector desplazamiento espurio entre la quinta rueda de la tractora y el enganche trasero del primer remolque (2,20 m a 3,60 m), provocando una rotación errónea instantánea en el primer paso. En EXP-17 no afloró porque empieza con 15 m rectos a heading = 0° (dhy = 0, sin(0) = 0).",
+        "evidence": "web/js/engine/kinematics.js líneas 980-1003 (simulateManeuver) y líneas 1600-1623 (simulatePathFollowing): en el bucle de inicialización, curHx/curHy es el enganche delantero del remolque j (conectado a j-1), pero líneas 993-996 y 1613-1616 asignan `prevHitchX: curHx, curHitchX: curHx` sobre trailersData[j]. En el primer paso (líneas 1102-1105, 1177-1180, 1240-1243) se copia ese valor a prevHitchX; en advanceTrailers (líneas 1011-1014, 1048-1054) el remolque j=1 recibe prevHx = enganche de tractora en t=0 y curHx = enganche trasero de trailersData[0] en t=1. También afecta al bucle multicuerpo de spline en retroceso (líneas 1401-1415), que nunca inicializa curHitchX antes de i=0.",
+        "fix_proposal": "Inicializar prevHitchX/Y y curHitchX/Y de cada trailersData[j] (j < nTrailers - 1) utilizando su propio enganche trasero `curTx + hOffset_j * cos(curHeading)` en t=0, tanto en simulateManeuver como en simulatePathFollowing y en la entrada de spline en retroceso.",
+        "location": "web/js/engine/kinematics.js:993-996, 1401-1415, 1613-1616",
+        "severity": "ALTO",
+        "title": "Inicialización errónea del enganche previo (prevHitch/curHitch) en vehículos multicuerpo (Road Train y EMS)"
+      },
+      {
+        "consequence": "Existe una contradicción sistemática entre el radio mínimo de referencia R_min,ref y ángulo de giro reportados en la ficha métrica derivada del vehículo (computeDerivedVehicleMetrics) y el límite aplicado durante la simulación (simulateManeuver). Por ejemplo, en spain_camion_articulado_t la métrica derivada declara R_min,ref = 8.458 m (equiv. 24.75°), mientras simulateManeuver permite hasta R_ref = 4.648 m (maxSteerAngleDeg = 40.0°) sin marcar exceedsMaxSteer. A la inversa, en renault_t_480 la métrica derivada promete R_min,ref = 4.632 m (equiv. 39.37°), pero simulateManeuver marca exceedsMaxSteer = true por debajo de 5.192 m (36.2°). Además, wallTurningRadiusDeclared difiere de minWallTurningRadius derivado en hasta 0.954 m.",
+        "evidence": "web/js/models/vehicles.js líneas 909-926 frente a web/js/engine/kinematics.js líneas 320, 1149, 1286 y 1550; verificado en turnsim_results.json (catalogAudit): spain_camion_articulado_t (L=3.90, maxSteer=40° -> L/tan(40°)=4.648 m vs kerbDecl=10.300 -> minRefRadius=8.458 m, steerEquiv=24.75°; wallDecl=11.988 vs wallDerived=11.034 m); renault_t_480 (maxSteer=36.2° -> 5.192 m vs minRefRadius=4.632 m, steerEquiv=39.37°); daf_xf_480 (36.9° vs 40.38°); rigid_truck_2axle (38.0° vs 44.40°); coach_bus_15m (40.0° vs 48.54°).",
+        "fix_proposal": "Unificar la definición física de ángulo máximo de dirección en el catálogo (distinguiendo explícitamente ángulo de rueda interior, exterior y equivalente de bicicleta) y hacer que simulateManeuver y computeDerivedVehicleMetrics utilicen exactamente el mismo criterio de R_min,ref, aclarando en la norma 3.1-IC cuándo un radio es geométrico de proyecto (10.30 m) frente a tope mecánico de dirección.",
+        "location": "web/js/models/vehicles.js:909-926",
+        "severity": "ALTO",
+        "title": "Incoherencia entre kerbTurningRadiusDeclared, maxSteerAngleDeg y wallTurningRadiusDeclared en el catálogo y computeDerivedVehicleMetrics"
+      },
+      {
+        "consequence": "Cuando se especifica un arco con referencia front_axle y un radio nominal imposible (R_front <= L_wb o R_rear < L_wb / tan(maxSteer)), el motor recorta silenciosamente el radio al mínimo de la tractora sin registrar exceso de dirección ni advertencia. El usuario obtiene una trayectoria de radio mayor al solicitado con anySteerExceeded = false. En contraste, con referencia rear_axle no hay recorte y sí se activa exceedsMaxSteer = true.",
+        "evidence": "web/js/engine/kinematics.js líneas 1147-1158 (`radius = Math.max(minRearRadius, rRear)` o `radius = minRearRadius`). Verificado en turnsim_results.json (EXP-07, frontAxleUnderMinRadiusSummary): al solicitar R_front = 2.0 m (< L_wb = 3.80 m) en arco de 90° con Renault T480 (maxSteer = 36.2°), TurnSim simula 8.156 m de recorrido (R_rear = 5.192 m, R_front = 6.434 m) y devuelve `maxSteerAngleDeg: 36.2, anySteerExceeded: false`.",
+        "fix_proposal": "Conservar el radio solicitado o marcar explícitamente un indicador de saturación geométrica / excedencia de dirección (`exceedsMaxSteer = true` cuando nominalRadius <= Lwb o rRear < minRearRadius) de forma simétrica con el modo rear_axle.",
+        "location": "web/js/engine/kinematics.js:1147-1158",
+        "severity": "MEDIO",
+        "title": "Saturación silenciosa de radio imposible en arcos con referencia front_axle que oculta exceedsMaxSteer"
+      },
+      {
+        "consequence": "1) En el cálculo de curvatura en spline (modo front_axle en avance y modo trailer-first en retroceso), se reporta la aproximación lineal `steerAngleRad / Lwb` en lugar de `tan(steerAngleRad) / Lwb`, introduciendo errores de hasta 13.5% (a 36°) y 21.5% (a 45°) en el campo curvature; además, en front_axle spline no se acota steerAngleRad a maxSteerRad. 2) En vehículo rígido en spline en retroceso, curvature conserva s1.curvature (signo opuesto a steerAngleRad). 3) En simulatePathFollowing, Pure Pursuit calcula alpha y la distancia ld desde el eje delantero (fx, fy) aplicando la fórmula de curvatura al eje trasero, inicializa el eje trasero en p0, y almacena desiredCurvature (previo al limitador de velocidad angular y saturación) como curvature del estado.",
+        "evidence": "web/js/engine/kinematics.js línea 1399 (`curvature = steerAngleRad / Lwb;`), línea 1442 (`curvature = steerAngleRad / Lwb;`), líneas 1418-1425 (rígido dir < 0 deja `curvature = s1.curvature` de línea 1355 mientras `rawSteer = Math.atan(Lwb * (dH / (-stepAbs)))` tiene signo opuesto), y líneas 1574-1754 (`fx, fy` en 1653, `alpha` y `ld` en 1683-1684, `dHeading = (Math.tan(currentSteerRad) / Lwb) * stepSizeM` en 1694, `curvature: desiredCurvature` en 1753).",
+        "fix_proposal": "Sustituir `steerAngleRad / Lwb` por `Math.tan(steerAngleRad) / Lwb` en las líneas 1399 y 1442, actualizar `curvature = Math.tan(steerAngleRad) / Lwb` en rígido en retroceso (línea 1424) y en simulatePathFollowing (línea 1753 usando `currentSteerRad`), y referenciar `alpha` y `ld` en Pure Pursuit al mismo punto cinemático que controla la ley de curvatura.",
+        "location": "web/js/engine/kinematics.js:1399, 1418-1443, 1683-1754",
+        "severity": "MEDIO",
+        "title": "Inconsistencias en cálculo de curvatura en spline (tan(delta)/L vs delta/L, signo en rígido dir<0) y en Pure Pursuit"
+      },
+      {
+        "consequence": "Para conjuntos multicuerpo (road_train_1875 y ems_megatruck_2525), la detección de jackknifing en simulación (exceedsMaxArticulation), la longitud acoplada y validación normativa en vehicles.js, la integración analítica de arcos y el posicionamiento inicial de spline en retroceso ignoran la cadena completa de remolques o solo evalúan el primer elemento. En concreto: un tijerazo entre el primer y segundo remolque nunca activa summary.anyArticulationExceeded; computeDerivedVehicleMetrics calcula 16.55 m en vez de 25.25 m para el EMS; y simulatePathFollowing fija anyArticulationExceeded: false de forma constante.",
+        "evidence": "web/js/engine/kinematics.js líneas 274-281 y 343 (solo evalúa primary = trailers[0]), línea 1019 (`if (j === 0 && isArc ...)` excluye updateTrailerArcRK4 para j >= 1, observable en validation_metrics.json EXP-17_ems: errPosM = 1.61e-10 m en trailer 0 vs 1.33e-5 m en trailer 1), línea 696 (`options.vehicle?.trailer` en buildSegmentsFromSplineWaypoints dir < 0) y línea 1782 (`anyArticulationExceeded: false` literal). web/js/models/vehicles.js líneas 878-900 y 954-1025 (ignoran `vehicle.trailers`, reportando en turnsim_results.json catalogAudit totalCoupledLength = 16.55 m con falso aviso de exceso sobre 16.50 m para ems_megatruck_2525 y 15.30 m para road_train_1875). Asimismo, kinematics.js línea 291 solo contempla axleCount === 3 en el fallback sin trailersData, omitiendo axleCount === 2 presente en línea 248.",
+        "fix_proposal": "Iterar sobre todos los elementos de `trailers` para evaluar `exceedsMaxArticulation` y `anyArticulationExceeded` (incluyendo en simulatePathFollowing), extender `computeDerivedVehicleMetrics` y `validateVehicleParams` para sumar la cadena `vehicle.trailers` con su normativa específica (EMS 25,25 m / tren 18,75 m), y unificar el cálculo de ejes (línea 291).",
+        "location": "web/js/engine/kinematics.js:274-291, 343, 696, 1019, 1782; web/js/models/vehicles.js:878-1025",
+        "severity": "MEDIO",
+        "title": "Cobertura incompleta de vehículos multicuerpo en validación dimensional, detección de jackknifing y cálculo de métricas derivadas"
+      },
+      {
+        "consequence": "Ninguno de los semirremolques del catálogo TRAILER_CATALOG activa por defecto `applyTireScrubCorrection` ni `axleConfiguration: \"tridem_rigid\"`, por lo que todos los trídem rígidos comerciales simulan su batalla efectiva igual al centro geométrico del trídem (`baseL`) sin la corrección de +0,12 m prevista por KIN-03. Por otra parte, el límite de articulación `maxArticulationAngleDeg: 85.0` es un escalar único idéntico para cualquier combinación tractora-remolque o enganche trasero (-2,10 m en tren de carretera), sin detención física ni modelado de interferencia cabina-caja cuando la simulación continúa más allá de ±85° (llegando a 153.23° en EXP-13 y 179.95° en EXP-11 fillet).",
+        "evidence": "web/js/models/vehicles.js líneas 349-444 (ningún perfil define applyTireScrubCorrection o axleConfiguration), línea 520 (`maxArticulationAngleDeg: isRigid ? 0 : 85.0`) y líneas 849-858; turnsim_results.json EXP-11 fillet (`maxArticulationAngleDeg: 179.95`), EXP-12 (`133.62`), EXP-13 (`153.23`).",
+        "fix_proposal": "Definir explícitamente `axleConfiguration: \"tridem_rigid\"` (o el parámetro correspondiente) en los perfiles trídem rígidos del catálogo según calibración experimental, y calcular el límite geométrico de articulación de tijera por par de cuerpos a partir de `hitchOffset`, semiancho de cabina y voladizo frontal del remolque (o detener/señalar colisión propia cabina-caja al superar el límite).",
+        "location": "web/js/models/vehicles.js:349-444, 520, 849-858; web/js/engine/kinematics.js:321, 343",
+        "severity": "BAJO",
+        "title": "Corrección de scrub en trídem rígidos inactiva en catálogo y límite de jackknifing escalar fijo sin parada física"
+      }
+    ],
+    "limitations": [
+      "Modelo puramente cinemático parametrizado por longitud de arco (s), sin variable temporal (t), velocidad longitudinal v(t), aceleración lateral a_y = v^2*kappa, transferencia de carga ni ángulos de deriva de neumáticos (válido estrictamente a baja velocidad: v <= 10-15 km/h, a_y <= 0.1-0.15 g).",
+      "Ausencia de continuidad de ángulo de dirección (derivada temporal d(delta)/dt o espacial d(delta)/ds) en segmentos discretos straight <-> arc y +arc <-> -arc dentro de simulateManeuver (p. ej. salto instantáneo de +15.57° a -15.57° en EXP-05 o de 0° a 16.91° en EXP-03 en 0 m), salvo que el usuario introduzca clotoides explícitas o utilice simulatePathFollowing.",
+      "Simplificación de grupos multieje rígidos (trídem de semirremolque y tándem trasero) a un único eje equivalente, despreciando la dependencia del centro instantáneo de rotación efectivo con el radio de curvatura R debida al par de arrastre lateral (tire scrub) en giros muy cerrados.",
+      "Modelo rígido plano 2D sin dinámica de balanceo (roll), peralte de calzada, pendiente longitudinal ni holguras mecánicas de quinta rueda o suspensión."
+    ],
+    "verified_strengths": [
+      "Integración analítica exacta en arcos circulares (updateTrailerArcRK4, kinematics.js:142-174) con convergencia estricta de 4.º orden O(dTheta^4) verificada en validation_metrics.json (orden empírico 4.048 y 3.895 entre pasos de 4°->2°->1°, error frente a ODE RK4 de referencia de 7.59e-11 m en EXP-02 y 1.29e-11 m en EXP-07).",
+      "Modelo de tractriz y condición no holónoma de quinta rueda exactos tanto en avance como en marcha atrás sobre rectas, arcos y clotoides mediante updateTrailerRK4 / updateTrailerArcRK4: error en régimen estacionario EXP-02 de 2.25e-5 m en R_t y 1.68e-4° en gamma; error analítico en EXP-09 perturbado (tan(gamma/2) = tan(gamma0/2)*exp(s/Lt)) de 1.94e-9°; error en EXP-10 reverse arc de 1.35e-8 m y en EXP-13 jackknife de 9.69e-11 m; deslizamiento lateral espurio <= 1e-6 m en avance y <= 5e-6 m en retroceso RK4.",
+      "Integración de clotoide mediante regla del punto medio en la tractora y RK4 en semirremolque (kinematics.js:1219-1280) con orden empírico 2.0000 exacto y error de 2.21e-5 m a paso 0.05 m (EXP-06).",
+      "Rigidez geométrica y ortogonalidad exactas de los polígonos de carrocería (computeBodyPolygon, kinematics.js:67-87): error máximo longitudinal/transversal <= 7.11e-15 m y error de ortogonalidad <= 1.22e-15 en 291 estados (visual_sync_report.json).",
+      "Conversión geométrica de radio de giro front_axle -> rear_axle mediante R_rear = sqrt(R_front^2 - L^2) (kinematics.js:1147-1154) verificada frente a ODE independiente en EXP-04 con error de 2.00e-11 m."
+    ]
+  },
+  {
+    "agent": "Agente 2: Métodos Numéricos e Integración RK4",
+    "files_inspected": [
+      "web/js/engine/kinematics.js",
+      "web/js/engine/envelope.js",
+      "web/js/app.js",
+      "web/js/engine/collisions.js",
+      "web/js/view2d/viewer2d.js",
+      "web/index.html",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/independent_validator.py",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/export_turnsim_cases.mjs"
+    ],
+    "findings": [
+      {
+        "consequence": "En retroceso sobre trayectoria spline, el vehículo tractor se desliza lateralmente violando la condición no holónoma del eje motriz (hasta 87,8 % del desplazamiento del paso en deslizamiento lateral puro), falseando la envolvente de barrido, ocultando situaciones reales de tijera/jackknifing (EXP-11 reporta maxArticulationAngleDeg = 23,12° en spline frente a 179,95° real en fillet RK4) y subestimando la anchura máxima barrida (10,455 m vs 12,924 m).",
+        "evidence": "kinematics.js líneas 1358-1400 fija td0.x/td0.y sobre s1, calcula hx/hy y ajusta heading mediante relajación heurística alpha y clamp maxSafeArticRad = 0.82 * maxArticDeg, colocando luego (x,y) = (hx - h cos(heading), hy - h sin(heading)) sin restringir (-sin(heading), cos(heading))·(dx,dy) = 0. En validation_metrics.json (slip_audit): EXP-10_rev_spline_trailer_first presenta maxLateralSlipTractorRatio = 0.317478 (0,065509 m/paso) frente a 0.0 en EXP-10_rev_arc_rk4; EXP-11_dock_spline presenta maxLateralSlipTractorRatio = 0.878023 (0,157222 m/paso) y maxLateralSlipTrailerRatio = 0.100394 (0,009596 m/paso) frente a 0.0 y 0.001283 (2,9e-5 m) en EXP-11_dock_fillet.",
+        "fix_proposal": "Sustituir el controlador heurístico trailer-first en spline dir < 0 por una integración cinemática directa (RK4 con seguimiento/controlador de volante sobre la tractora sujeto a restricción no holónoma y límites físicos reales de articulación y dirección) o proyectar la pose respetando la dirección del eje motriz sin anular el jackknifing.",
+        "location": "web/js/engine/kinematics.js:1358-1415",
+        "severity": "CRÍTICO",
+        "title": "Controlador heurístico 'trailer-first' en spline en retroceso viola la restricción no holónoma y enmascara el jackknifing"
+      },
+      {
+        "consequence": "Provoca saltos discontinuos de rumbo de hasta 90° en un paso de 0,003 m, un deslizamiento lateral del semirremolque del 99,997 % (salto de 0,6617 m en EXP-18) o el teletransporte instantáneo de tractora y semirremolque en vértices de cúspide (diffTurn > 105°), invalidando localmente la cinemática y generando envolventes/colisiones ficticias.",
+        "evidence": "1) En sampleCatmullRomSpline (kinematics.js:477-498), calcPchipTangents calcula mx y my de forma independiente por coordenada; en una esquina ortogonal alineada con los ejes (como EXP-18: [0,0]->[20,0]->[20,20]), deltaX[0]*deltaX[1]=0 y deltaY[0]*deltaY[1]=0 anulan simultáneamente mx[1]=0 y my[1]=0, produciendo velocidad nula (dx=0, dy=0) en el nodo y headingRad = atan2(0,0) = 0 en el paso 100 seguido de 90° en el paso 101 (turnsim_results.json EXP-18 paso 101: jumpT=0.003 m, jumpTr=0.6617 m; validation_metrics.json: maxLateralSlipTractorRatio=0.993931, maxLateralSlipTrailerRatio=0.999967). 2) En simulateManeuver (kinematics.js:1309-1322), cuando diffTurn > 105° en dir < 0, se reescriben td0.x, td0.y, td0.heading, x, y y heading de golpe a sFirst y revHeading.",
+        "fix_proposal": "Parametrizar tangentes PCHIP/C¹ por dirección unitaria y norma positiva (evitando mx=my=0 simultáneo en esquinas) o usar arcos/clotoides tangentes en esquinas agudas; eliminar el teletransporte discreto para diffTurn > 105° exigiendo continuidad C⁰ de pose física o segmentando en maniobra de aparcamiento válida.",
+        "location": "web/js/engine/kinematics.js:477-498 y 1297-1322",
+        "severity": "CRÍTICO",
+        "title": "Cúspides de velocidad nula en PCHIP independiente por ejes y teletransporte en inversión de marcha (>105°) en splines"
+      },
+      {
+        "consequence": "En curvas de curvatura variable (clotoides, splines, Pure Pursuit) y en los remolques secundarios (j >= 1) incluso sobre arcos circulares, el orden de convergencia global del remolque cae de O(ds⁴) a O(ds²), incrementando el error numérico en 4-5 órdenes de magnitud respecto al remolque primario en arcos.",
+        "evidence": "updateTrailerRK4 (kinematics.js:114-132) fija (dx_h/dτ, dy_h/dτ) = (hx1 - hx0, hy1 - hy0) constante para k1..k4 (trayectoria cordal recta del enganche). En simulateManeuver (line 1019), solo j===0 && isArc usa updateTrailerArcRK4; los tramos clothoid (líneas 1246-1254, combinados con regla del punto medio en tractora), spline (1452) y todos los remolques j >= 1 en arcos (1038) caen a updateTrailerRK4 cordal. Contrastado en validation_metrics.json: convergence.clothoid muestra empiricalOrder = 2.000001..2.000079 exacto (p=2, errTrailerPosM = 2.2134e-5 m en ds=0.05 m frente a 1.0061e-10 m en arc dθ=0.5°); en EXP-17_roadTrain y EXP-17_ems, trailerIdx 0 tiene errPosM = 3.02e-11 m y 1.61e-10 m mientras trailerIdx 1 cae a 7.56e-6 m y 1.33e-5 m (5 órdenes peor).",
+        "fix_proposal": "Evaluar la velocidad analítica/interpolada del enganche P'_h(τ) en τ ∈ {0, 1/2, 1} dentro de un integrador RK4 acoplado de sistema completo (estado conjunto [x, y, θ, θ_t0, θ_t1, ...]) para clotoides, splines y trenes multicuerpo, restaurando p=4 en toda la cadena.",
+        "location": "web/js/engine/kinematics.js:114-132, 1019-1046, 1234-1254 y 1445-1453",
+        "severity": "ALTO",
+        "title": "Aproximación cordal constante en updateTrailerRK4 y exclusión de remolques j >= 1 en updateTrailerArcRK4 degradan la convergencia a orden p = 2"
+      },
+      {
+        "consequence": "Cuando un tren multicuerpo (nTrailers > 1) inicia con initialArticulationDeg != 0 o en un primer tramo curvo/no alineado con el eje X, el primer paso de integración (i = 0) aplica al segundo remolque un vector de desplazamiento espurio de varios metros (desde la quinta rueda tractora hasta el enganche trasero del primer remolque). Además, para nTrailers >= 3 en spline inverso, los enganches intermedios quedarían indefinidos.",
+        "evidence": "En simulateManeuver (kinematics.js:977-1003) y simulatePathFollowing (1597-1623), trailersData[j].curHitchX y prevHitchX se inicializan con curHx/curHy (que en j=0 es el kingpin frontal del remolque 0, no su enganche trasero td0.x + hOffset0*cos(th0)). En el paso i=0 (líneas 1103/1178/1241 y 1050), prevHitchX conserva ese kingpin frontal mientras curHitchX se actualiza al enganche trasero (línea 1052), pasando a updateTrailerRK4 para j=1 un dhx espurio (~3.6 m en EMS, ~2.2 m en Road Train). En EXP-17 de turnsim_results.json quedó oculto porque startPose tiene heading=0, initialArticulationDeg=0 y el primer tramo es recto (sin(0)=0). En spline inverso (1405-1414) falta actualizar prevHitchX/curHitchX para j >= 1 si hay 3+ remolques.",
+        "fix_proposal": "Inicializar prevHitchX/curHitchX de trailersData[j] con su enganche trasero real curTx + hOffset_j * cos(curHeading) (y eliminar la copia redundante antes de advanceTrailers), y actualizar prevHitch/curHitch dentro del bucle de remolques secundarios en spline inverso.",
+        "location": "web/js/engine/kinematics.js:980-1003, 1405-1415 y 1613-1623",
+        "severity": "ALTO",
+        "title": "Inicialización errónea de prevHitchX/curHitchX para el enganche trasero en trenes multicuerpo (nTrailers > 1)"
+      },
+      {
+        "consequence": "El usuario o la API obtienen discretizaciones distintas e inconsistentes según el punto de entrada (0,05 m en el núcleo, 0,10 m en envolventes, 0,15 m en la UI y 0,20 m efectivos en splines). En clotoides (p=2), pasar de 0,05 m a 0,15 m multiplica el error por 9x. En splines, simulateManeuver ignora el straightStep configurado porque consume seg.samples premuestreados a 0,20 m (con saltos reales de hasta 0,30 m). Además, evaluateEURegulation1230Maneuverability pasa una clave errónea y sus opciones de paso no surten efecto.",
+        "evidence": "1) kinematics.js:23-24 fija DEFAULT_STRAIGHT_STEP_M = 0.05 m y DEFAULT_ARC_STEP_DEG = 0.5°; 2) envelope.js:800-801 (buildCompleteSimulationResult) fija por defecto 0.1 m y 1.0°; 3) app.js:133-134 e index.html:2333/2337 fijan 0.15 m y 1.0° (previewMode en app.js:2857-2858 sube a >= 0.15 m y >= 1.5°); 4) sampleCatmullRomSpline (kinematics.js:385) usa stepM = 0.20 m por defecto y simulateManeuver (1282) toma seg.samples sin remuestrear (verificado en EXP-10_rev_spline_trailer_first con stepJump = 0.2149 m y EXP-11_dock_spline con 0.2085 m pese a straightStepM = 0.1, y EXP-18 con pasos de 0.30 m); 5) collisions.js:1021 llama a simulateManeuver(..., { stepSizeM }) cuando el parámetro esperado es straightStep.",
+        "fix_proposal": "Unificar una única fuente de configuración de discretización por defecto en el motor, propagar straightStep como stepM en buildSegmentsFromSplineWaypoints o remuestrear en simulateManeuver cuando difieran, y corregir { straightStep: stepSizeM } en collisions.js:1021.",
+        "location": "web/js/engine/kinematics.js:23-24, 385, 945-946, 1282; web/js/engine/envelope.js:800-801; web/js/app.js:133-134, 2857-2858; web/js/engine/collisions.js:1020-1021",
+        "severity": "MEDIO",
+        "title": "Discrepancia sistemática de pasos de integración por defecto (0,05 / 0,10 / 0,15 / 0,20 m) y clave ignorada en spline/UE 1230/2012"
+      },
+      {
+        "consequence": "Introduce un ruido de cuantificación de ±5×10^-5 m (±0,05 mm) en cada punto muestreado, rompe la coherencia entre (x, y) y (headingRad, curvature) calculados antes del redondeo, genera oscilaciones espúrias de ángulo de dirección de orden O(10^-4 / Δs) rad en modo front_axle (crecientes al refinar Δs) e impide verificar convergencia asintótica por debajo de ~5×10^-5 m en splines.",
+        "evidence": "kinematics.js líneas 402-403, 449-450 y 549-550 aplican Number(x.toFixed(4)) y Number(y.toFixed(4)) en las tres ramas de sampleCatmullRomSpline; igualmente línea 707 aplica toFixed(4) a startPose en buildSegmentsFromSplineWaypoints. En línea 1342 ds = Math.hypot(s1.x - s0.x, s1.y - s0.y) y en 1434 psi = Math.atan2(targetFy - currentFy, targetFx - currentFx) consumen directamente dichas coordenadas truncadas.",
+        "fix_proposal": "Eliminar todo redondeo toFixed(...) en el motor cinemático interno (sampleCatmullRomSpline y buildSegmentsFromSplineWaypoints) manteniendo doble precisión IEEE-754 completa y reservando el formateo decimal exclusivamente para exportación DXF/SVG/reportes.",
+        "location": "web/js/engine/kinematics.js:402-403, 449-450, 549-550 y 707",
+        "severity": "MEDIO",
+        "title": "Truncamiento toFixed(4) en coordenadas de sampleCatmullRomSpline y startPose introduce ruido numérico y bloquea el refinamiento"
+      },
+      {
+        "consequence": "En segmentos cortos respecto al paso configurado, el paso real ejecutado puede exceder hasta un 49,9 % el paso nominal solicitado; además, las simulaciones de clotoide o spline reportan estimatedChordalToleranceM = 0 en summary.discretization pese a tener error geométrico no nulo.",
+        "evidence": "kinematics.js líneas 1094, 1163 y 1223 usan Math.round(length / straightStep) en lugar de Math.ceil(...); líneas 1503-1509 filtran exclusivamente s.type === 'arc' para estimar el error cordal (en turnsim_results.json, EXP-11 spline reporta estimatedChordalToleranceM: 0). Adicionalmente, el nombre sampleCatmullRomSpline (línea 374) corresponde en realidad a una interpolación PCHIP Fritsch-Carlson (solo C¹, con saltos de curvatura en vértices).",
+        "fix_proposal": "Sustituir Math.round por Math.ceil para garantizar Δs_real <= straightStep y Δθ_real <= arcStepDeg, e incluir estimación de error de interpolación para clotoides/splines en summary.discretization.",
+        "location": "web/js/engine/kinematics.js:1094, 1163, 1223 y 1503-1509",
+        "severity": "BAJO",
+        "title": "Uso de Math.round en el número de pasos permite exceder el paso solicitado y cálculo incompleto de error cordal en clotoides/splines"
+      }
+    ],
+    "limitations": [
+      "En validation_metrics.json (convergence.arc), el orden empírico aparente cae de 4,05 y 3,90 (4°->2°->1°) a 2,74, 0,62 y 0,05 para Δθ <= 0,5° debido exclusivamente a que el integrador de referencia independiente (independent_validator.py:327, ds=0,0005 m, ~78.540 pasos) presenta un suelo numérico acumulado de ~1,07e-11 rad; mediante diferencias sucesivas propias de TurnSim se verifica que el orden p ≈ 4 se mantiene hasta Δθ = 0,125° (3,86e-13 rad).",
+      "El presente dictamen de validación experimental cubre únicamente los casos con remolque simple y doble alineado en EXP-17 (sin perturbación inicial ni primer tramo curvo en multicuerpo); la falla en el paso i=0 de nTrailers > 1 con initialArticulationDeg != 0 o inicio curvo se demuestra analíticamente por inspección del código.",
+      "Las métricas de deslizamiento en spline (EXP-10, EXP-11, EXP-18) se evaluaron sobre el muestreo efectivo de 0,20 m (y hasta 0,30 m en cuerda Hermite) generado por buildSegmentsFromWaypoints sin paso explícito, no a 0,05 m ni 0,10 m.",
+      "En validation_metrics.json (analytical_exp02), la discrepancia Rt_error_m = 2,254e-5 m y gamma_error_deg = 1,678e-4° tras 540° corresponde al residuo transitorio físico hacia el régimen estacionario asintótico R_t(∞) y no a error numérico del integrador (el contraste ODE en EXP-02 da 7,589e-11 m)."
+    ],
+    "verified_strengths": [
+      "Formulación analítica y RK4 exacto en updateTrailerArcRK4 (kinematics.js:142-174): la derivada dθ_t/dτ = (Δθ/L_t)(r_y(τ)sinθ_t + r_x(τ)cosθ_t) evaluada con rotación exacta del enganche en τ ∈ {0, 1/2, 1} y pesos (1,2,2,1)/6 alcanza orden estricto p = 4 (confirmado en convergence.arc de validation_metrics.json: p=4,048 de 4°->2°, p=3,895 de 2°->1°, y p≈4,02 hasta 0,125° por diferencias propias en turnsim_results.json, con errores de 1,0e-10 m a 0,5° y 1,7e-11 rad).",
+      "Integración RK4 exacta en avance y retroceso sobre rectas y arcos (updateTrailerRK4 / updateTrailerArcRK4): al heredar directamente el signo del incremento (dhx, dhy) y de dHeading, el método captura sin estabilización artificial la divergencia exponencial física del retroceso (EXP-09 perturbado 2°: error de 1,942e-9° frente a la solución analítica tan(γ/2)=tan(γ0/2)exp(s/L_t); EXP-13 jackknifing hasta 153,23°: error 9,69e-11 m; EXP-10 y EXP-12 en retroceso curvo: 1,35e-8 m y 4,60e-10 m) con deslizamiento lateral tractor nulo (0,0 en EXP-03, EXP-09, EXP-10_rev_arc_rk4, EXP-11_dock_fillet).",
+      "Invariancia rígida y coherencia geométrica del enganche quinta rueda-kingpin: tanto el validador independiente (slip_audit: maxHitchDiscrepancyM <= 7,32e-15 m) como visual_sync_report.json (rigidityAudit sobre 291 estados: error máximo de longitud/anchura <= 7,11e-15 m y ortogonalidad 1,22e-15) confirman preservación de cuerpo rígido a nivel de épsilon de máquina.",
+      "Exactitud de rumbo en clotoides y Pure Pursuit para la tractora: en clotoides, la regla del punto medio (kinematics.js:1230-1249) integra exactamente la curvatura lineal logrando errTractorHeadingRad = 2,22e-15 rad en EXP-06 y convergencia limpia de orden p = 2,00000 sobre 5 refinamientos sucesivos en validation_metrics.json; además, el método heredado schlepp_chord queda correctamente bloqueado en marcha atrás (línea 1029)."
+    ]
+  },
+  {
+    "agent": "Agente 3: Geometría Computacional y Envolventes",
+    "files_inspected": [
+      "web/js/engine/envelope.js",
+      "web/js/vendor/clipper.js",
+      "README.md",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "web/js/engine/kinematics.js",
+      "web/js/engine/collisions.js",
+      "web/js/view2d/viewer2d.js",
+      "web/js/view3d/viewer3d.js",
+      "web/js/export/exporters.js",
+      "web/js/models/vehicles.js",
+      "tests/test_engine.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/independent_validator.py",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/export_turnsim_cases.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/audit_visual_sync.mjs"
+    ],
+    "findings": [
+      {
+        "consequence": "En maniobras largas (>300 cápsulas adaptativas) la envolvente se sobredimensiona por cuerdas secantes interiores y recorta esquinas exteriores hasta ~30 cm (3.70 % de exceso de área en el caso largo); en giros con paso 0.5° la flecha angular supera en un 33 % el umbral nominal de 1.5° y se omiten vértices de tangencia recta-arco, subestimando esquinas puntuales hasta ~4 cm.",
+        "evidence": "En envelope.js:367-377, cuando indices.length > 300 se aplica stride = Math.ceil(indices.length / 300). En LONG_THINNING_300 (turnsim_results.json: 1201 estados, 251.327 m, 10 arcos de +-120° a 1°), 601 índices pasan a stride=3 -> 201 índices ([0, 6, 12, 18...], salto Δθ = 6.0°), produciendo en validation_metrics.json:691-701 shapelyAreaM2=1235.342, turnsimAreaM2=1280.9964, absAreaDiffM2=45.6543 (+3.6957%), overestimatedAreaM2=45.9895, underestimatedAreaM2=0.3352 y hausdorffM=0.29848 m. Asimismo, en envelope.js:351-353 la comparación sin tolerancia IEEE-754 (dHeading >= 1.5°, distSq >= 0.36) hace que en EXP-02/EXP-05/EXP-08 el salto angular efectivo alcance 2.000° (3 pasos * 0.5° < 1.5° por 1 ULP) y que en EXP-03 se salte el estado 300 (x=15.0 m, transición recta->arco, de i=297 a i=303), generando subestimación en (20.165, -1.275) de 0.0398 m.",
+        "fix_proposal": "Sustituir el thinning uniforme por stride entero mediante simplificación adaptativa que preserve puntos de cambio de curvatura/segmento (inflexiones y tangencias), garantizando paso exacto ≤ Δθ_máx (p. ej. dividiendo en bloques Clipper o permitiendo >300 cápsulas con unión jerárquica). Introducir una tolerancia numérica (p. ej. 1e-6) en las comparaciones de umbral de computeAdaptiveSampledIndices e inyectar obligatoriamente los índices de frontera entre segmentos.",
+        "location": "web/js/engine/envelope.js:312-380; AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json:691-701",
+        "severity": "ALTO",
+        "title": "Thinning uniforme a 300 cápsulas degrada maniobras largas (Δθ=6°, Hausdorff 0.298 m) y el umbral sin tolerancia omite vértices de transición"
+      },
+      {
+        "consequence": "Si una maniobra genera islas anidadas dentro de un hueco (aplanadas como ExPolygons independientes por ClipperLib.JS.PolyTreeToExPolygons) o componentes inconexos, todas las componentes exPolygons[1..k] y sus huecos internos desaparecen por completo de la visualización 2D/3D y de las exportaciones CAD (SVG/DXF).",
+        "evidence": "En envelope.js:510-514 se ordena exPolygons por área decreciente, pero envelopePolygon (línea 512) y envelopeHoles (línea 513) solo toman exPolygons[0].outer y exPolygons[0].holes. Aunque envelopePolygons (línea 514, 937, 942) mapea todos los ep.outer, descarta ep.holes de cada isla y ningún módulo consumidor lo utiliza: viewer2d.js:1213-1248, viewer3d.js:941-985 y exporters.js:227-253, 449-468 leen exclusivamente simResult.envelope / simResult.envelopeHoles (y sus equivalentes de margen). En clipper.js:7596-7600 se confirma que islas dentro de huecos se añaden como entradas separadas en exPolygons[1..k].",
+        "fix_proposal": "Exponer una estructura multipolígono completa (p. ej. envelopeMultiPolygons = exPolygons.map(ep => ({ outer, holes }))) y actualizar viewer2d.js (_drawSweptEnvelope multi-contorno), viewer3d.js (mallas y polilíneas por cada elemento) y exporters.js (SVG path compuesto con todos los subcaminos y DXF LWPOLYLINE para cada outer y hole de exPolygons[0..k]).",
+        "location": "web/js/engine/envelope.js:510-514, 935-942; web/js/vendor/clipper.js:7583-7603; web/js/view2d/viewer2d.js:1213-1248; web/js/view3d/viewer3d.js:941-985; web/js/export/exporters.js:227-253, 449-468",
+        "severity": "ALTO",
+        "title": "Descarte de islas y componentes secundarios exPolygons[1..k] en envelope/envelopeHoles y falta de soporte multipolígono en 2D, 3D y CAD"
+      },
+      {
+        "consequence": "Cualquier vehículo con remolque de 2 ejes (tándem/bogie) produce trazas de ruedas de remolque completamente vacías en 2D, 3D y SVG; en vehículos multicuerpo (road_train_1875 y ems_megatruck_2525), el segundo cuerpo articulado carece totalmente de trazas de neumáticos y de eje de referencia, y en trídem de 3 ejes se omiten los neumáticos de los ejes 1 y 3.",
+        "evidence": "En envelope.js:866-875 solo existen ramas para s.trailerAxles.length >= 3 (empuja únicamente trailerAxles[1].left/right y centros de los 3 ejes) y else if (s.trailerAxles.length === 1), omitiendo s.trailerAxles.length === 2. Verificación directa en ejecución: un semirremolque con axleCount=2 da trailerAxles.length=2 y wheels.trailer_tridem_left.length=0. En road_train_1875 (trailers[0]=dolly 1 eje, trailers[1]=caja 2 ejes) y ems_megatruck_2525 (trailers[0]=3 ejes, trailers[1]=2 ejes), kinematics.js:274-281 solo propaga trailers[0] hacia s.tx/s.ty/s.trailerAxles, por lo que trailers[1] tiene 0 puntos en traces.wheels y traces.trailer_rear (confirmado también en visual_sync_report.json:11-17 y kinematics.js:291 donde la rama unitaria no contempla axleCount === 2).",
+        "fix_proposal": "Generalizar traces.wheels a un arreglo por remolque y por eje (p. ej. traces.trailers[j].axles[a].{left,right,center}), corrigiendo primero kinematics.js:291 para soportar axleCount === 2 ([spacing/2, -spacing/2]), y añadir el caso length === 2 en envelope.js:866 junto con la iteración sobre s.trailers[0..m-1] y su renderizado en viewer2d.js, viewer3d.js y exporters.js.",
+        "location": "web/js/engine/envelope.js:836-847, 864-876; web/js/engine/kinematics.js:248, 274-292; web/js/view2d/viewer2d.js:1264-1272; web/js/view3d/viewer3d.js:1006-1010; web/js/export/exporters.js:304-320, 474-480",
+        "severity": "ALTO",
+        "title": "Omisión de trazas de neumáticos cuando axleCount === 2 y en el segundo remolque (trailers[1]) de conjuntos multicuerpo"
+      },
+      {
+        "consequence": "Confusión técnica en auditorías y documentación externa sobre la naturaleza algorítmica real del motor de envolventes y recorte geométrico.",
+        "evidence": "README.md:61 documenta «engine/envelope.js # Envolventes OBB Liang-Barsky y huellas». Sin embargo, envelope.js no contiene ninguna implementación de Liang-Barsky (recorte paramétrico de segmento [0,1] contra caja): intersectLineWithOBB (líneas 55-90) es un test recta-OBB ilimitado (tMin=-Infinity..+Infinity) tipo slab usado solo para secciones transversales, y la envolvente real se calcula mediante unión booleana exacta de cápsulas convexas con Clipper 6.4.2.2 (algoritmo de Bala Vatti, clipper.js:15-17) y offset Minkowski jtRound.",
+        "fix_proposal": "Actualizar README.md:61 para describir fielmente la implementación: «Envolventes de barrido booleanas (Vatti/Clipper + offset Minkowski), secciones transversales OBB y huellas».",
+        "location": "README.md:61; web/js/engine/envelope.js:55-90, 299-306, 456-507; web/js/vendor/clipper.js:15-17",
+        "severity": "MEDIO",
+        "title": "README.md atribuye a envelope.js «OBB Liang-Barsky» cuando la envolvente usa Vatti (Clipper) y el OBB realiza intersección recta-caja ilimitada"
+      },
+      {
+        "consequence": "Si el barrido supera 16.0 m respecto al eje trasero de la tractora, computeCrossSectionWidth descarta la caja entera en lugar de acotar el intervalo, pudiendo truncar leftBoundary/rightBoundary y subestimar maxSweptWidthM; además, las OBB de margen (marginObbs) mantienen esquinas angulosas en lugar de redondeadas y se recalculan en envMargin pese a no emplearse en las métricas de salida.",
+        "evidence": "En envelope.js:12-49, createOBB suma margin linealmente a lFront, lRear y halfW (sobrestimación diagonal de sqrt(2)*margin frente a jtRound). En envelope.js:207, Math.abs(t0) <= maxSearchDist && Math.abs(t1) <= maxSearchDist rechaza todo el intervalo [t0, t1] cuando cualquiera de sus extremos supera maxSearchDist = 16.0 m (línea 549). En buildCompleteSimulationResult (línea 821), computeSweptEnvelope(..., safetyMargin, { precomputedBaseExPolygons }) vuelve a ejecutar buildAllOBBs (línea 397) y el bucle de secciones (líneas 522-569) aunque envMargin.maxSweptWidthM se descarta.",
+        "fix_proposal": "En computeCrossSectionWidth, recortar el intervalo [t0, t1] a [-maxSearchDist, +maxSearchDist] mediante clamping (si t1 >= -maxSearchDist && t0 <= maxSearchDist) en vez de descartar todo el OBB. Omitir el cálculo de OBBs y secciones transversales en computeSweptEnvelope cuando options.skipCrossSections sea true (caso envMargin con precomputedBaseExPolygons).",
+        "location": "web/js/engine/envelope.js:12-49, 165-229, 397, 522-569, 820-826",
+        "severity": "MEDIO",
+        "title": "Rechazo total de OBBs fuera de maxSearchDist en computeCrossSectionWidth, esquinas angulosas en marginObbs y cómputo redundante en envMargin"
+      },
+      {
+        "consequence": "Mantiene código muerto complejo con un defecto lógico en su fallback de distancia y añade un coste innecesario de vértices redundantes en renderizado 2D/3D y archivos DXF/SVG (p. ej. 31 vértices en un simple rectángulo recto).",
+        "evidence": "chainBoundarySegments (envelope.js:587-698) no se invoca en ningún archivo de web/js/ (solo en TEST-16 de tests/test_engine.mjs:745-763, donde además se pasa 0.05 como argumento states ignorado); en su fallback (líneas 664-675), bestDistSq permanece fijado en maxToleranceSq (0.1225 m²), haciendo inoperante la búsqueda por encima de maxTolerance. subtractIntervalsFromUnit (líneas 96-124) tampoco tiene invocadores. Por otro lado, computeSweptEnvelope no simplifica vértices colineales tras Vatti: EXP-01 en turnsim_results.json:72-196 genera 31 vértices sobre los bordes rectos y = +-1.275.",
+        "fix_proposal": "Eliminar o mover a módulo legado/test chainBoundarySegments (corrigiendo antes bestDistSq = Infinity en su fallback si se conserva) y subtractIntervalsFromUnit. Aplicar ClipperLib.Clipper.SimplifyPolygon o una pasada de eliminación de puntos colineales (< 0.5 mm) en clipperPathToCoords antes de exportar/renderizar.",
+        "location": "web/js/engine/envelope.js:96-124, 237-251, 587-698; tests/test_engine.mjs:745-763; AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json:72-196",
+        "severity": "BAJO",
+        "title": "Código muerto (chainBoundarySegments con fallback inoperante y subtractIntervalsFromUnit) y retención de vértices colineales tras Vatti"
+      },
+      {
+        "consequence": "En casos límite con vértices casi verticales separados ~1 nm el ordenamiento puede depender del algoritmo sort del motor JS, y en entradas colapsadas de 3 vértices la orientación podría no ser CCW al pasar a Clipper pftNonZero.",
+        "evidence": "En envelope.js:269, el comparador (Math.abs(a[0] - b[0]) > 1e-9 ? a[0] - b[0] : a[1] - b[1]) viola la transitividad estricta cuando tres puntos tienen coordenadas x espaciadas en ~0.6e-9 m. En líneas 268 y 277, si pts.length <= 3 o unique.length <= 3 se devuelve el array sin verificar ni forzar orientación antihoraria (cross > 0).",
+        "fix_proposal": "Usar comparación lexicográfica estricta (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]) previa cuantización o sin tolerancia asimétrica en sort, y garantizar orientación CCW mediante área signada para el caso unique.length === 3.",
+        "location": "web/js/engine/envelope.js:267-297",
+        "severity": "BAJO",
+        "title": "Comparador no transitivo e invariancia CCW no garantizada en convexHull8 para ≤3 puntos"
+      }
+    ],
+    "limitations": [
+      "1. Aproximación discreta por cápsulas convexas Conv(B_k U B_{k+1}): en giro continuo, los vértices exteriores describen arcos circulares cuya cuerda rectilínea subestima teóricamente la flecha sagital s = R_ext*(1 - cos(Δθ/2)), mientras que en el borde cóncavo interior las secantes entre poses sucesivas sobrestiman el área barrida (evidenciado sistemáticamente en validation_metrics.json:570-690 con overestimatedAreaM2 de 0.97 a 6.89 m² y relAreaDiffPct de 0.82 % a 1.50 % en cuerpo sin margen).",
+      "2. En la validación cruzada externa (independent_validator.py:203-219), la geometría de referencia de Shapely 2.2.0 se construye como unary_union de los polígonos discretos de estado (sin envolvente continua ni cápsulas), lo que explica que los tramos rectos con straightStep=0.05 m o arcos con arcStepDeg=0.5° presenten pequeñas diferencias de área y distancia de Hausdorff (0.056–0.103 m) respecto a las cápsulas Conv(B_k U B_{k+1}) de TurnSim.",
+      "3. Escala entera fija CLIPPER_SCALE = 10000 (resolución 0.1 mm): suficiente para el espacio entero de Clipper.js (±4.50e15 unidades = ±4.50e11 m según clipper.js:48), aunque con coordenadas UTM de gran magnitud (~5e6 m -> 5e10 unidades) los productos cruzados intermedios requieren aritmética Int128 (JSBN) y la ausencia de traslación a origen local reduce precisión de coma flotante previa al redondeo.",
+      "4. La sección transversal computeCrossSectionWidth mide distancias a lo largo de la normal al eje trasero de la tractora dentro de una ventana de distancia recorrida de ±22 m, lo cual no coincide necesariamente con la anchura perpendicular al eje instantáneo del corredor en maniobras con retroceso en S, acodalamiento severo o vehículos EMS de 25.25 m."
+    ],
+    "verified_strengths": [
+      "1. Unión booleana exacta mediante Clipper 6.4.2.2 (algoritmo Vatti en clipper.js) con escala entera CLIPPER_SCALE = 10000 (resolución de 0.1 mm) y StrictlySimple = true en cálculo final, garantizando polígonos de Jordan válidos sin autointersecciones (turnsimIsValid: true en todos los casos EXP-02, EXP-03, EXP-05, EXP-06, EXP-08 y LONG_THINNING_300 de validation_metrics.json:570-701).",
+      "2. Estrategia Divide & Conquer por bloques (CHUNK_SIZE = 36 en envelope.js:457-481) que acota el coste cuadrático de Vatti frente a la unión monolítica de cientos de cápsulas.",
+      "3. Offset de Minkowski exacto para margen de seguridad mediante ClipperOffset con JoinType.jtRound y ArcTolerance = 25 unidades (2.5 mm a escala 10000, envelope.js:495-507 y clipper.js:6894-6904), eliminando el error diagonal de +41.4 % propio de cajas OBB y logrando errores relativos respecto a Shapely buffer(margin, quad_segs=32) de apenas 0.46 %–1.00 % en EXP-02/03/05/06/08 (validation_metrics.json:583-689).",
+      "4. Reutilización de baseExPolygons (envelope.js:402, 820-825) para el cálculo del margen de seguridad, evitando recalcular las cápsulas y su unión booleana cuando safetyMargin > 0.",
+      "5. Ventana temporal deslizante con punteros monótonos O(1) amortizado (winStart/winEnd, envelope.js:524-540) en el cálculo de secciones transversales, evitando cortes espurios con tramos distantes en retornos o giros de >360° (GEOM-03)."
+    ]
+  },
+  {
+    "agent": "Agente 4: Vehículos Pesados y Validación Dimensional",
+    "files_inspected": [
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/models/vehicles.js",
+      "/home/jesus/Documentos/GIT/TurnSim/models/renault_t_4x2_sko.toml",
+      "/home/jesus/Documentos/GIT/TurnSim/models/mercedes_actros_4x2_scs.toml",
+      "/home/jesus/Documentos/GIT/TurnSim/models/daf_xf_4x2_eu.toml",
+      "/home/jesus/Documentos/GIT/TurnSim/models/trailer_1650_giro90.toml",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/engine/kinematics.js",
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/export/exporters.js"
+    ],
+    "findings": [
+      {
+        "consequence": "En `EXP-17_ems` (`turnsim_results.json`), el segundo semirremolque (`[-10.350, -1.750]`) queda completamente telescopado e incrustado dentro del primero (`[-11.350, +2.150]`). La longitud física total simulada del conjunto EMS cae a `16.550 m` en lugar de `~25.25 m`, y su ancho de barrido máximo en `EXP-17` (`5.907 m`) subestima gravemente el barrido real de un megacamión B-Double de 25,25 m. Además, en `validation_metrics.json` (`EXP-17_ems`), la referencia RK4 usó la misma cota errónea, validando numéricamente una geometría físicamente imposible.",
+        "evidence": "En `vehicles.js` líneas 785–809 (`ems_megatruck_2525.trailers`), `trailers[0]` (`primary_semitrailer`) define `wheelbase: 7.700`, `frontOverhang: 1.600`, `rearOverhang: 4.200` y `hitchOffset: 4.100` (positivo). En `kinematics.js` líneas 1002 y 1049, el enganche secundario se calcula como `curHitch = td.x + hOffset * cos(td.heading)`. Para `x_tractor = 0` y `tractor.hitchOffset = 0.550`, resulta `tx0 = 0.550 - 7.700 = -7.150`, situando el enganche secundario en `x = -7.150 + 4.100 = -3.050` (4,10 m por delante del centro del trídem, dentro de la caja primaria). Consecuentemente, `tx1 = -3.050 - 5.500 = -8.550` y el polígono de `trailers[1]` abarca `x ∈ [-10.350, -1.750]` según `turnsim_results.json` (`cases.EXP-17.ems.states[0]`).",
+        "fix_proposal": "Corregir el signo de `hitchOffset` en `trailers[0]` a negativo detrás del centro del trídem (p. ej. `-4.100` o el valor constructivo de la mesa de quinta rueda B-Link/dolly, ajustando el chasis de extensión trasera para que los cuerpos no solapen y alcancen `25.25 m` reales) y añadir comprobación de no-solapamiento longitudinal entre cuerpos en reposo en `validateVehicleParams`.",
+        "location": "web/js/models/vehicles.js:785-796; web/js/engine/kinematics.js:1002,1049; turnsim_results.json (cases.EXP-17.ems)",
+        "severity": "CRÍTICO",
+        "title": "Signo invertido de hitchOffset (+4.100) en ems_megatruck_2525 provoca telescopaje completo del segundo semirremolque"
+      },
+      {
+        "consequence": "En `catalogAudit` (`turnsim_results.json`), `ems_megatruck_2525` y `road_train_1875` obtienen `valid: true, errors: []` pese al telescopaje en EMS y al solapamiento del dolly en el tren de carretera. `computeDerivedVehicleMetrics` reporta `totalCoupledLength = 15.300 m` para `road_train_1875` (frente a `17.500 m` físicos en `EXP-17` y `18.75 m` nominales, omitiendo los `2.20 m` de `drawbar_dolly`) y `16.550 m` para `ems_megatruck_2525` (frente a `25.25 m` nominales). Además, `validateVehicleParams` evalúa `ems_megatruck_2525` contra el límite de `16.50 m` de un articulado simple, emitiendo una advertencia errónea.",
+        "evidence": "En `vehicles.js` línea 980, `validateVehicleParams` detecta `const isMultiBody = Boolean(vehicle.trailers && vehicle.trailers.length > 0)` únicamente para ampliar `minHitch` del tractor, pero las líneas 989–1025 solo validan `tr` (`vehicle.trailer`) sin iterar sobre `vehicle.trailers[]`. Igualmente, `computeDerivedVehicleMetrics` (líneas 878–900) solo lee `vehicle.trailer` e ignora `vehicle.trailers[]`. Contrastado directamente con `catalogAudit.road_train_1875` (`totalCoupledLength: 15.3`) y `catalogAudit.ems_megatruck_2525` (`totalCoupledLength: 16.55`, `warnings` con límite `16,50 m`).",
+        "fix_proposal": "Extender `computeDerivedVehicleMetrics` para encadenar las poses en alineación recta (`heading = 0`) de todos los elementos de `vehicle.trailers[]` y calcular `totalCoupledLength = max(x_front) - min(x_rear)`. En `validateVehicleParams`, iterar por cada elemento de `vehicle.trailers[]` validando cotas positivas, `hitchOffset` admisible, ausencia de solapamientos físicos entre cuerpos consecutivos (salvo lanza/dolly designada) y límites normativos diferenciados (`18.75 m` tren de carretera, `25.25 m` EMS).",
+        "location": "web/js/models/vehicles.js:876-900, 950-1045; turnsim_results.json (catalogAudit.road_train_1875, catalogAudit.ems_megatruck_2525)",
+        "severity": "CRÍTICO",
+        "title": "Omisión completa de vehicle.trailers[] en validateVehicleParams y computeDerivedVehicleMetrics"
+      },
+      {
+        "consequence": "La geometría simulada de ambos autobuses de 15 m es entre 1,30 m y 1,40 m más corta que su longitud real y normativa (`15.00 m`). En `EXP-16` (`turnsim_results.json`), `coach_bus_15m` se simula con `13.70 m` en lugar de `15.00 m`, subestimando sistemáticamente el barrido del voladizo trasero (tail swing), la envolvente exterior y el riesgo de colisión trasera en giros urbanos, rotondas e intersecciones.",
+        "evidence": "En `coach_bus_15m` (`vehicles.js` líneas 193–214, 620–629): `wheelbase = 7.100`, `frontOverhang = 2.800`, `rearOverhang = 3.800`, cuya suma es `13.700 m` (`catalogAudit.coach_bus_15m.derivedMetrics.tractorLength = 13.7`), contradiciendo `\"15,00 m\"` en `name` y `modelVariant`. En `spain_autobus_rigido_a` (líneas 303–325, 580–589): `wheelbase = 7.450`, `frontOverhang = 2.650`, `rearOverhang = 3.500`, cuya suma es `13.600 m` (`catalogAudit.spain_autobus_rigido_a.derivedMetrics.tractorLength = 13.6`). El campo `notes` (línea 324) cita `7,45 + 1,40 m` de la Norma 3.1-IC Fig. A3.2 (`2.65 + 7.45 + 1.40 + 3.50 = 15.00 m`), evidenciando que los `1.40 m` entre el 2.º y 3.er eje se omitieron de `rearOverhang` (que debía ser `1.40 + 3.50 = 4.90 m` si el pivote efectivo es `7.45 m`, o reajustarse respecto a `L_ef`).",
+        "fix_proposal": "Corregir `rearOverhang` de `spain_autobus_rigido_a` a `4.900 m` (si se mantiene `wheelbase = 7.450 m` según Norma 3.1-IC) o adoptar batalla efectiva equivalente manteniendo `L_wb + L_fo + L_ro = 15.000 m`; y ajustar `coach_bus_15m` para que `wheelbase + frontOverhang + rearOverhang = 15.000 m` (p. ej. `rearOverhang = 5.100 m` desde el 2.º eje motriz si `L_ef = 7.100 m`, o `wheelbase = 7.100` con la cota correcta hasta el extremo trasero).",
+        "location": "web/js/models/vehicles.js:193-214, 303-325, 580-589, 620-629; turnsim_results.json (catalogAudit, cases.EXP-16.fleet.coach_bus_15m)",
+        "severity": "ALTO",
+        "title": "Déficit dimensional de 1,30 m en coach_bus_15m (13,70 m) y 1,40 m en spain_autobus_rigido_a (13,60 m) respecto a los 15,00 m declarados"
+      },
+      {
+        "consequence": "1) En maniobras ajustadas al radio mínimo de fabricante (`R_kerb` declarado), `kinematics.js` marca falsamente `exceedsMaxSteer: true` (p. ej., `renault_t_480` requiere `39.37°` pero tiene `maxSteerAngleDeg: 36.2°`), y en seguimiento Pure Pursuit (`simulatePathFollowing`) no puede alcanzar el radio de giro declarado por el fabricante. 2) En los 4 vehículos de la Norma 3.1-IC (`F, C, A, T`), `computeDerivedVehicleMetrics` reporta un radio pared (`minWallTurningRadius`) entre `0.723 m` y `0.954 m` MENOR que el normativo `wallTurningRadiusDeclared`, subestimando el diámetro de giro exterior normativo en `1.45 m` a `1.91 m`. 3) En `coach_bus_15m`, el radio pared calculado (`12.449 m`) supera en `+0.549 m` al declarado (`11.900 m`), y en `spain_autobus_rigido_a` (`12.655 m`) excede incluso los `12.50 m` reglamentarios del Reglamento (UE) 1230/2012.",
+        "evidence": "En `vehicles.js` líneas 909–926, `computeDerivedVehicleMetrics` usa `R_ref = sqrt(R_kerb^2 - L_wb^2) - trackFront/2` y `R_wall = hypot(L_wb + L_fo, R_ref + W/2)`, mientras `kinematics.js` (líneas 320, 342, 1550) usa `tv.maxSteerAngleDeg` como ángulo equivalente de bicicleta. Comparativa con `catalogAudit`: `renault_t_480` (`steerEquiv=39.37°` vs `36.2°`, `R_wall=7.846` vs `7.550`); `coach_bus_15m` (`48.54°` vs `40.0°`, `R_wall=12.449` vs `11.900`); `rigid_truck_2axle` (`44.40°` vs `38.0°`); `spain_tractor_t` (`24.75°` vs `40.0°`, `R_wall=11.034` vs `11.988`). Además, para `spain_furgon_f`, `spain_camion_ligero_c` y `spain_tractor_t`, la fórmula `hypot(L_wb+L_fo, sqrt(R^2-L_wb^2) + W/2)` reproduce al milímetro `8.877`, `10.989` y `11.988` de la OC 32/2012, probando que en Norma 3.1-IC el radio declarado corresponde al centro del eje delantero (sin restar `trackFront/2`), no al neumático exterior.",
+        "fix_proposal": "Separar explícitamente el significado de `turningRadiusReference` (`\"outer_front_wheel\"` para fichas comerciales vs `\"front_axle_center\"` para Norma 3.1-IC / OC 32/2012) en `computeDerivedVehicleMetrics`, sincronizar `maxSteerAngleDeg` con el ángulo equivalente de Ackermann (o validar la coherencia entre `maxSteerAngleDeg` y `kerbTurningRadiusDeclared` en `validateVehicleParams`), y añadir un campo opcional `frontCornerChamfer` para modelar el achaflanado de cabina/carrocería en `minWallTurningRadius`.",
+        "location": "web/js/models/vehicles.js:6-346, 909-926; web/js/engine/kinematics.js:320,342,1550; turnsim_results.json (catalogAudit)",
+        "severity": "ALTO",
+        "title": "Inconsistencias geométricas entre kerbTurningRadiusDeclared, maxSteerAngleDeg y wallTurningRadiusDeclared, y desacoplamiento con kinematics.js"
+      },
+      {
+        "consequence": "1) Si algún perfil o usuario activa `hasSelfSteeringAxle`, `selfSteeringAxle === \"axle3\"`, `axleConfiguration === \"tridem_self_steering_3rd\"` o `applyTireScrubCorrection`, `kinematics.js` coloca el eje trasero en `curHx - L_eff`, pero `computeBodyPolygon` sigue proyectando `wheelbase + frontOverhang` hacia delante y `rearOverhang` hacia detrás desde ese punto desplazado. Esto traslada rígidamente todo el cajón del semirremolque y los 3 ejes `0.655 m` hacia delante (invadiendo la cabina) o `0.12 m` hacia atrás, alterando la envolvente física real. 2) Si se invoca `computeEffectiveTrailerWheelbase(TRAILER_CATALOG.none)`, devuelve `7.7` m en lugar de `0` m. 3) Ningún perfil de `TRAILER_CATALOG` activa estas propiedades, por lo que `computeEffectiveTrailerWheelbase` actúa actualmente como identidad (`return baseL`) en todo el catálogo (`catalogAudit`).",
+        "evidence": "En `vehicles.js` línea 830, `const baseL = Number(trailer.wheelbase || 7.70)` evalúa `0` como falsy (afectando a `TRAILER_CATALOG.none`, línea 452). En líneas 836–856, devuelve `baseL - axleSpacing / 2` o `baseL + 0.12`. En `kinematics.js` líneas 979–983 (`curTx = curHx - L_eff * cos(curHeading)`) y 244–253 (`computeBodyPolygon(tX, tY, th, trDef)` usa `trDef.wheelbase + trDef.frontOverhang` y `trDef.rearOverhang` directamente sobre `tX, tY` sin compensar `L_eff - trDef.wheelbase`). En `catalogAudit`, todos los valores `effectiveTrailerWheelbase` coinciden exactamente con `trailer.wheelbase`.",
+        "fix_proposal": "Sustituir `trailer.wheelbase || 7.70` por `Number(trailer.wheelbase ?? 7.70)` (y retornar `0` si `baseL <= 0`). Separar en `kinematics.js` la posición del eje efectivo cinemático `(tx_eff, ty_eff)` del origen geométrico del polígono y de los ejes físicos (`L_eff - wheelbase` de desplazamiento compensatorio), y modelar la corrección de `tire scrub` en función del radio de giro y `axleSpacing`.",
+        "location": "web/js/models/vehicles.js:828-859; web/js/engine/kinematics.js:244-253, 979-983",
+        "severity": "ALTO",
+        "title": "Bug falsy (wheelbase=0 -> 7.70) y desplazamiento corrupto del polígono de carrocería al usar computeEffectiveTrailerWheelbase"
+      },
+      {
+        "consequence": "Genera discrepancias silenciosas al reproducir escenarios `.toml` en la interfaz web (`daf_xf_4x2_eu` cumple 16,50 m en JS con `16.460 m`, pero incumpliría en `.toml` con `16.530 m`), falsas expectativas sobre la longitud real de los semirremolques estándar y patrones Norma 3.1-IC, e incoherencia gráfica en `road_train_1875` donde el dolly solapa el camión tractor incluso en línea recta.",
+        "evidence": "1) `models/daf_xf_4x2_eu.toml` línea 10 especifica `wheelbase = 7.700`, mientras `krone_profi_liner` en `vehicles.js` línea 388 especifica `wheelbase: 7.630` (`totalCoupledLength = 16.460 m` en JS vs `16.530 m` en TOML). 2) `renault_t_4x2_sko` (`vehicles.js` + `renault_t_4x2_sko.toml`) suma `totalCoupledLength = 16.515 m` (excediendo `16.50 m` de RD 2822/1998 por 15 mm con `hitchOffset = 0.550`). 3) `spain_semitrailer_t` (líneas 431–438) y `spain_camion_articulado_t` (línea 638) indican `\"13,60 m\"` y `\"L_total 16,50 m\"`, pero sus cotas reales suman `trailerLength = 12.600 m` y `totalCoupledLength = 15.800 m` (`catalogAudit`). 4) `models/trailer_1650_giro90.toml` línea 11 comenta `\"longitud total del conjunto ≈ 16.50 m\"` y `VEHICLE_CATALOG` usa ID `generic_schlepp_1650`, pero la longitud real es `15.400 m` (`rearOverhang = 2.800`). 5) `schmitz_scs_universal` (`13.500 m`) y `krone_profi_liner` (`13.430 m`) se denominan `\"13,62 m\"`. 6) `ems_megatruck_2525.trailers[1]` (líneas 798–803) se denomina `\"7,82 m\"` pero suma `5.500 + 1.300 + 1.800 = 8.600 m`. 7) `road_train_1875.trailers[0]` (`drawbar_dolly`, líneas 732–742) tiene polígono `x ∈ [-4.30, -1.80]` de `width = 2.500 m`, solapando `0.40 m` el bastidor trasero del tractor (`x ∈ [-2.20, +6.20]`).",
+        "fix_proposal": "Unificar `wheelbase` entre `daf_xf_4x2_eu.toml` y `krone_profi_liner`, ajustar `hitchOffset` de `renault_t_4x2_sko` (o documentar la cota de quinta rueda <= 16.50 m), alinear las etiquetas nominales (`12,60 m / 15,80 m`, `15,40 m`, `8,60 m`) con las cotas numéricas reales o corregir las cotas de los semirremolques a 13,62 m / 7,82 m, y modelar `drawbar_dolly` sin solapamiento de caja de 2,50 m con el tractor.",
+        "location": "web/js/models/vehicles.js:349-444, 631-658, 731-754, 797-809; models/daf_xf_4x2_eu.toml:10; models/renault_t_4x2_sko.toml:7-12; models/trailer_1650_giro90.toml:11",
+        "severity": "MEDIO",
+        "title": "Discrepancias dimensionales entre archivos .toml, etiquetas nominales del catálogo JS y sumas geométricas reales"
+      },
+      {
+        "consequence": "1) Un camión rígido de 2 o 3 ejes que supere los `12.00 m` legales de la Directiva 96/53/CE y RD 2822/1998 hasta `15.00 m` pasa `validateVehicleParams` sin advertencia alguna. 2) Un vehículo de anchura `> 2.55 m` (o `> 2.60 m` si es frigorífico ATP) no genera aviso normativo de anchura en `validateVehicleParams`. 3) `buildCombinedVehicle` omite `isRigid` en el objeto devuelto (dejándolo `undefined` en todos los rígidos de `VEHICLE_CATALOG`), lo que en `exporters.js:557` provoca que los rígidos comerciales reciban `maxPermissibleLength = 16.50 m` en lugar de `12.00 m` (confirmado como patrón de fallo por `normativeBugRigidFlag` en `visual_sync_report.json`), y despoja al subobjeto `trailer` de `id`, `name` y flags técnicos (`chamferedCorners`, `selfSteeringAxle`, etc.).",
+        "evidence": "En `vehicles.js` líneas 1026–1031, la rama `else` de vehículos rígidos solo comprueba `if (metrics.totalCoupledLength > 15.00)`. Las líneas 977 y 999 solo validan el rango técnico `1.80 <= width <= 3.20` sin advertencia reglamentaria a `2.55 / 2.60 m`. En `buildCombinedVehicle` (líneas 476–530), no se incluye `isRigid` en el objeto retornado y el bloque `trailer` (líneas 508–518) copia solo 9 campos fijos. En `visual_sync_report.json` líneas 18–26 se recogen los hallazgos normativos `normativeBugRigidFlag` y `normativeBugReeferWidth` (`reeferActualWidthM: 2.6` vs `2.55`).",
+        "fix_proposal": "Añadir `isRigid` al objeto retornado por `buildCombinedVehicle` y copiar las propiedades opcionales de `trailer`. Diferenciar en `validateVehicleParams` el límite longitudinal de vehículos rígidos (`12.00 m` camiones, `13.50 m` autobuses 2 ejes, `15.00 m` autobuses 3 ejes) y añadir advertencias normativas de anchura (`> 2.55 m`, o `> 2.60 m` si `isReefer === true`).",
+        "location": "web/js/models/vehicles.js:476-530, 977-1032; web/js/export/exporters.js:539,557; visual_sync_report.json:18-26",
+        "severity": "MEDIO",
+        "title": "Deficiencias normativas en validateVehicleParams (límite rígidos 15 m y falta de control de anchura) y pérdida de atributos en buildCombinedVehicle"
+      },
+      {
+        "consequence": "1) Código inalcanzable en `validateVehicleParams`. 2) `generic_schlepp_1650` se etiqueta como `\"Frigorífico\"` en `buildCombinedVehicle` pese a medir `2.550 m` de ancho. 3) Todos los semirremolques comerciales emiten advertencia sistemática de superar `2.04 m` de radio frontal de esquina por modelado rectangular sin achaflanado. 4) Los anchos de vía de las 5 tractoras comerciales están fijados idénticamente en `2.150 m` (sin distinguir entre ejes delanteros ~2.05 m y ejes motrices traseros con rueda gemela), afectando al cálculo de `minRefRadius` en `computeDerivedVehicleMetrics`.",
+        "evidence": "1) `vehicles.js` línea 960 (`if (!isRigid && !tr)`) es inalcanzable porque la línea 955 define `isRigid = !vehicle.hasTrailer || !tr`. 2) `generic_schlepp_trailer` (línea 425) tiene `isReefer: true` con `width: 2.550`. 3) `schmitz_sko_cool`, `schmitz_scs_universal` y `krone_profi_liner` no definen `chamferedCorners: true`, generando la advertencia `> 2.04 m` en `catalogAudit` (`frontSwingRadius = 2.046 m` y `2.128 m`). 4) Líneas 16–17, 36–37, 56–57, 76–77, 96–97 fijan `trackWidthFront = 2.150` y `trackWidthRear = 2.150` idénticos. 5) `lastVerifiedDate: \"2026-10-26\"` estático en línea 492.",
+        "fix_proposal": "Eliminar el código muerto en línea 960, corregir `isReefer: false` en `generic_schlepp_trailer`, incorporar `chamferedCorners` o radio frontal real ISO 1726 (`<= 2.04 m`) en semirremolques comerciales certificados, y refinar los anchos de vía delantero/trasero por fabricante.",
+        "location": "web/js/models/vehicles.js:16-97, 425, 492, 955-962, 1021-1024; turnsim_results.json (catalogAudit)",
+        "severity": "BAJO",
+        "title": "Código muerto, metadatos inconsistentes y parámetros de vía/achaflanado simplificados en el catálogo"
+      }
+    ],
+    "limitations": [
+      "Ausencia de modelado físico y cinemático del tercer eje en vehículos rígidos 6x2 (`rigid_truck_3axle`, `coach_bus_15m`, `spain_autobus_rigido_a`): ni `vehicles.js` ni `kinematics.js` representan el eje trasero arrastrado o autodireccional pasivo en rígidos, asimilándolos a un modelo bicicleta de 2 ejes sin ajuste dinámico de batalla efectiva ni trazado de la 3.ª huella.",
+      "Modelado estrictamente rectangular de carrocerías en `computeWallTurningRadius` y `frontSwingRadius`: el código asume esquinas vivas a 90° (`hypot(L_wb+L_fo, R_ref+W/2)` y `hypot(L_t_fo, W_t/2)`), sin representar el achaflanado frontal reglamentario ISO 1726 (`R <= 2.04 m`) de semirremolques ni el perfil curvo aerodinámico de las cabinas europeas (~0.30 m de diferencia frente al radio pared de fabricante).",
+      "Cinemática de Ackermann puramente estática y simétrica sin dinámica lateral ni dependencia de la velocidad/carga: la constante empírica de `+0.12 m` de `tire scrub` en `computeEffectiveTrailerWheelbase` no depende de `axleSpacing`, radio de curvatura $R$, carga por eje ni rigidez de deriva de los neumáticos, y no está conectada al cálculo real del ángulo de articulación en ninguno de los perfiles por defecto.",
+      "Los 4 archivos `.toml` utilizan un esquema heredado minimalista que omite `max_steer_angle_deg`, radios de giro homologados, `track_width`, `axle_count` y `axle_spacing`, impidiendo la validación normativa y cinemática completa directamente desde `.toml`."
+    ],
+    "verified_strengths": [
+      "Trazabilidad documental explícita y metadatos estructurados en `TRACTOR_CATALOG` (16 perfiles), `TRAILER_CATALOG` (7 perfiles) y `VEHICLE_CATALOG` (18 perfiles), distinguiendo perfiles comerciales/normativos (`verified: true`) del perfil sintético de contraste (`generic_schlepp_1650`, `verified: false`).",
+      "Coincidencia exacta de cotas básicas de chasis entre `models/renault_t_4x2_sko.toml`, `models/mercedes_actros_4x2_scs.toml`, `models/trailer_1650_giro90.toml` y sus contrapartidas en `VEHICLE_CATALOG` (`wheelbase`, `frontOverhang`, `rearOverhang`, `width`, `hitchOffset`).",
+      "Separación matemática clara en `computeDerivedVehicleMetrics` entre radio del eje de referencia (`minRefRadius`), radio exterior de rueda (`minKerbTurningRadius`) y radio exterior de barrido de carrocería (`minWallTurningRadius`), verificada frente a las 18 entradas de `catalogAudit` en `turnsim_results.json`.",
+      "Las cotas de chasis de `standard_turismo_p` (4,750 m), `standard_furgoneta_l2` (5,930 m), `spain_furgon_f` (6,350 m), `spain_camion_ligero_c` (10,550 m), `city_bus_12m` (12,000 m), `rigid_truck_2axle` (8,500 m), `rigid_truck_3axle` (10,200 m) y `generic_cisterna_1150` (11,500 m) suman exactamente su longitud nominal y cumplen con el esquema de cuerpo único o articulado simple.",
+      "La rigidez de los polígonos generados durante la simulación de vehículos simples y multicuerpo se mantiene a nivel de precisión de máquina (`maxTractorLenErrM = 4.44e-15`, `maxTrailerLenErrM = 7.11e-15` en `visual_sync_report.json`)."
+    ]
+  },
+  {
+    "agent": "Agente 5: Maniobras y Planificación de Trayectorias",
+    "files_inspected": [
+      "web/js/engine/kinematics.js",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json"
+    ],
+    "findings": [
+      {
+        "consequence": "En esquinas ortogonales o vértices donde X(d) e Y(d) presentan simultáneamente cambio de signo o tramo plano (p. ej. polilínea (0,0)->(20,0)->(20,20)), la spline degenera en una poligonal C⁰ con vértice anguloso de 90°. Al pasar por la esquina, el tractor teletransporta su rumbo 90° en 3 mm con steerAngleDeg = 0° (exceedsMaxSteer = false) y genera un salto brusco de la quinta rueda y del ángulo de articulación (0° -> 83.91° en un paso).",
+        "evidence": "En web/js/engine/kinematics.js:477-498, calcPchipTangents aplica la regla 1D de Fritsch-Carlson de forma independiente a X e Y (if (deltas[i - 1] * deltas[i] <= 0) m[i] = 0). En EXP-18 (turnsim_results.json), waypoints (0,0)->(20,0)->(20,20) dan deltaX=[1,0] y deltaY=[0,1], resultando mx[1]=0 y my[1]=0. En seg[0] se reporta minRadius=99999; entre el paso 100 (x=20, y=0, heading=0, artic=0°) y el paso 101 (x=20, y=0.003, heading=1.5708 rad, steer=0°, artic=83.91°) se produce un salto instantáneo de 90° en rumbo y de 0.6617 m en el eje del remolque (validation_metrics.json -> slip_audit.EXP-18_cusp_gt_105_spline.maxStepJumpTrailerM = 0.6617).",
+        "fix_proposal": "Sustituir las derivadas PCHIP desacopladas por tangentes vectoriales geométricas continuas en ℝ² (p. ej., bisectriz ponderada por longitud de cuerda o interpolación paramétrica C¹/G¹ con radio mínimo garantizado), o bien insertar un arco/clotoide de empalme cuando el cambio angular entre segmentos supere un umbral y la velocidad paramétrica se acerque a cero.",
+        "location": "web/js/engine/kinematics.js:477-498, 543-544, 1445-1453",
+        "severity": "CRÍTICO",
+        "title": "Colapso a tangente nula (cúspide C⁰) en sampleCatmullRomSpline por aplicación independiente de PCHIP 1D a X e Y"
+      },
+      {
+        "consequence": "El eje trasero del semirremolque se fuerza sobre la spline mientras su orientación queda rezagada por el límite angular, y el eje motriz de la tractora se recoloca algebraicamente desde la quinta rueda. Como resultado, ambos ejes deslizan lateralmente de forma casi perpendicular a su plano de rodadura (cangrejeo puro), invalidando físicamente la envolvente de barrido y el ángulo de articulación en maniobras spline en retroceso.",
+        "evidence": "En web/js/engine/kinematics.js:1366-1399, td0.x = s1.x; td0.y = s1.y se impone antes de limitar td0.heading con maxTrStepRad (líneas 1370-1372), y la tractora se coloca vía x = hx - effectiveHitch * cos(heading) (líneas 1393-1394) tras limitar dTractorH. En validation_metrics.json -> slip_audit: EXP-18_cusp_gt_105_spline alcanza maxLateralSlipTractorRatio = 0.993931 (0.1109 m) y maxLateralSlipTrailerRatio = 0.999967 (0.1305 m, paso 275); EXP-11_dock_spline alcanza maxLateralSlipTractorRatio = 0.878023 (0.1572 m) y maxLateralSlipTrailerRatio = 0.100394; EXP-10_rev_spline_trailer_first alcanza maxLateralSlipTractorRatio = 0.317478 (0.0655 m). Además, la línea 1399 usa la aproximación lineal curvature = steerAngleRad / Lwb en vez de tan(steerAngleRad) / Lwb.",
+        "fix_proposal": "Integrar la pose de la tractora mediante un controlador de seguimiento estabilizado (p. ej., realimentación de curvatura/articulación sobre el eje delantero en retroceso o modelo cinemático inverso exacto con restricción no holónoma v_lat = 0) y actualizar el remolque mediante updateTrailerRK4 sin forzar (td0.x, td0.y) cuando exista saturación de giro.",
+        "location": "web/js/engine/kinematics.js:1358-1415",
+        "severity": "CRÍTICO",
+        "title": "Deslizamiento lateral no holónomo severo (hasta 99.997%) en maniobras spline de marcha atrás (dir < 0)"
+      },
+      {
+        "consequence": "Una maniobra spline donde el usuario cambia de dir=+1 a dir=-1 en un vértice colineal o con giro < 105° respecto al avance (caso EXP-18) genera un bucle irrealizable de radio R=0.36 m, o bien, si no se premuestreó initialTangentRad y diffTurn > 105°, teletransporta instantáneamente la posición y orientación de tractora y primer remolque (rompiendo además el enganche de remolques adicionales j >= 1). Asimismo, en transiciones dir=-1 -> dir=+1 (líneas 1323-1336) no existe rama de control para diffFwd > 105°.",
+        "evidence": "En web/js/engine/kinematics.js:680, buildSegmentsFromSplineWaypoints inyecta initialTangentRad = normalizeAngle(prevEndVehicleHeading + PI) a sampleCatmullRomSpline. En EXP-18, el tramo [(20,20)->(30,30)] con dir=-1 y tangente inicial -90° entra en la rama Hermite n===2 (líneas 412-456) generando minRadius = 0.36 m y curvatura 0.20..2.78 m⁻¹ (turnsim_results.json). Por otra parte, si diffTurn > 105° en líneas 1309-1322, el código sobrescribe td0.x, td0.y, td0.heading, heading, x, y de forma discontinua sin actualizar trailersData[1..n-1]. Adicionalmente, los umbrales de cúspide son inconsistentes en el mismo módulo: 125° en splitWaypointsByDirection (línea 572), 105° en simulateManeuver (líneas 1301, 1328) y 110° en _buildSingleFilletChain (línea 780).",
+        "fix_proposal": "Separar explícitamente el sentido de la trayectoria geométrica de los waypoints respecto al estado inicial del conjunto, impedir cambios de sentido sin cambio angular real (> umbral único configurable, p. ej. 105°–125°) o exigir inserción de maniobra de inversión en lugar de teletransporte en líneas 1309-1322, y propagar cualquier reinicialización a toda la cadena trailersData.",
+        "location": "web/js/engine/kinematics.js:412-456, 572, 679-683, 780, 1291-1337",
+        "severity": "CRÍTICO",
+        "title": "Transición avance <-> retroceso (> 105°) en splines produce bucle imposible (R=0.36 m) o teletransporte de pose sin propagación multicuerpo"
+      },
+      {
+        "consequence": "Cuando el ingeniero introduce un radio imposible en eje delantero (p. ej. R_front = 2.0 m < L_wb = 3.8 m), el motor sustituye silenciosamente la trayectoria por un giro mucho más amplio (R_rear = 5.191 m, distancia 8.156 m frente a ~3.14 m) y reporta anySteerExceeded: false, ocultando la inviabilidad física de la maniobra. El mismo enmascaramiento ocurre en splines dir < 0 al clamar steerAngleRad a ±maxSteerRad.",
+        "evidence": "En web/js/engine/kinematics.js:1147-1158, cuando nominalRadius <= Lwb o sqrt(R^2 - L^2) < minRearRadius, radius se recorta a minRearRadius = Lwb / tan(maxSteerRad), por lo que steerAngleRad = ±maxSteerRad (línea 1171) y en buildDetailedState (línea 342) exceedsMaxSteer = Math.abs(steerAngleDeg) > maxSteerDeg + 1e-3 resulta false. Verificado en turnsim_results.json -> EXP-07.frontAxleUnderMinRadiusSummary (R_f=2.0 m, Lwb=3.8 m, maxSteerAngleDeg=36.2° -> totalDistanceM=8.156 m, maxSteerAngleDeg=36.2, anySteerExceeded=false). Análogamente en EXP-11 (paso 408), EXP-12 (splineTightSummary) y EXP-18 (92 pasos en ±40.0000°), líneas 1398 y 1424 claman steerAngleRad a ±maxSteerRad devolviendo anySteerExceeded=false.",
+        "fix_proposal": "Calcular e informar el exceso respecto al radio/ángulo solicitado (p. ej., conservar nominalRadius o comparar maxSteerRequiredDeg > maxSteerDeg en buildDetailedState) para activar exceedsMaxSteer y anySteerExceeded cuando la geometría pedida requiera saturación de dirección.",
+        "location": "web/js/engine/kinematics.js:342, 1147-1158, 1171, 1398, 1424",
+        "severity": "ALTO",
+        "title": "Saturación silenciosa de dirección en arcos front_axle y en spline dir < 0 sin activar exceedsMaxSteer ni anySteerExceeded"
+      },
+      {
+        "consequence": "El seguimiento de splines en avance por eje trasero acepta radios de giro arbitrariamente pequeños (p. ej. R = 5.81 m en EXP-11 o curvaturas infinitas/nulas en esquinas) sin limitar ni advertir sobre la viabilidad dinámica/cinemática, y en front_axle usa el paso s0->s1 junto a la aproximación lineal delta/Lwb en lugar de tan(delta)/Lwb (error del 16.8% a 40°).",
+        "evidence": "En web/js/engine/kinematics.js:1445-1453 (rear_axle, dir=+1), x = s1.x; y = s1.y; heading = s1.headingRad; steerAngleRad = Math.atan(Lwb * curvature) no aplica ningún límite maxSteerRad ni verifica coherencia entre Δheading y Δs (en EXP-18, Δheading=90° con curvature=0 -> steerAngleDeg=0°). En front_axle (líneas 1426-1444), steerAngleRad = normalizeAngle(psi - heading) tampoco se clampa a maxSteerRad, dHeading usa stepAbs en vez de hypot(dfx, dfy), y línea 1442 asigna curvature = steerAngleRad / Lwb en vez de Math.tan(steerAngleRad) / Lwb.",
+        "fix_proposal": "Limitar la curvatura máxima admisible en splines o advertir explícitamente en el resumen cuando Δheading/Δs supere tan(maxSteerRad)/Lwb; en front_axle calcular dHeading con el desplazamiento real del eje delantero y asignar curvature = Math.tan(steerAngleRad) / Lwb.",
+        "location": "web/js/engine/kinematics.js:1426-1453",
+        "severity": "ALTO",
+        "title": "Ausencia de límite de dirección y desacoplo Δheading/curvatura en spline rear_axle (y error de curvatura en front_axle)"
+      },
+      {
+        "consequence": "En maniobras multicadena con inversión de sentido (modo fillet), el enlace inicial introduce un desplazamiento lateral no compensado respecto a la polilínea objetivo (en EXP-11 fillet termina en (13.465, -28.951) en lugar de (16, -28), error de 2.71 m), y en vértices próximos con maxTangent <= 0.2 el empalme excede la longitud del tramo disponible. Si |initDelta| >= 110°, no inserta arco y el vehículo arranca en una dirección errónea.",
+        "evidence": "En web/js/engine/kinematics.js:777-797, si existe initialMotionHeadingRad y 1e-3 < |initDelta| < 110°, se inserta un arco desde pts[0] con rumbo initialMotionHeadingRad y se resta consumedPrev = t0 = R0*tan(halfD0) a la recta siguiente (línea 856), pero el arco ya desplazó lateralmente la trayectoria respecto al segmento pts[0]->pts[1] (sin desplazamiento previo antes de la cúspide). Verificado en turnsim_results.json: EXP-11 filletState[673] = (13.4648, -28.9507) frente al waypoint final (16, -28). Además, en línea 851 la condición && maxTangent > 0.2 deja tangentDist sin recortar cuando len1 - consumedPrev < 0.3, generando straightBefore = 0 y alargando la traza.",
+        "fix_proposal": "Calcular el enlace entre subcadenas en modo fillet mediante tangencia geométrica exacta hacia el segmento pts[0]->pts[1] (o ajustar el punto de salida de la cadena anterior / re-proyectar el punto de tangencia sobre el tramo siguiente), y eliminar la guarda maxTangent > 0.2 recortando siempre tangentDist <= Math.max(0, maxTangent).",
+        "location": "web/js/engine/kinematics.js:777-797, 850-856",
+        "severity": "ALTO",
+        "title": "Desviación geométrica en enlaces multicadena y desbordamiento de tangente en _buildSingleFilletChain (modo fillet)"
+      },
+      {
+        "consequence": "summary.anyArticulationExceeded nunca detecta tijera (jackknifing) en simulaciones Pure Pursuit, anySteerExceeded siempre resulta falso por el clamp previo, y la polilínea arranca con el eje delantero Lwb metros adelantado respecto a path[0], pudiendo terminar prematuramente en trayectorias cortas. Asimismo, state.curvature no refleja la curvatura real ejecutada cuando actúa la limitación de velocidad de volante.",
+        "evidence": "En web/js/engine/kinematics.js:1782, summary.anyArticulationExceeded está fijado literalmente a false (aunque buildDetailedState calcula s.exceedsMaxArticulation en línea 343). En líneas 1688 y 1781, desiredSteerRad se clampa a ±maxSteerRad antes de limitar la tasa, por lo que maxSteerAbsDeg <= maxSteerDeg siempre. En líneas 1576-1577, x = p0.x; y = p0.y coloca el eje trasero en path[0], situando el eje delantero (fx, fy) en path[0] + Lwb*u0 (líneas 1653-1654), mientras la búsqueda y condición de parada (línea 1678) usan (fx, fy). En línea 1753, se registra curvature: desiredCurvature en vez de Math.tan(currentSteerRad) / Lwb. Además, alpha y ld (líneas 1683-1685) se calculan desde el eje delantero pero se convierten a ángulo de giro con la fórmula del eje trasero Math.atan(Lwb * desiredCurvature).",
+        "fix_proposal": "Calcular anyArticulationExceeded a partir de states.some(s => s.exceedsMaxArticulation); registrar curvature: Math.tan(currentSteerRad) / Lwb; inicializar (x, y) retrasado Lwb respecto a p0 si el guiado es por eje delantero; y usar la formulación Pure Pursuit consistente con el punto de referencia (eje trasero para atan(L*k) o asin(L*sin(alpha)/ld) desde eje delantero).",
+        "location": "web/js/engine/kinematics.js:1572-1578, 1653-1695, 1753-1754, 1781-1782",
+        "severity": "ALTO",
+        "title": "Bugs en simulatePathFollowing (Pure Pursuit): anyArticulationExceeded hardcodeado a false, desfase inicial Lwb y curvatura inconsistente"
+      },
+      {
+        "consequence": "Para trenes de carretera / EMS en arcos, el segundo remolque y sucesivos pierden la precisión de 4.º orden de updateTrailerArcRK4 (error ~1e-5 m vs 1e-11 m del primer remolque), y en clotoides la convergencia global del semirremolque queda limitada a orden 2 en vez de orden 4.",
+        "evidence": "En web/js/engine/kinematics.js:1019, solo j === 0 && isArc usa updateTrailerArcRK4; para j >= 1 (línea 1038) y para clotoides (línea 1254) se llama a updateTrailerRK4 con incremento cordal lineal (hx1-hx0, hy1-hy0). En validation_metrics.json: EXP-17_ems presenta errPosM = 1.61e-10 m en trailerIdx 0 frente a 1.33e-5 m en trailerIdx 1; convergence.clothoid muestra empiricalOrder = 2.000004 (errTrailerPosM = 2.21e-5 m a straightStep = 0.05 m).",
+        "fix_proposal": "En clotoides, evaluar la trayectoria de la quinta rueda en el punto medio del paso para preservar orden superior o reducir el paso si se requiere alta precisión; en multicuerpo en arcos, integrar la velocidad instantánea exacta del enganche intermedio en las etapas RK4.",
+        "location": "web/js/engine/kinematics.js:1019-1046, 1219-1280",
+        "severity": "BAJO",
+        "title": "Orden de convergencia O(ds²) en remolques secundarios (j >= 1) en arcos y en clotoides por integración cordal de la quinta rueda"
+      }
+    ],
+    "limitations": [
+      "La simulación cinemática abierta (simulateManeuver en straight, arc, clothoid y fillet) sigue la geometría prescrita en retroceso sin controlador estabilizador, por lo que trayectorias largas en marcha atrás amplifican exponencialmente cualquier perturbación de articulación conforme a tan(γ/2)=tan(γ₀/2)·exp(s/L_t) hasta alcanzar tijera (p. ej. EXP-11 fillet alcanza 179.95°, EXP-13 alcanza 153.23°).",
+      "La discretización en tramos rectos y arcos presenta continuidad G¹ (tangente continua) pero discontinuidad de curvatura C⁰ en los empalmes recta-arco (escalón instantáneo de ángulo de volante δ), salvo que el usuario construya explícitamente segmentos clothoid; buildSegmentsFromWaypoints no genera transiciones clotoidales automáticas.",
+      "simulatePathFollowing (Pure Pursuit) únicamente soporta avance hacia delante (direction = +1), no acepta inversión de marcha ni parámetro schleppHitchSign, y devuelve maneuver.segments vacío.",
+      "El modelo cinemático asume vehículo rígido de bicicleta sin deslizamiento neumático, dinámica lateral, pendiente ni velocidad de giro del volante en simulateManeuver (solo modelada en simulatePathFollowing mediante maxSteerRateDegPerM)."
+    ],
+    "verified_strengths": [
+      "Integración exacta en tramos rectos y arcos circulares con RK4: en validation_metrics.json, EXP-01 (recta 100 m) obtiene errTractorPosM = 5.02e-11 m y errTrailerPosM = 5.02e-11 m; EXP-02 (arco R=12.5 m, 540°) coincide con la solución estacionaria analítica Rt_exact = 9.862175 m con error 2.25e-5 m y γ_exact = 35.461934° con error 1.68e-4°.",
+      "updateTrailerArcRK4 (líneas 142-174) logra convergencia empírica estricta de 4.º orden en arcos circulares (empiricalOrder = 4.048 de 4° a 2° y 3.895 de 2° a 1° en validation_metrics.json -> convergence.arc), alcanzando piso numérico de ~1e-11 rad y deslizamiento lateral nulo (EXP-03_fwd: 0.0 tractor / 1e-5 trailer; EXP-10_rev_arc_rk4: 0.0 tractor / 0.0045 trailer).",
+      "Fidelidad matemática en retroceso rectilíneo y curvo sobre segmentos primitivos (EXP-09 perturbado γ₀=2° tras 25 m: γ_exact = 48.3327714646° vs 48.3327714626°, error 1.94e-9°; EXP-10 arc dir=-1: errTrailerPosM = 1.35e-8 m; EXP-12 y EXP-13 jackknifing: errores < 5e-10 m frente a ODE RK4 independiente de 1 mm).",
+      "Clotoides (líneas 1219-1280) integran la envolvente de la tractora con regla del punto medio exacta para curvatura lineal (error de rumbo 2.22e-15 rad y posición de tractora 1.76e-5 m en EXP-06) y convergencia cuadrática estable y predecible de orden 2.0000 en el acoplamiento del semirremolque.",
+      "Rigidez geométrica perfecta en la reconstrucción de polígonos y enganches (visual_sync_report.json: errores de longitud/anchura <= 7.1e-15 m, cos(ortogonalidad) <= 1.22e-15, maxHitchDiscrepancyM <= 7.32e-15 m en todos los experimentos)."
+    ]
+  },
+  {
+    "agent": "Agente 6: Detección de Colisiones y Seguridad",
+    "files_inspected": [
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/engine/collisions.js",
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/engine/envelope.js",
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/engine/kinematics.js",
+      "/home/jesus/Documentos/GIT/TurnSim/web/js/models/vehicles.js",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/export_turnsim_cases.mjs",
+      "/home/jesus/Documentos/GIT/TurnSim/AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/independent_validator.py"
+    ],
+    "findings": [
+      {
+        "consequence": "Cualquier obstáculo de tipo arc_curb que corte transversalmente la carrocería del vehículo (corte secante) o que quede contenido íntegramente dentro de su polígono produce un falso negativo geométrico (intersects: false y distancia positiva ficticia ~1,73-1,74 m en EXP-15). Esto invalida la garantía de detección en 3 de los 4 escenarios preconfigurados (industrial_turn_90, roundabout_exit, eu_directive_96_53_ring), dependiendo de la discretización longitudinal para que algún borde roce el arco por azar. Además, un arco de 360° (0° a 360°) colapsa angularmente a un único ángulo (0 rad) y un arco horario (start > end) evalúa el arco complementario.",
+        "evidence": "En collisions.js:283-306, polygonToArcDistance proyecta únicamente el centro (cx, cy) sobre cada arista p1-p2 (resC.proj), comprueba el rango angular y evalúa |resC.dist - radius|, junto con los extremos pStart y pEnd. Nunca resuelve la ecuación cuadrática de intersección segmento-círculo ||P(t) - C||^2 = R^2 ni invoca pointInPolygon sobre el arco. En validation_metrics.json:703-731 (collision_arc_audit): caso secante unitPolygonToArcSecant devuelve distance = 1.7403029281848905 m, intersects = false (vs Shapely: distance = 0.0, intersects = true); caso interior unitPolygonToArcInside devuelve distance = 1.726383885339465 m, intersects = false (vs Shapely: distance = 0.0, intersects = true). En EXP-15 (validation_metrics.json:778-795 y 996-1012), la colisión solo se detecta fortuitamente cuando una arista de paso (step = 0.1 m) cruza x = 20 (stepIndex = 178) o x = 15.8 (stepIndex = 105). Adicionalmente, en líneas 287-297, si startAngleRad = 0 y endAngleRad = 2*PI, el módulo % (2*PI) deja sRad = 0 y eRad = 0, reduciendo inRange a ang >= 0 && ang <= 0; y si una arista es estrictamente interior al círculo, el mínimo de R - ||x - C|| ocurre en los vértices p1/p2 y no en resC.proj.",
+        "fix_proposal": "1) Para cada arista p1-p2, resolver ||p1 + t*(p2 - p1) - C||^2 = R^2 para t in [0, 1]; si alguna raíz real cae dentro del arco angular (evaluado con intervalo angular dirigido sin módulo colapsante para 2*PI), devolver inmediatamente { distance: 0.0, intersects: true }. 2) Si no hay cruce de bordes, comprobar pointInPolygon(pStart[0], pStart[1], poly) (y punto medio del arco); si es true, devolver { distance: 0.0, intersects: true }. 3) Para distancia positiva, además de pStart/pEnd a aristas y resC.proj (si inRange y resC.dist > R), evaluar la distancia radial | ||v_k - C|| - R | de todo vértice v_k del polígono cuyo ángulo polar caiga dentro del arco.",
+        "location": "web/js/engine/collisions.js:256-310 y validation_metrics.json:703-1253",
+        "severity": "CRÍTICO",
+        "title": "Falsos negativos por corte secante, inclusión interior y colapso angular 2π en polygonToArcDistance"
+      },
+      {
+        "consequence": "En maniobras de retroceso o giros muy cerrados con articulación severa (tijera/jackknifing), y especialmente en trenes de carretera con lanza o combinaciones multicuerpo (road_train_1875, ems_megatruck_2525), la carrocería de la tractora/camión rígido puede interpenetrar físicamente la caja del remolque sin que collisions.js emita COLLISION. Incluso cuando se supera maxArticulationAngleDeg (85° por defecto), solo se emite NOT_EVALUABLE si se pasa simSummary, y si se pasan ángulos extremos (131,7° en EXP-10, 133,6° en EXP-12, 153,2° en EXP-13) no existe verificación geométrica de colisión cabina-semirremolque ni remolque-remolque.",
+        "evidence": "En collisions.js:399-775 (evaluateObstacleInterferences), únicamente se evalúa tractorPolygon, trailerPolygon/trailers[j].polygon y sus cápsulas CCD frente a la lista externa obstacles; no existe ninguna llamada a polygonToGeometryDistance entre unidades del propio vehículo. En validation_metrics.json:240, 264, 288 se registran ángulos de articulación de -131.70995° (EXP-10), -133.62181° (EXP-12) y +153.23072° (EXP-13). Además, según turnsim_results.json:372-406 (EXP-01, stepIndex 0, articulación 0°), tractorPolygon (x in [-1.0, 5.3]) y trailerPolygon (x in [-10.5, 2.1]) se solapan en planta 2D sobre la quinta rueda por diferencia de cota Z, por lo que una autocolisión ingenua de polígonos completos daría falso positivo en 0°.",
+        "fix_proposal": "Implementar detección geométrica de autocolisión diferenciada por tipología y cota Z: (a) en tractora-semirremolque, comprobar intersección entre la envolvente de la cabina (sub-rectángulo delantero con cota > altura de quinta rueda) y el frontal del semirremolque; (b) en trenes de carretera con lanza (hitchOffset negativo detrás de caja rígida) y unidades j >= 1 no articuladas por quinta rueda elevada, comprobar polygonToGeometryDistance entre la caja del vehículo tractor/delantero y las cajas de remolques contiguos, elevando estado a COLLISION (o SELF_COLLISION).",
+        "location": "web/js/engine/collisions.js:399-775, kinematics.js:321,343 y validation_metrics.json:240,264,288",
+        "severity": "ALTO",
+        "title": "Ausencia total de detección geométrica de autocolisión tractor-remolque y entre remolques"
+      },
+      {
+        "consequence": "Cualquier llamada a evaluateEURegulation1230Maneuverability(..., { stepSizeM }) ignora por completo el paso de discretización solicitado, ejecutando siempre con el paso angular por defecto de simulateManeuver (arcStepDeg = 0.5°, 1081 estados para 540°). Además, en vehículos multicuerpo (Road Train 18,75 m, EMS 25,25 m), la evaluación normativa ignora todos los remolques posteriores al primero (trailers[1..]), sobreestimando la maniobrabilidad conforme y subestimando el barrido interior/exterior real. Tampoco invalida la conformidad cuando Rref exige un ángulo de dirección superior a maxSteerAngleDeg o excede la articulación máxima.",
+        "evidence": "En collisions.js:1020-1021: `const stepSizeM = Math.max(0.01, Number(options.stepSizeM || 0.05)); const sim = simulateManeuver(vehicle, maneuver, { stepSizeM });`. En kinematics.js:945-946, simulateManeuver solo lee `options.straightStep` y `options.arcStepDeg` (DEFAULT_ARC_STEP_DEG = 0.5); `options.stepSizeM` solo se usa en simulateFreeDrive (kinematics.js:1547), y además la maniobra de ensayo en collisions.js:1016 es un segmento `\"arc\"` de 540° regido por `arcStepDeg`. En collisions.js:1030: `const allPts = [...s.tractorPolygon, ...(s.trailerPolygon || [])];` omite `s.trailers[1..]` (confirmado también en visual_sync_report.json:11-17). En líneas 1046-1049 no se comprueban `sim.summary.anySteerExceeded` ni `sim.summary.anyArticulationExceeded`.",
+        "fix_proposal": "Convertir `stepSizeM` (o aceptar `arcStepDeg`) a paso angular equivalente `arcStepDeg = (stepSizeM / Rref) * (180 / Math.PI)` y pasarlo en `{ arcStepDeg, straightStep: stepSizeM }` a simulateManeuver. Iterar sobre `s.trailers` completos (cuando existan) para construir `allPts` en líneas 1030-1044. Incorporar `!sim.summary.anySteerExceeded && !sim.summary.anyArticulationExceeded` como condición necesaria de `compliant`.",
+        "location": "web/js/engine/collisions.js:1020-1050 y kinematics.js:945-946",
+        "severity": "ALTO",
+        "title": "Parámetro stepSizeM ignorado en evaluateEURegulation1230Maneuverability, omisión de remolques j >= 1 y falta de validación cinemática"
+      },
+      {
+        "consequence": "Aunque conservador (no genera falsos descartes de la arista mínima), el bug en la condición de poda AABB segmento-segmento anula la poda cuando el segmento A está a la derecha o por encima del segmento B (dx = 0 o dy = 0 erróneo), degradando el rendimiento en polígonos complejos o polilíneas largas al evaluar innecesariamente el 50-75% de pares de aristas lejanas.",
+        "evidence": "En collisions.js:189-190: `const dx = segAMaxX < segBMinX ? segBMinX - segAMaxX : segAMaxX < segAMinX ? segAMinX - segAMaxX : 0;` y `const dy = segAMaxY < segBMinY ? segBMinY - segAMaxY : segAMaxY < segAMinY ? segAMinY - segAMaxY : 0;`. Como por construcción segAMaxX >= segAMinX y segAMaxY >= segAMinY (líneas 175-178), la segunda rama siempre es falsa. Compárese con aabbMinDistanceSq en líneas 389-390 donde se compara correctamente `b.maxX < a.minX` y `b.maxY < a.minY`.",
+        "fix_proposal": "Corregir las líneas 189-190 sustituyendo `segAMaxX < segAMinX` por `segBMaxX < segAMinX` (y `segAMaxX` por `segBMaxX` en la resta) y análogamente `segBMaxY < segAMinY` / `segAMinY - segBMaxY`.",
+        "location": "web/js/engine/collisions.js:189-190",
+        "severity": "MEDIO",
+        "title": "Error tipográfico en la poda AABB segmento-segmento de polygonToGeometryDistance (segAMaxX < segAMinX)"
+      },
+      {
+        "consequence": "Cuando una maniobra excede límites cinemáticos (anySteerExceeded o anyArticulationExceeded), los obstáculos con distancia 0 < d < safetyMargin reciben estado individual MARGIN_VIOLATION mientras globalStatus es NOT_EVALUABLE (prioridad 3 > 2), y los obstáculos lejanos reciben NOT_EVALUABLE, resultando en estados por obstáculo incoherentes. Si el llamador pasa directamente el array `states` sin envoltorio `{ states, summary }`, kinematicInvalid queda en false aunque los estados individuales tengan exceedsMaxSteer/exceedsMaxArticulation en true. Además, los obstáculos con requiresVerticalClearanceCheck hacen `continue` (línea 496) antes de la comprobación 2D, ocultando una posible colisión horizontal 2D real bajo NOT_EVALUABLE.",
+        "evidence": "En collisions.js:417-431, `statusPriority` asigna NOT_EVALUABLE = 3 > MARGIN_VIOLATION = 2, y `kinematicInvalid` solo lee `simSummary` (sin fallback sobre `states[i].exceedsMaxSteer || states[i].exceedsMaxArticulation`). En líneas 723-729, `else if (minDistance < safetyMargin)` precede a `else if (kinematicInvalid)`, asignando MARGIN_VIOLATION en lugar de NOT_EVALUABLE a obstáculos dentro del margen. En líneas 479-497, un obstáculo aéreo con `requiresVerticalClearanceCheck && !vehicleHeightVerified` omite por completo el bucle geométrico 2D (p.ej. pilares o pórticos con huella 2D en planta).",
+        "fix_proposal": "1) Derivar `kinematicInvalid` también mediante comprobación fallback de `states.some(s => s.exceedsMaxSteer || s.exceedsMaxArticulation)` cuando no se aporta `simulationSummary`. 2) Aclarar la precedencia entre `MARGIN_VIOLATION` y `NOT_EVALUABLE` (o mantener `MARGIN_VIOLATION` como diagnóstico auxiliar pero etiquetando consistencia con `kinematicInvalid`). 3) Para obstáculos con `requiresVerticalClearanceCheck`, ejecutar primero la evaluación geométrica 2D si tiene huella física en planta y solo devolver `NOT_EVALUABLE` si no hay `COLLISION` 2D previa (o distinguir `isOverheadOnly`).",
+        "location": "web/js/engine/collisions.js:400-431, 479-497 y 715-729",
+        "severity": "MEDIO",
+        "title": "Inconsistencias de precedencia entre los 5 estados de interferencia, pérdida de kinematicInvalid con array de estados y omisión 2D en gálibo vertical"
+      },
+      {
+        "consequence": "1) Si un obstáculo circular o en arco omite `radius` (o usa radio < 0.2 m / 0.5 m), el polígono visual/AABB (3.0 m / 10.0 m) no coincide con el radio evaluado analíticamente (1.0 m), pudiendo producir poda AABB errónea si `obs.radius > 10`? (No, si obs.radius es undefined: getObstacleVertices usa 3.0/10.0 m y evalPolyToObs usa 1.0 m; si obs.radius = 0, `0 || 1.0` impide radio 0). 2) Si un obstáculo rectangular (`shape: \"rect\"`) tiene `type: \"road_edge\"` o `\"boundary\"`, `isOpen` se fuerza a `true` y `polygonToGeometryDistance` omite su 4.ª arista de cierre y su comprobación interior. 3) En `orient2d`, la banda intermedia `1e-15*(detsum+1) < |det| < 1e-12*detsum` no usa aritmética adaptativa exacta de Shewchuk sino un simple `det > 0 ? 1 : -1` sujeto a error de cancelación en coordenadas UTM grandes (~10^6 m). 4) En CCD por `convexHull8`, el salto entre pasos consecutivos en cúspides de spline (hasta 0,6617 m en EXP-18) genera cápsulas puente que pueden producir falsos positivos o sobreestimación cordal (hasta 0,103 m de distancia Hausdorff en EXP-02).",
+        "evidence": "1) collisions.js:324,337 vs 508,513 (`radius || 3.0` / `radius || 10.0` vs `radius || 1.0`). 2) collisions.js:477 (`isOpen = ... || obs.type === \"road_edge\" || obs.type === \"boundary\"`) acoplado a `polygonToGeometryDistance` líneas 132 y 154. 3) collisions.js:35-42 (ausencia de expansiones Two-Sum/Two-Product). 4) validation_metrics.json:565-566 (`EXP-18_cusp_gt_105_spline` maxStepJumpTrailerM = 0.6617 m) y 580, 604, 628, 652, 676 (`envelope_audit` hausdorffM entre 0.05565 m y 0.10328 m, overestimatedAreaM2 hasta 6.886 m² en EXP-02).",
+        "fix_proposal": "Unificar los valores por defecto y cotas mínimas de `radius` en una helper compartida; restringir `isOpen` por defecto a formas abiertas (`polyline`, `arc_curb`) salvo `obs.isOpen === true`; implementar filtrado adaptativo real o traslación al origen local en `orient2d` para coordenadas grandes; y deshabilitar/subdividir la cápsula CCD cuando el salto entre estados supere un umbral de discontinuidad o cúspide.",
+        "location": "web/js/engine/collisions.js:26-43, 324-337, 477, 508-513 y 582-664",
+        "severity": "BAJO",
+        "title": "Discrepancias menores en valores por defecto de radio, acoplamiento isOpen por tipo, orient2d sin expansión exacta y sensibilidad CCD ante saltos de paso"
+      }
+    ],
+    "limitations": [
+      "En coordenadas geográficas/UTM de gran magnitud (>10^6 m), orient2d y pointToSeg pierden precisión de mantisa IEEE-754 al no trasladar previamente a coordenadas locales centradas.",
+      "La detección continua de colisiones (CCD) mediante convexHull8 de dos polígonos consecutivos no captura el movimiento curvilíneo no lineal intermedio (sagita de arco) en pasos gruesos y puede sobreestimar el área barrida en curvas cerradas (sobreestimación medida hasta 6,886 m² y 0,103 m de Hausdorff en EXP-02 según envelope_audit) o crear puentes espurios ante discontinuidades de pose (0,6617 m en EXP-18).",
+      "El modelo de obstáculos es estrictamente 2D en planta (sin proyección Z real ni comprobación de gálibo por cotas), dependiendo de un flag booleano manual (`requiresVerticalClearanceCheck` / `vehicleHeightVerified`).",
+      "No se ejecutaron pruebas adicionales modificando código; la auditoría se apoya en inspección estática directa de `collisions.js` y contraste con las métricas generadas en `validation_metrics.json`, `visual_sync_report.json` y `turnsim_results.json`."
+    ],
+    "verified_strengths": [
+      "Evaluación analítica exacta de obstáculos circulares en `polygonToCircleDistance` (`collisions.js:212-251`), eliminando el error cordal de la discretización poligonal (hasta 38 mm a 36 lados) mediante comprobación de centro en polígono (`pointInPolygon`) y distancia euclídea punto-segmento `minDist - radius`.",
+      "Implementación correcta y robusta de `segmentToSegmentDistance` (`collisions.js:62-102`) y `pointInPolygon` (`collisions.js:107-120`), cubriendo intersecciones propias por signo de `orient2d`, intersecciones impropias/colineales/tangenciales mediante proyección `pointToSeg` con tolerancia `1e-9` y ray-casting half-open sin división por cero.",
+      "Arquitectura eficiente de evaluación de interferencias (`evaluateObstacleInterferences`, `collisions.js:399-775`) con precomputación de AABB por estado y por cápsula CCD, búsqueda inicial heurística O(N) (`seedIdx` y `centerSeedIdx`, líneas 669-703) y acotación de poda segura `b = minDistance + 1e-6` (líneas 534-535) con parada temprana exacta cuando `intersected && minDistance === 0`.",
+      "Soporte completo de trenes articulados multicuerpo de N remolques (`s.trailers`) en la evaluación de obstáculos externos y cápsulas CCD (`collisions.js:545-563, 605-641`), así como distinción explícita de los 5 estados normativos (`COLLISION`, `RESTRICTED_INVASION`, `MARGIN_VIOLATION`, `NOT_EVALUABLE`, `CLEAR`) verificada experimentalmente en EXP-14 (`MARGIN_VIOLATION` d = 0.225 m < 0.50 m) y EXP-15 (`obs_tangential` y = 1.275 m detectado como `COLLISION`)."
+    ]
+  },
+  {
+    "agent": "Agente 7: Visualización 2D y 3D",
+    "files_inspected": [
+      "web/js/view2d/viewer2d.js",
+      "web/js/view3d/viewer3d.js",
+      "web/js/app.js",
+      "web/js/models/vehicles.js",
+      "web/js/engine/kinematics.js",
+      "web/js/engine/envelope.js",
+      "web/js/engine/collisions.js",
+      "web/index.html",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/audit_visual_sync.mjs"
+    ],
+    "findings": [
+      {
+        "consequence": "En el visor 3D, para road_train_1875 se renderiza la caja del remolque secundario de 8,20 m (L_t=4,80 m, fo=1,20 m, ro=2,20 m) montada sobre el origen y ángulo de la lanza dolly (tx=-4,30 m, ty=0), penetrando 3,90 m dentro de la carrocería del camión tractor (X en [-2,20, +1,70]) y dejando vacío el intervalo [-11,30, -6,50]. Se produce una divergencia geométrica severa entre 2D (que dibuja el rectángulo 2,50x2,50 m de trailers[0]), 3D (caja 8,20x2,55 m desfasada) y la envolvente booleana real.",
+        "evidence": "En web/js/models/vehicles.js:731-761 (y turnsim_results.json:845718-845748), road_train_1875 define trailers[0] ('drawbar_dolly', wb=2.20, fo=0.30, ro=0.00, w=2.50) y trailers[1] ('trailer_body', wb=4.80, fo=1.20, ro=2.20, w=2.55), mientras que el campo legacy vehicle.trailer copia las cotas de trailers[1] (8,20 m). Sin embargo, en kinematics.js:274-281, state.tx/ty/theading toman los valores de trailers[0] (en turnsim_results.json:846515-846555: tx=-4.3, ty=0, theading=0). En viewer3d.js:1122 y 1186-1226 se construye trailerMeshGroup con this.vehicle.trailer (8,20 m), y en viewer3d.js:724-727 setFrameIndex lo posiciona en (s.tx, 0, -s.ty) con rotation.y = s.theading.",
+        "fix_proposal": "Sustituir el bloque único this.trailerMeshGroup por un arreglo dinámico this.trailerMeshGroups construido a partir de vehicle.trailers (con fallback a [vehicle.trailer] si vehicle.trailers no existe) e indexar cada grupo contra state.trailers[j] en setFrameIndex().",
+        "location": "web/js/view3d/viewer3d.js:724-727, 1122, 1186-1226; web/js/models/vehicles.js:731-761",
+        "severity": "CRÍTICO",
+        "title": "Asignación errónea de malla de remolque en road_train_1875 en el visor 3D (caja de 8,20 m posicionada sobre el pivote del dolly)"
+      },
+      {
+        "consequence": "Para vehículos multicuerpo (road_train_1875 y ems_megatruck_2525, donde trailers.length === 2), el visor 2D (vehículo activo, siluetas ghost, snap y fitToScene) y el visor 3D (mallas activas y fitToScene) omiten por completo la representación del segundo remolque (caja de 8,20 m en tren de carretera y semirremolque secundario de 7,82 m en EMS), induciendo a error visual frente a la envolvente y al detector de colisiones que sí los evalúan.",
+        "evidence": "Contrastado con visual_sync_report.json:10-14 (emsStatesTrailersCount: 2, roadTrainStatesTrailersCount: 2, roadTrain2DOmitsSecondTrailer: true, ems2DOmitsSecondTrailer: true). En viewer2d.js:1967-1987 (_drawActiveVehicle) solo se dibujan s.trailerPolygon y s.trailerAxles; en viewer2d.js:1275-1282 (ghosts) solo g.trailerPolygon; en viewer2d.js:938-946 y 981-990 solo s.tx/s.ty/s.trailerPolygon. En viewer3d.js:288-290, 724-727 y 1186-1226 solo se construye y actualiza un único trailerMeshGroup. En ninguno de los visores ni en app.js existe referencia alguna a state.trailers.",
+        "fix_proposal": "Iterar sobre s.trailers (cuando exista y tenga longitud > 0) en _drawActiveVehicle, renderizado de ghosts, _findSnapPoint y fitToScene de viewer2d.js, así como construir y actualizar N grupos en viewer3d.js según vehicle.trailers y state.trailers.",
+        "location": "web/js/view2d/viewer2d.js:938-946, 981-990, 1275-1282, 1967-1987; web/js/view3d/viewer3d.js:288-290, 724-727, 1186-1226",
+        "severity": "CRÍTICO",
+        "title": "Omisión completa de trailers[1] (y remolques adicionales) en renderizado 2D y 3D para conjuntos multicuerpo"
+      },
+      {
+        "consequence": "Si el usuario simula o cambia el fotograma en modo '2d' (p. ej. con viewer3D.simResult inicialmente null o de longitud diferente) y después conmuta a '3d' o 'split', el visor 3D aparece en el fotograma antiguo (habitualmente 0) en lugar del fotograma activo del visor 2D y del slider. Además, si Three.js/OrbitControls termina de cargarse asíncronamente, el visor 3D pierde los ejes de referencia y waypoints.",
+        "evidence": "En app.js:2914-2926, cuando this.viewMode === '2d', recomputeAll() difiere los datos en this._pending3DData sin llamar a viewer3D.setData(), pero acto seguido invoca _syncFrameToViewers(Math.floor(this.currentFrameFloat)) (app.js:3025-3029), llamando a viewer3D.setFrameIndex(clamped). En viewer3D.setFrameIndex (viewer3d.js:711), si !this.simResult || !this.simResult.states.length hace return sin guardar this.currentStateIndex. Al cambiar a '3d'/'split' (app.js:2149-2152), viewer3D.setData(this._pending3DData) ejecuta this.setFrameIndex(this.currentStateIndex) (viewer3d.js:393) con el índice obsoleto. Por otro lado, viewer3d.js:90-96 en initIfAvailable() reenvía solo vehicle, simResult, obstacles, interferenceReport y cadBackgroundEntities, omitiendo referenceAxes y waypoints; y updateObstaclesAndInterferences (app.js:2732, viewer3d.js:678) retorna sin reconstruir obstáculos si !this.simResult.",
+        "fix_proposal": "Guardar this.currentStateIndex en viewer3D.setFrameIndex incluso antes del retorno anticipado (o pasar explícitamente Math.floor(this.currentFrameFloat) desde app.js al cambiar de viewMode tras setData(_pending3DData)), incluir referenceAxes y waypoints en initIfAvailable(), y permitir _rebuildObstacles() en updateObstaclesAndInterferences aunque simResult sea null.",
+        "location": "web/js/app.js:2149-2152, 2732, 2914-2926, 3025-3029; web/js/view3d/viewer3d.js:89-97, 393, 675-682, 710-715",
+        "severity": "ALTO",
+        "title": "Desincronización de fotograma 2D/3D tras diferimiento en modo 2D y pérdida de capas en inicialización diferida 3D"
+      },
+      {
+        "consequence": "Los remolques de 2 ejes (p. ej. road_train_1875.trailers[1] y ems_megatruck_2525.trailers[1]) muestran un único eje en 3D. En vehículos estrechos como standard_turismo_p (width=1.85 m, trackWidthRear=1.58 m), las ruedas traseras en 3D quedan fijas a ±1.12 m (2.24 m entre centros, 2.58 m exteriores con neumático de 0.34 m), sobresaliendo 0.365 m por cada lateral de la carrocería y desalineándose respecto al eje delantero (que sí usa trackWidthFront = ±0.79 m). Los vehículos 6x2 (rigid_truck_3axle, coach_bus_15m, spain_autobus_rigido_a) también muestran un único eje trasero.",
+        "evidence": "En viewer3d.js:1216: const axleOffsets = tr.axleCount === 3 ? [-spacing, 0, spacing] : [0]; (frente a kinematics.js:248 que sí contempla trDef.axleCount === 2 ? [spacing / 2, -spacing / 2] : [0]). En viewer3d.js:1177 se fijan las 4 ruedas traseras de la tractora/rígido en [-1.12, -0.92, 0.92, 1.12] ignorando tv.trackWidthRear y tv.width; y en viewer3d.js:1218 las del remolque en [-1.12, 1.12] ignorando tr.trackWidth y tr.width. En contraste, el eje delantero (viewer3d.js:1168) sí calcula halfTrackF = (tv.trackWidthFront || tv.width - 0.35) / 2.",
+        "fix_proposal": "Implementar axleOffsets para axleCount === 2 ([-spacing / 2, spacing / 2]) y ejes múltiples en tractor/rígido, y calcular la semivía trasera paramétricamente a partir de tv.trackWidthRear / tv.width (y tr.trackWidth / tr.width en remolques) descontando la mitad del ancho del neumático para no exceder la anchura de carrocería.",
+        "location": "web/js/view3d/viewer3d.js:1168-1181, 1215-1223",
+        "severity": "ALTO",
+        "title": "Colapso de 2 ejes a 1 eje y vía trasera fija en ±1.12 m en el renderizado 3D"
+      },
+      {
+        "consequence": "Visualmente ambas ruedas directrices giran paralelas con el ángulo equivalente de bicicleta δ_eq en lugar de converger hacia el centro instantáneo de rotación. En el giro máximo de spain_tractor_t (L_wb=3.90 m, w_f=2.15 m, δ_eq=40°, R_ref=4.648 m), la rueda interior debería girar 47.5° y la exterior 34.3° (divergencia de 13.2° entre ruedas y error visual de 7.5° en la rueda interior).",
+        "evidence": "En viewer2d.js:2016-2018: const wheelHeading = s.heading + (s.steerAngleRad || 0); aplicado por igual a tractorFrontAxle.left y tractorFrontAxle.right. En viewer3d.js:719-722: this.frontWheelLeft.rotation.y = s.steerAngleRad || 0; y this.frontWheelRight.rotation.y = s.steerAngleRad || 0;. A pesar de que vehicles.js:914-923 calcula steerAngleExtDeg y steerAngleIntDeg en métricas estáticas, ningún visor aplica Ackermann por rueda.",
+        "fix_proposal": "Calcular para cada estado con |steerAngleRad| > 1e-5 el radio instantáneo R_ref = L_wb / tan(steerAngleRad) y asignar δ_L = atan(L_wb / (R_ref - trackFront/2)) y δ_R = atan(L_wb / (R_ref + trackFront/2)) en viewer2d.js y viewer3d.js.",
+        "location": "web/js/view2d/viewer2d.js:2016-2018; web/js/view3d/viewer3d.js:719-722",
+        "severity": "MEDIO",
+        "title": "Falta de geometría de dirección Ackermann en el renderizado de ruedas delanteras (2D y 3D)"
+      },
+      {
+        "consequence": "En 2D no se muestran sobre el lienzo los vectores de holgura mínima d_mín ni las marcas de colisión X junto a los obstáculos, pese a estar implementados. En 3D faltan las huellas de ruedas traseras de la tractora (4 de 6 trazas frente a 2D), las siluetas ghost y los marcadores de ejes/puntos de referencia.",
+        "evidence": "En viewer2d.js:1912-1965 se define _drawInterferenceVectors(ctx), pero una búsqueda en viewer2d.js y app.js confirma que nunca se invoca desde render() (viewer2d.js:1144-1314). En viewer3d.js:1006-1011, wheelTracesGroup solo añade tractor_front_left, tractor_front_right, trailer_tridem_left y trailer_tridem_right, omitiendo tractor_rear_left y tractor_rear_right que sí dibuja viewer2d.js:1268-1269. Asimismo viewer3d.js carece de capas ghosts y axlesAndPoints.",
+        "fix_proposal": "Invocar this._drawInterferenceVectors(ctx) en viewer2d.js:render() tras dibujar obstáculos/vehículo cuando exista this.interferenceReport, y añadir tractor_rear_left/right a wheelTracesGroup en viewer3d.js:1006-1011.",
+        "location": "web/js/view2d/viewer2d.js:1144-1314, 1912-1965; web/js/view3d/viewer3d.js:1006-1011",
+        "severity": "MEDIO",
+        "title": "Método _drawInterferenceVectors sin invocar en 2D y omisión de huellas traseras de tractora en 3D"
+      },
+      {
+        "consequence": "Todos los turismos, furgonetas, autobuses y camiones rígidos (y el tractor rígido de road_train_1875) se renderizan en 3D como una cabeza tractora con cabina corta (<= 2.35 m), chasis abierto y un disco de quinta rueda en (0, 0.86, 0) o (-2.10, 0.86, 0), distorsionando la volumetría real en 3D.",
+        "evidence": "En viewer3d.js:1140-1161, _rebuildVehicleMeshes() crea incondicionalmente cab con cabLen = Math.min(2.35, tv.frontOverhang + 1.0) y fifthWheel en (tv.hitchOffset, 0.86, 0) sin comprobar this.vehicle.hasTrailer ni tv.isRigid ni tv.hitchOffset >= 0.",
+        "fix_proposal": "Condicionar la malla fifthWheel a this.vehicle.hasTrailer && tv.hitchOffset >= -0.5, y modelar la carrocería completa para vehículos rígidos/autobuses/turismos (o distinguir por categoría/isRigid).",
+        "location": "web/js/view3d/viewer3d.js:1140-1161",
+        "severity": "MEDIO",
+        "title": "Malla 3D de cabina corta y quinta rueda renderizada incondicionalmente en vehículos rígidos y tren de carretera"
+      },
+      {
+        "consequence": "El fallback a xyzConfig.centerLat/centerLon nunca se activa cuando pnoaConfig mantiene sus valores por defecto (40.3872, -3.8785), y alternar la casilla PNOA ejecuta dos manejadores de eventos que reconstruyen duplicadamente las teselas 3D.",
+        "evidence": "En viewer2d.js:245-246 y viewer3d.js:45, pnoaConfig.centerLat y centerLon se inicializan como números finitos (40.3872, -3.8785), por lo que el operador nullish coalescing (this.pnoaConfig?.centerLat ?? this.xyzConfig?.centerLat) en viewer2d.js:1446-1447 y viewer3d.js:583-584 nunca evalúa xyzConfig. En app.js, chk-layer-pnoa tiene listener en layerCheckBindings (1824-1844) y un segundo listener en _setupPnoaUI (3860-3865).",
+        "fix_proposal": "Priorizar el anclaje de la capa activa cuando PNOA está deshabilitada o explícitamente sobreescrita, y unificar el listener de chk-layer-pnoa en un único punto.",
+        "location": "web/js/view2d/viewer2d.js:245-246, 1446-1447; web/js/view3d/viewer3d.js:45, 583-584; web/js/app.js:1824-1844, 3860-3865",
+        "severity": "BAJO",
+        "title": "Precedencia defectuosa en centro de teselas XYZ/PNOA y doble listener en chk-layer-pnoa"
+      }
+    ],
+    "limitations": [
+      "Los visores Canvas 2D y Three.js 3D no generan sombras/gálibos verticales de vehículos sobre obstáculos 3D con colisión volumétrica (obstáculos extruidos a altura fija o por defecto 3.5-6.0 m mientras el análisis de colisiones es estrictamente 2D en planta).",
+      "La auditoría de visual_sync_report.json se ejecutó sobre datos generados del motor (rigidez de polígonos y exportación DXF/SVG) sin captura de framebuffer WebGL/Canvas en navegador headless, por lo que las deficiencias de Viewer3D (malla road_train_1875, colapso de ejes, vía ±1.12 m, falta de Ackermann y desincronización de frame diferido) se verificaron mediante inspección directa del código fuente y contraste con los estados de turnsim_results.json.",
+      "No se inspeccionaron en profundidad los módulos de exportación (export/exporters.js) ni el HTML completo fuera de la verificación de los selectores CSS de modo 2D/3D en web/index.html:741-746."
+    ],
+    "verified_strengths": [
+      "Correspondencia geométrica exacta entre planta 2D y sistema dextrógiro Three.js 3D: (X_3D, Y_3D, Z_3D) = (x_2D, elev, -y_2D) (viewer3d.js:5-10, 253-255, 716-717, 724-726) con rotación positiva antihoraria en +Y_3D consistente con +theta en 2D y giro a izquierda positivo en ruedas directrices (steerAngleRad).",
+      "Coherencia local del pivote de quinta rueda y centro geométrico en conjuntos articulados simples (tractora + 1 semirremolque): chassisCenterRelX = (wb + fo - ro)/2 (viewer3d.js:1131), fifthWheel en (hitchOffset, 0.86, 0) (viewer3d.js:1160) y trailerCenterRelX = (t_wb + t_fo - t_ro)/2 (viewer3d.js:1189), alineados con kinematics.js:54-59 y validado con discrepancia de enganche <= 7.32e-15 m en validation_metrics.json (slip_audit) y rigidez poligonal <= 7.11e-15 m en visual_sync_report.json.",
+      "Escalado HiDPI correcto en Canvas 2D mediante devicePixelRatio y setTransform(dpr, 0, 0, dpr, 0, 0) (viewer2d.js:653-667), con transformación inversa exacta screenToWorld/worldToScreen (viewer2d.js:669-679) y triangulación con huecos mediante earcut y evenodd (viewer2d.js:1682, viewer3d.js:768-821).",
+      "Renderizado bajo demanda eficiente en Viewer3D (needsRender y _dampingFrames en animateLoop, pausa automática cuando el contenedor está oculto con clientWidth === 0 en mode-2d, viewer3d.js:218-234 y index.html:744-746) y preserveDrawingBuffer: true con render explícito previo a captura en app.js:1938-1942.",
+      "Sincronización de reproducción a velocidad constante por distancia acumulada mediante búsqueda binaria _findFrameIndexForDist (app.js:4608-4667) y actualización conjunta de viewer2D, viewer3D, slider y cursor de telemetría PK en _syncFrameToViewers (app.js:3025-3046)."
+    ]
+  },
+  {
+    "agent": "Agente 8: Validación Independiente y Ensayos",
+    "files_inspected": [
+      "tests/test_engine.mjs",
+      "scripts/test_normativa_espanola.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/export_turnsim_cases.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/independent_validator.py",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/audit_visual_sync.mjs",
+      "scripts/benchmark_normativa_python.py",
+      "web/js/models/vehicles.js",
+      "web/js/engine/kinematics.js",
+      "web/js/engine/collisions.js",
+      "web/js/engine/envelope.js",
+      "web/js/export/exporters.js"
+    ],
+    "findings": [
+      {
+        "consequence": "Falsos negativos de colisión en el cálculo de distancia exacta polígono–bordillo en arco (`arc_curb`) cuando el obstáculo corta secantemente la carrocería o queda completamente contenido en su interior (error de hasta 1,74 m en prueba unitaria). El test TEST-31 da falsa confianza de exactitud analítica (0,000 m).",
+        "evidence": "`web/js/engine/collisions.js:256-310` (`polygonToArcDistance`) solo evalúa la distancia desde los extremos `pStart`, `pEnd` a los lados del polígono y la proyección ortogonal del centro `(cx, cy)` sobre cada segmento (`|resC.dist - radius|`), sin resolver la intersección cuadrática segmento–arco ni comprobar `pointInPolygon` para inclusión interior. En `turnsim_results.json` (`EXP-15`) y `validation_metrics.json:703-731`: `unitPolygonToArcSecant` devuelve `distance=1.7403029 m, intersects=false` frente a Shapely `0.0 m, true`; `unitPolygonToArcInside` devuelve `1.7263839 m, intersects=false` frente a Shapely `0.0 m, true`. En `tests/test_engine.mjs:1245-1268`, TEST-31 evalúa un cuadrado `[17,18]×[-0.5,0.5]` estrictamente exterior al arco `R=15` centrado en `(0,0)` y pasa `endAngleRad=90.0` (radianes, no `Math.PI/2`), alineado con `pStart=(15,0)`, caso trivial donde las proyecciones coinciden con el mínimo real (`2.000000 m`).",
+        "fix_proposal": "Implementar intersección analítica segmento–círculo dentro del intervalo angular `[sRad, eRad]` y comprobación `pointInPolygon(pStart/pEnd, poly)` en `polygonToArcDistance`. En TEST-31, corregir los ángulos a radianes (`Math.PI/2`) y añadir casos secante, interior y fuera de rango angular contrastados contra geometría de referencia.",
+        "location": "tests/test_engine.mjs:1245-1268 y web/js/engine/collisions.js:256-310",
+        "severity": "CRÍTICO",
+        "title": "TEST-31 no detecta falsos negativos secantes e interiores en polygonToArcDistance y usa ángulos en radianes mal escalados"
+      },
+      {
+        "consequence": "El megacamión EMS 25,25 m (`ems_megatruck_2525`) se simula con el segundo semirremolque completamente solapado/telescopado dentro del primero (longitud real resultante 16,55 m en lugar de ~25,25 m), invalidando su cinemática, articulación y envolvente de barrido mientras TEST-29 reporta PASS.",
+        "evidence": "En `web/js/models/vehicles.js:784-809`, `primary_semitrailer` (`trailers[0]`, `wheelbase=7.70 m`, `rearOverhang=4.20 m`) declara `hitchOffset: +4.100`. Dado que `computeHitchPoint` en `web/js/engine/kinematics.js:54-59` y `977-1003` suma `+hitchOffset * cos(heading)` hacia delante desde el eje del cuerpo padre, en `turnsim_results.json` (`EXP-17.ems.states[0]`) la segunda quinta rueda queda en `x=-3.05 m` (4,10 m por delante del trídem `tx=-7.15 m`) y `secondary_semitrailer` (`wheelbase=5.50 m`) ocupa `x in [-10.35, -1.75]` totalmente contenido dentro de `primary_semitrailer` (`x in [-11.35, +2.15]`), con `derivedMetrics.totalCoupledLength = 16.55 m` (`vehicles.js:876-944` además ignora `vehicle.trailers`). `tests/test_engine.mjs:1191-1219` (TEST-29) únicamente verifica `s.trailers.length === 2`, `!Number.isNaN(...)` y `states.length > 300`, sin validar separación física, longitud acoplada ni no-solapamiento.",
+        "fix_proposal": "Corregir `hitchOffset` de `primary_semitrailer` a desplazamiento trasero coherente con un B-Link/dolly (negativo respecto al trídem, p. ej. `-3.50` a `-4.20 m` o acorde a ficha real de 25,25 m) y extender `computeDerivedVehicleMetrics` para iterar sobre `vehicle.trailers`. En TEST-29, exigir `totalCoupledLength ≈ 25,25 m`, no-solapamiento de polígonos en `t=0` y verificación de `hitch` trasero.",
+        "location": "tests/test_engine.mjs:1191-1219 y web/js/models/vehicles.js:763-817, 876-944",
+        "severity": "CRÍTICO",
+        "title": "TEST-29 no detecta el telescopado físico del Megacamión EMS 25,25 m (hitchOffset=+4.10 m) ni el cálculo erróneo de longitud total (16,55 m)"
+      },
+      {
+        "consequence": "En maniobras spline avance→retroceso con quiebro >105°, el vehículo sufre un salto/teletransporte discontinuo con deslizamiento lateral del ~100% y violación de restricciones no holónomas; en retroceso spline `trailer-first` el tractor presenta deslizamiento lateral espurio significativo y en modo `fillet` hacia muelle alcanza tijera total (179,95°). Las pruebas TEST-46 y TEST-49 no lo capturan.",
+        "evidence": "En `validation_metrics.json:533-568` (`slip_audit`) y `turnsim_results.json`: (1) `EXP-18` (spline con giro >105°, `kinematics.js:1309-1322`): `maxStepJumpTractorM = 0.30 m`, `maxStepJumpTrailerM = 0.6617 m` en el paso 100→101, `maxLateralSlipTractorRatio = 0.993931` (`0.1109 m`) y `maxLateralSlipTrailerRatio = 0.999967` (`0.1305 m`); (2) `EXP-10_rev_spline_trailer_first`: `maxLateralSlipTractorRatio = 0.317478` (`0.0655 m`); (3) `EXP-11_dock_spline`: `maxLateralSlipTractorRatio = 0.878023` (`0.1572 m`), `maxLateralSlipTrailerRatio = 0.100394` (`0.0096 m`), con dirección saturada a `40°`; (4) `EXP-11_dock_fillet`: `maxArticulationAngleDeg = 179.95°` (`anyArticulationExceeded=true`). `tests/test_engine.mjs:1943-2063` (TEST-46) solo prueba una cúspide <=105° y nunca audita deslizamiento lateral no holónomo (`|-dx*sin(θ)+dy*cos(θ)|/ds`), mientras TEST-49 (`2262-2291`) solo exige `errFillet < 2.0 m` en la pose final.",
+        "fix_proposal": "Añadir auditoría de deslizamiento lateral máximo (`slipRatio <= 0.02` en RK4 y cotas físicas en spline inverso) y pruebas de cúspide >105° en TEST-46/TEST-49; sustituir la reorientación instantánea de `kinematics.js:1309-1322` por rechazo o maniobra intermedia explícita.",
+        "location": "tests/test_engine.mjs:1943-2063, 2262-2291 y web/js/engine/kinematics.js:1301-1415",
+        "severity": "ALTO",
+        "title": "TEST-46 y TEST-49 omiten el teletransporte en cúspides >105° (EXP-18), el deslizamiento lateral espurio en spline inverso (EXP-10/EXP-11) y el jackknife de fillet (EXP-11)"
+      },
+      {
+        "consequence": "La batería normativa española pasa falsamente una comprobación reglamentaria que en realidad incumple (`5,288 m < 5,30 m`), usa definiciones de vehículos distintas a las del catálogo de producción (`VEHICLE_CATALOG`), valida Pure Pursuit con saturación de volante (40°) sin medir error lateral y no devuelve código de salida distinto de 0 en caso de fallo.",
+        "evidence": "En `scripts/test_normativa_espanola.mjs`: (1) `lines 14-107` define un diccionario local `NORMATIVE_VEHICLES` separado de `web/js/models/vehicles.js` (`autobus_rigido_patron` tiene `wheelbase=8.15 m`, `L=14.30 m`, `maxSteer=52°` frente a `spain_autobus_rigido_a` con `7.45 m`, `13.60 m` y `45°`); (2) `line 138` (`VAL-DIM-camion_articulado_patron`) admite `|| Math.abs(lTrailer - 13.60) <= 1.05` (tolerancia ±1,05 m); (3) `lines 244-249` (`VAL-REG-CORONA-530`) afirma que verifica `R>=5.30 m` pero evalúa `Math.abs(rIntRuedas - 5.288) < 0.005` cuando `5.288 < 5.30`; (4) `lines 314-319` (`VAL-PP-STEERING-AXIS`) solo comprueba `states.length > 50` con `maxSteer=40°` (saturado al límite); (5) `lines 322-324` carece de `if (totalFailed > 0) process.exit(1)`.",
+        "fix_proposal": "Importar `VEHICLE_CATALOG` directamente en `test_normativa_espanola.mjs`, reemplazar la aserción tautológica `5.288` por una verificación paramétrica coherente con la Directiva 96/53/CE (`R_ext=12,50 m`) vs OC 32/2012 (`R_f=10,30 m`), exigir error lateral y `anySteerExceeded === false` en `VAL-PP-STEERING-AXIS` y añadir `process.exit(1)` ante fallos.",
+        "location": "scripts/test_normativa_espanola.mjs:14-107, 138, 244-249, 296-324",
+        "severity": "ALTO",
+        "title": "test_normativa_espanola.mjs contiene aserciones tautológicas (VAL-REG-CORONA-530, VAL-PP-STEERING-AXIS), modelos desconectados del catálogo y salida sin código de error"
+      },
+      {
+        "consequence": "Las envolventes largas (>300 cápsulas adaptativas) pierden cobertura geométrica real por submuestreo uniforme (`underestimatedAreaM2 = 0,3352 m²`, `hausdorff = 0,298 m`) con riesgo de no detectar colisiones reales en giros extensos, mientras el resto de envolventes sobreestima sistemáticamente ~0,9–1,5% el área barrida respecto a la unión exacta. Ningún test de `test_engine.mjs` verifica estos efectos.",
+        "evidence": "En `web/js/engine/envelope.js:366-377`, cuando `indices.length > 300`, `computeAdaptiveSampledIndices` aplica un `stride` uniforme reduciendo de >300 a <=300 cápsulas (`turnsim_results.json` `longEnvelopeStudy`: 1201 estados → 201 cápsulas). En `validation_metrics.json:570-701` (`envelope_audit`): `LONG_THINNING_300` presenta `shapelyAreaM2=1235.342`, `turnsimAreaM2=1280.9964` (`relAreaDiffPct=3.6957%`, `symDiffM2=46.3247 m²`), `underestimatedAreaM2=0.3352 m²` y `hausdorffM=0.29848 m`. En casos normales (`EXP-02..EXP-08`), la envolvente de cápsulas convexas sobreestima entre `+0.82%` (`EXP-06`) y `+1.50%` (`EXP-02`, `+6.8838 m²`, `hausdorff=0.103 m`) y subestima `0.0022–0.0912 m²`. `tests/test_engine.mjs` (TEST-18, TEST-37) solo prueba maniobras cortas (<120 cápsulas) y márgenes anchos `[235, 245] m²`.",
+        "fix_proposal": "Eliminar el `thinning` destructivo por `stride` fijo en `envelope.js` (usando la unión Divide & Conquer por bloques ya disponible para no superar la cota de flecha cordal `Δθ <= 1.5°`) y añadir un test de regresión en `test_engine.mjs` con maniobra >300 cápsulas que acote `underestimatedAreaM2` y `hausdorffM`.",
+        "location": "web/js/engine/envelope.js:366-377 y tests/test_engine.mjs:798-852, 1422-1463",
+        "severity": "ALTO",
+        "title": "Submuestreo (>300 cápsulas) y sobreestimación de envolventes no cubiertos por tests de regresión"
+      },
+      {
+        "consequence": "Múltiples pruebas de `test_engine.mjs` crean una falsa sensación de cobertura sobre funcionalidades de UI, cálculo métrico, PNOA y persistencia que en realidad no ejecutan código de producción, y no detectan omisiones graves en representación 2D/SVG/DXF ni fallos de conformidad normativa en vehículos rígidos/frigoríficos.",
+        "evidence": "(1) `tests/test_engine.mjs:563-582` (TEST-12) solo ejecuta `Math.hypot` y `Math.atan2` locales; `697-739` (TEST-15) solo ejecuta `JSON.stringify/parse`; `1516-1592` (TEST-39) implementa `scaleX/scaleY` locales sin invocar la UI; `1650-1719` (TEST-41) calcula `Math.round(Math.log2(...))` localmente sin llamar a `viewer2d.js`. (2) `visual_sync_report.json:10-27` evidencia que ni `TEST-28`, `TEST-29`, `TEST-09` ni `TEST-38` detectaron que: el visor 2D y los fantasmas SVG omiten `trailers[1]` en `road_train_1875` y `ems_megatruck_2525`, el DXF omite la capa `0_HUELLA_NEUMATICO`, y `buildNormativeComplianceSummary` (`web/js/export/exporters.js:530-610`) incumple en frigoríficos ATP (`renault_t_4x2_sko` width `2.60 > 2.55 m`) y falla en rígidos no-españoles al buscar `vehicle?.isRigid` cuando `buildCombinedVehicle` (`vehicles.js:476-530`) no propaga esa propiedad al nivel raíz.",
+        "fix_proposal": "Sustituir los tests sintéticos sin llamadas reales por pruebas unitarias sobre las funciones exportadas de `viewer2d.js` y serialización, y añadir tests de paridad multicuerpo en SVG/DXF y de validación normativa para vehículos rígidos genéricos (`rigid_truck_2axle`) y frigoríficos ATP (`isReefer=true`).",
+        "location": "tests/test_engine.mjs:563-582, 697-739, 1516-1592, 1650-1719 y AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json:10-27",
+        "severity": "MEDIO",
+        "title": "Pruebas no conectadas a código de producción en test_engine.mjs (TEST-12/15/39/41) y ausencia de cobertura sobre omisiones visuales multicuerpo y bugs normativos"
+      },
+      {
+        "consequence": "Los remolques secundarios (`j >= 1`) en trenes multicuerpo tienen errores 5 órdenes de magnitud mayores que el primer remolque, y las clotoides convergen a orden 2 en lugar de 4; además existen discrepancias menores entre `modelVariant` y las dimensiones numéricas reales del catálogo (`spain_camion_articulado_t` 15,80 m vs 16,50 m; `spain_autobus_rigido_a` 13,60 m vs 15,00 m).",
+        "evidence": "En `validation_metrics.json`: (1) `ode_comparisons.EXP-17_roadTrain` y `EXP-17_ems`: `trailerIdx=0` tiene `errPosM = 3.02e-11 m` y `1.61e-10 m`, mientras `trailerIdx=1` sube a `7.56e-6 m` y `1.33e-5 m` (porque `kinematics.js:1037-1046` integra `j >= 1` por cuerda lineal con `updateTrailerRK4`); (2) `convergence.clothoid` (`425-503`): `empiricalOrder = 2.0000` en todos los pasos (`straightStep` 0.4→0.0125 m, error de `1.42e-3 m` a `1.38e-6 m`) debido a la regla del punto medio en tractora (`kinematics.js:1246-1248`) y cuerda lineal en `updateTrailerRK4`; (3) `turnsim_results.json` `catalogAudit`: `spain_camion_articulado_t` da `totalCoupledLength=15.8 m` (su `modelVariant` dice `16,50 m`) y `spain_autobus_rigido_a` da `13.6 m` (su `modelVariant` dice `15,00 m`).",
+        "fix_proposal": "Documentar el orden `O(ds^2)` de clotoides y remolques `j >= 1` (o acoplar RK4 continuo) y alinear los textos `modelVariant` o cotas de `spain_camion_articulado_t` / `spain_autobus_rigido_a` con sus dimensiones reales calculadas.",
+        "location": "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json:304-343, 425-503 y web/js/models/vehicles.js:580-589, 631-640",
+        "severity": "BAJO",
+        "title": "Orden de convergencia O(ds²) en clotoides y remolques secundarios j>=1, e inconsistencia nominal en etiquetas de longitud de vehículos patrón"
+      }
+    ],
+    "limitations": [
+      "La validación experimental independiente (`EXP-01..EXP-18` en `turnsim_results.json` y `validation_metrics.json`) contrasta modelos cinemáticos geométricos ideales (rueda rígida sin deriva neumática, sin dinámica lateral/inercial ni pendiente/peralte de calzada); las desviaciones por rozamiento de ejes múltiples se modelan únicamente mediante correcciones empíricas escalares de batalla efectiva (`+0,12 m` o `-axleSpacing/2`).",
+      "Tanto `tests/test_engine.mjs` como `scripts/test_normativa_espanola.mjs` se ejecutan en Node.js sin DOM ni contexto WebGL: la sincronización visual 2D Canvas, 3D Three.js, eventos de usuario e interacción con teselas WMTS PNOA/WebODM reales no quedan ejercitadas en ejecución de navegador real (solo parcialmente auditadas en `visual_sync_report.json` mediante inspección de funciones exportadas).",
+      "En `validation_metrics.json`, la comparación con ODE RK4 independiente no incluye un contraste específico para el modo `EXP-11` ni `EXP-18` como trayectoria de referencia (solo `slip_audit`), y el estudio de área exacta en Shapely se evaluó sobre 5 casos (`EXP-02`, `EXP-03`, `EXP-05`, `EXP-06`, `EXP-08`) más `LONG_THINNING_300`."
+    ],
+    "verified_strengths": [
+      "Ejecución verificada en solo lectura: `tests/test_engine.mjs` supera 67/67 aserciones (18 casos de catálogo en TEST-00 + TEST-01..TEST-49) y `scripts/test_normativa_espanola.mjs` supera 20/20 aserciones, aunque con las debilidades estructurales documentadas en los hallazgos.",
+      "Exactitud cinemática excepcional en modos rectos, arcos y clotoide frente al integrador ODE RK4 independiente (`ds = 0.002 m`) en `validation_metrics.json`: errores finales de tractora y primer remolque entre `7.82e-13 m` y `1.20e-10 m` en `EXP-01..EXP-05`, `EXP-07..EXP-10`, `EXP-12` y `EXP-13`, y `2.21e-5 m` en clotoide (`EXP-06`). Exactitud analítica verificada en `EXP-02` (`Rt_error = 2.25e-5 m`, `gamma_error = 1.68e-4 deg`) y en crecimiento exponencial en retroceso perturbado `EXP-09` (`gamma_exact = 48.3327714646°` vs `48.3327714626°`, error `1.94e-9 deg`).",
+      "Convergencia de orden 4 (`p = 4.05` y `3.90`) confirmada empíricamente para `updateTrailerArcRK4` en arcos circulares (`convergence.arc` en `validation_metrics.json:346-424`, error de rumbo hasta `1.07e-11 rad`) y orden 2 exacto (`p = 2.0000`) en clotoides (`convergence.clothoid:425-503`).",
+      "Cero deslizamiento lateral espurio en avance y retroceso RK4 (`EXP-03_fwd`, `EXP-09_rev_straight_rk4`, `EXP-10_rev_arc_rk4`, `EXP-11_dock_fillet` con `maxLateralSlipTractorRatio = 0.0` y discrepancia de quinta rueda `<= 7.32e-15 m`) y rigidez poligonal perfecta verificada en `visual_sync_report.json:2-9` (error máximo de longitud/anchura `<= 7.11e-15 m` y ortogonalidad `<= 1.22e-15` en 291 estados).",
+      "Validez topológica de todas las envolventes Clipper (`turnsimIsValid = true` en `EXP-02`, `EXP-03`, `EXP-05`, `EXP-06`, `EXP-08` y `LONG_THINNING_300` en `validation_metrics.json:570-701`, con `0` autointersecciones y soporte de huecos interiores como en `EXP-02` `holes=1` y `EXP-08` corona UE 1230/2012 `compliant=true`, `tailSwing=0.4251 m`, `R_int=6.7419 m`, `R_ext=12.5 m`).",
+      "Síntesis completa de los 18 casos experimentales `EXP-01..EXP-18` verificada en `turnsim_results.json` y `validation_metrics.json`: recta 100 m (`EXP-01`, `maxW=2.55 m`), giro 540° (`EXP-02`, `maxW=6.144 m`, `holes=1`), giro 90° estándar (`EXP-03`, `maxW=5.691 m`), U-turn `front_axle` 180° (`EXP-04`, `maxW=6.489 m`, `maxArtic=40.79°`), S-turn + Pure Pursuit (`EXP-05`, `maxW=4.724 m`, PP `maxSteer=11.28°`), clotoide (`EXP-06`, `maxW=4.303 m`), giro cerrado `R=6.5 m` y saturación `R_f=2.0 m` (`EXP-07`, `maxW=18.824 m`, `maxArtic=70.02°`), glorieta y UE 1230/2012 (`EXP-08`, `COLLISION`, `eu1230.compliant=true`), retroceso recto nominal/perturbado 2° (`EXP-09`, `48.33°`), retroceso curvo RK4 vs spline (`EXP-10`, `maxArtic=131.71°` vs `7.85°`), muelle spline vs fillet (`EXP-11`, `maxArtic=23.12°` vs `179.95°`), retroceso cerrado `R=5.5 m` (`EXP-12`, `maxArtic=133.62°`), jackknife (`EXP-13`, `maxArtic=153.23°`), margen (`EXP-14`, `MARGIN_VIOLATION d=0.225 m`), `arc_curb` secante/interior (`EXP-15`, falsos negativos unitarios `1.74 m`/`1.73 m`), flota 5 tipologías (`EXP-16`, `maxW` de `2.425 m` a `6.022 m`), multicuerpo (`EXP-17`, Road Train `maxW=4.631 m` / EMS `maxW=5.907 m` con telescopado) y cúspide >105° (`EXP-18`, salto `0.6617 m`, `slip≈1.0`)."
+    ]
+  },
+  {
+    "agent": "Agente 9: Arquitectura, Integración y Calidad",
+    "files_inspected": [
+      "scripts/build_standalone_html.mjs",
+      "web/js/app.js",
+      "web/js/engine/worker_client.js",
+      "web/js/engine/worker_source.js",
+      "web/js/export/exporters.js",
+      "README.md",
+      "package.json",
+      "web/index.html",
+      "web/js/models/vehicles.js",
+      "web/js/engine/kinematics.js",
+      "web/js/engine/envelope.js",
+      "web/js/engine/collisions.js",
+      "web/js/view2d/viewer2d.js",
+      "web/js/view3d/viewer3d.js",
+      "web/js/i18n/locales.js",
+      "tests/test_engine.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/validation_metrics.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/visual_sync_report.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/audit_visual_sync.mjs",
+      "AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/README.md"
+    ],
+    "findings": [
+      {
+        "consequence": "Todos los vehículos rígidos no pertenecientes a los 4 códigos España F/C/T/A (rigid_truck_2axle, rigid_truck_3axle, city_bus_12m, coach_bus_15m, standard_turismo_p, standard_furgoneta_l2 y combinaciones rígidas personalizadas) evalúan vehicle?.isRigid como undefined y caen en los límites por defecto de camión articulado (maxPermissibleLength = 16.50 m, minNormRf = 10.30 m) en lugar de 12.00 m (o 15.00 m en autobuses de 3 ejes) y 9.10 m, invalidando el dictamen normativo en informes PDF y Markdown.",
+        "evidence": "En exporters.js:557 se evalúa `} else if (vehicle?.isRigid) {` (tras comprobar isSpainF/C/T/A en líneas 531-556). Sin embargo, en vehicles.js:476-531 (buildCombinedVehicle) la propiedad `isRigid` existe en TRACTOR_CATALOG[key].isRigid (líneas 130-306), pero NO se copia al objeto `vehicle` retornado (el motor usa `!vehicle.hasTrailer || !vehicle.trailer` en vehicles.js:879,955 y app.js:2203). En visual_sync_report.json:18-21 (`normativeBugRigidFlag`) la muestra usada fue `spain_camion_ligero_c` (que entra por `isSpainC` en línea 545 antes de llegar a línea 557), mientras que en turnsim_results.json (`catalogAudit`) `rigid_truck_2axle`, `city_bus_12m`, etc. tienen `hasTrailer: false` y `vehicle.isRigid: undefined`.",
+        "fix_proposal": "Reemplazar `vehicle?.isRigid` en exporters.js:557 por `const isRigid = Boolean(vehicle?.isRigid || !vehicle?.hasTrailer || !vehicle?.trailer);` y distinguir autobuses de 3 ejes (>12 m hasta 15 m, RD 2822/1998 / Directiva 96/53/CE) para asignar maxPermissibleLength = 15.00 m cuando corresponda.",
+        "location": "web/js/export/exporters.js:530-560, web/js/models/vehicles.js:476-531",
+        "severity": "ALTO",
+        "title": "vehicle?.isRigid siempre es undefined en buildNormativeComplianceSummary (dictamen normativo erróneo para vehículos rígidos)"
+      },
+      {
+        "consequence": "Los conjuntos frigoríficos reglamentarios de 2.60 m (renault_t_4x2_sko, scania_r_sko y cualquier combinación con schmitz_sko_cool) son dictaminados falsamente como \"EXCEDE LÍMITE\" (widthCompliant = false) y suspenden globalCompliant en los informes PDF y Markdown.",
+        "evidence": "En exporters.js:539 se fija `let maxPermissibleWidth = 2.55;` sin comprobar `vehicle?.trailer?.isReefer` (definido en vehicles.js:361 para `schmitz_sko_cool`, width: 2.600 m). Confirmado experimentalmente en visual_sync_report.json:22-26: `reeferActualWidthM: 2.6`, `maxPermissibleWidthComputedBySummary: 2.55`, `widthCompliant: false`.",
+        "fix_proposal": "Aplicar la excepción reglamentaria ATP (Directiva 96/53/CE y RD 2822/1998 Anexo IX): `const maxPermissibleWidth = (vehicle?.trailer?.isReefer || vehicle?.tractor?.isReefer) ? 2.60 : 2.55;`.",
+        "location": "web/js/export/exporters.js:539,585-587, web/js/models/vehicles.js:359-361,517",
+        "severity": "ALTO",
+        "title": "Falso incumplimiento normativo de anchura (2.55 m vs 2.60 m ATP) en semirremolques frigoríficos"
+      },
+      {
+        "consequence": "Para vehículos multicuerpo (road_train_1875 y ems_megatruck_2525), aunque el integrador cinemático, el cálculo de envolvente Clipper y el detector de colisiones evalúan ambos remolques, los exportadores SVG/DXF y los visores 2D/3D omiten por completo el segundo remolque en siluetas, bbox, mallas 3D y tablas de informe PDF/MD; además el resumen normativo los evalúa frente al límite de 16.50 m en lugar de 18.75 m / 25.25 m.",
+        "evidence": "En kinematics.js:232-271 se genera `s.trailers` (array de N remolques) pero `s.trailerPolygon` solo apunta a `trailers[0].polygon` (línea 278). En exporters.js:41,107,260,359,485, viewer2d.js:944,986,1278,1725,1743,1968 y viewer3d.js:288,1186-1226 solo se procesa `trailerPolygon` / `vehicle.trailer`. Confirmado en visual_sync_report.json:11-17: `emsStatesTrailersCount: 2`, `roadTrainStatesTrailersCount: 2`, `roadTrain2DOmitsSecondTrailer: true`, `ems2DOmitsSecondTrailer: true`, `svgEmsTrailerPolygonsPerGhost: \"solo trailerPolygon (trailers[0])\"`. Asimismo, `turnsim_results.json` (catalogAudit) muestra que `computeDerivedVehicleMetrics` devuelve `totalCoupledLength: 15.3` m para road_train_1875 y `16.55` m para ems_megatruck_2525 al ignorar `vehicle.trailers`.",
+        "fix_proposal": "Iterar sobre `s.trailers` (con respaldo en `s.trailerPolygon`) en computeTrajectoryBbox, generateSVGDiagram, generateDXFContent, Viewer2D y Viewer3D; extender `computeDerivedVehicleMetrics` y `buildNormativeComplianceSummary` para calcular longitud total y límites específicos (18.75 m tren de carretera, 25.25 m EMS).",
+        "location": "web/js/export/exporters.js:40-41,106-107,260-264,359-363,483-487,538,916-924,1176-1182, web/js/view2d/viewer2d.js:1278,1725,1968, web/js/view3d/viewer3d.js:1186-1226",
+        "severity": "ALTO",
+        "title": "Omisión sistemática del segundo cuerpo articulado (trailers[1]) en exportadores DXF/SVG/PDF, informes y visores 2D/3D"
+      },
+      {
+        "consequence": "Si una petición `recomputeAll` está en curso (`_setComputingStatus(true)` en app.js:2853) y es invalidada por `recomputeInterferences` (al arrastrar o activar un obstáculo), `activeRequestId` cambia antes de que vuelva el Worker: `worker_client.js:53-56` descarta silenciosamente la respuesta sin invocar ni borrar el callback de `_callbacks`, dejando la interfaz bloqueada en estado `\"⏳ CALCULANDO TRAYECTORIA...\"` (`isComputing = true`) y acumulando fugas de memoria en `_callbacks`. Igualmente ocurre si `worker.onerror` dispara en ejecución.",
+        "evidence": "`EngineWorkerClient` usa un único contador `this.activeRequestId` para `recomputeAll` (línea 69) y `recomputeInterferences` (línea 94). En `_handleMessage` (líneas 53-56) retorna si `id !== this.activeRequestId` sin limpiar `this._callbacks.delete(id)` ni resolver cancelación; en `onerror` (líneas 39-42) desactiva `isWorkerReady` sin rechazar callbacks pendientes. En app.js:2878, `_setComputingStatus(false)` solo se ejecuta dentro del callback de `recomputeAll`.",
+        "fix_proposal": "Separar canales o contadores por tipo de petición (o incluir una cancelación limpia que elimine de `_callbacks` las entradas obsoletas y garantice `finally`/callback de cancelación para apagar `_setComputingStatus(false)`). En `onerror`, rechazar y vaciar todos los callbacks pendientes en `_callbacks`.",
+        "location": "web/js/engine/worker_client.js:39-102, web/js/app.js:2710-2737,2853-2882",
+        "severity": "ALTO",
+        "title": "Condición de carrera y bloqueo de estado de carga en EngineWorkerClient por activeRequestId compartido y callbacks huérfanos"
+      },
+      {
+        "consequence": "El archivo DXF exportado pierde la paridad geométrica con el visor 2D y el plano SVG al no incluir la rodadura exterior izquierda/derecha de los neumáticos (útil en ingeniería viaria para verificar sobreanchos de calzada y pisada en bordillos).",
+        "evidence": "En `envelope.js:836-876` se generan 9 trazas en `simResult.traces.wheels` (`tractor_front_left/right`, `tractor_rear_left/right`, `trailer_tridem_left/right`, `trailer_axle1/2/3_center`). `generateSVGDiagram` exporta las 6 huellas de rueda (exporters.js:304-320) y `viewer2d.js:1264` las dibuja, pero `generateDXFContent` (exporters.js:474-480) solo exporta `tractor_front`, `tractor_rear`, `hitch` y `trailer_rear`. Confirmado en visual_sync_report.json:15 (`\"dxfHasWheelTracesLayer\": false`). Además `viewer3d.js:1006-1011` omite `tractor_rear_left` y `tractor_rear_right`.",
+        "fix_proposal": "Exportar `simResult.traces.wheels` en `generateDXFContent` bajo capas dedicadas (p. ej. `0_HUELLA_NEUMATICO_TRACTORA` y `0_HUELLA_NEUMATICO_REMOLQUE`) respetando `originOffset`, y alinear `viewer3d.js` añadiendo `tractor_rear_left/right`.",
+        "location": "web/js/export/exporters.js:474-480, web/js/view3d/viewer3d.js:1006-1011",
+        "severity": "MEDIO",
+        "title": "Omisión de traces.wheels (huellas de neumáticos) en la exportación CAD DXF"
+      },
+      {
+        "consequence": "1) Incluso ejecutando `npm start` sobre `web/`, el navegador NO ejecuta los módulos ES6 de `web/js/`, sino el bundle IIFE monolítico en `web/index.html` (1,405,245 B), dificultando la depuración con ES modules y ocultando errores de import/export hasta reconstruir. 2) El bundle principal carga por duplicado el motor completo (~414 KB de `worker_source.js` embebido como string JSON dentro de `bundledJs` que ya incluye los 5 módulos de cálculo), incrementando el tamaño HTML (~1.41 MB) y el tiempo de parseo JS inicial. 3) La transformación por expresiones regulares puede corromper cadenas o imports sin cláusula `from`.",
+        "evidence": "En `scripts/build_standalone_html.mjs:70-74` se sobrescribe `web/js/engine/worker_source.js` (413,815 bytes), y luego `MODULE_ORDER` (líneas 76-92) incluye tanto los 5 módulos fuente como `worker_source.js` dentro de `bundledJs`. En líneas 1020-1031 se sobrescriben los 5 HTML (`web/index.html`, `web/simulacion_threejs.html`, `simulacion_threejs.html`, `index.html`, `TurnSim_Standalone.html`) con contenido idéntico (SHA-256 `d8eb3e1d1a262e8307c350b88ccd8bb1b421b0ae3cc23fd3a4a3ece03349f3d8`, 1,405,245 bytes cada uno). `stripImportsAndExports` (líneas 19-32) usa regex simples.",
+        "fix_proposal": "Mantener `web/index.html` como punto de entrada modular limpio (`<script type=\"module\" src=\"js/app.js\">`) generado o separado de los bundles standalone en raíz (`index.html`, `TurnSim_Standalone.html`), generar `worker_source.js` fuera de `MODULE_ORDER` o construirlo en tiempo de compilación sin duplicarlo cuando no se requiera, y migrar a un empaquetador basado en AST (esbuild/rollup) o validar con lint/CI.",
+        "location": "scripts/build_standalone_html.mjs:19-105,1020-1031, web/index.html:1-120",
+        "severity": "MEDIO",
+        "title": "Sobrescritura de web/index.html por bundle monolítico, duplicación de 414 KB del motor en el hilo principal y stripping ESM por regex"
+      },
+      {
+        "consequence": "1) Al borrar el trazado o quedar en visor limpio, la cápsula de lectura mantiene el último texto de PK obsoleto (`PK 25.00 m / ...`) en lugar de volver a `PK 0.00 m`. 2) El usuario no dispone en la UI del selector de punto de referencia de dirección (`front_axle` vs `rear_axle`) ni del botón directo de Markdown. 3) Tras Deshacer/Rehacer (`Ctrl+Z`/`Ctrl+Y`), los waypoints interactivos en `viewer2D` y `inp-waypoints-text` quedan desincronizados respecto a `this.maneuver`. 4) Al guardar/cargar `.turnsim.json`, se pierden los ejes de referencia, el fondo DXF, el origen georreferenciado (`activeGeoOrigin`) y el modo de trayectoria. 5) Para `road_train_1875` y `ems_megatruck_2525`, `select-trailer` queda habilitado erróneamente y al cambiarlo destruye la configuración multicuerpo.",
+        "evidence": "1) `app.js:1053,2764,2818` consultan `#timeline-pk-val`, pero el DOM en `build_standalone_html.mjs:777` (y `app.js:3035`) usa `#timeline-readout`. 2) `app.js:1372,2323` y `app.js:1953` referencian `#sel-steering-ref-point` y `#btn-export-report-md`, ausentes en `build_standalone_html.mjs`. 3) `getSnapshot()`/`restoreSnapshot()` (`app.js:288-351`) no guardan ni restauran `viewer2D.waypoints`, `cadBackgroundEntities`, `activeGeoOrigin` ni `trajectoryMode`. 4) `exportSessionJSON()`/`importSessionJSON()` (`app.js:398-517`) omiten `referenceAxes`, `cadBackgroundEntities`, `activeGeoOrigin` y `trajectoryMode`, y líneas 469-470 usan fallback `\"renault_t_480\"`/`\"schmitz_sko_cool\"` incongruente con el constructor (`spain_tractor_t`/`spain_semitrailer_t`). 5) `_populateVehicleInputs()` deshabilita `trailerSelect` por `isMultiBodyFixed` en línea 2215 pero lo vuelve a sobrescribir en línea 2252 con `tlSelect.disabled = isRigid`.",
+        "fix_proposal": "Corregir `#timeline-pk-val` -> `#timeline-readout`; incluir `#sel-steering-ref-point` en Etapa 3 del HTML; incluir `waypoints`, `cadBackgroundEntities`, `activeGeoOrigin`, `trajectoryMode` e `isCustomModified` en snapshots y `.turnsim.json`; eliminar la sobrescritura de `tlSelect.disabled` en `app.js:2252` manteniendo `isRigid || isMultiBodyFixed`.",
+        "location": "web/js/app.js:288-351,398-517,1053,1372,1953,2215,2252,2323,2764,2818, scripts/build_standalone_html.mjs:777",
+        "severity": "MEDIO",
+        "title": "Inconsistencias de gestión de estado (snapshots/sesiones incompletas), IDs huérfanos en DOM y desbloqueo indebido de select-trailer en multicuerpo"
+      },
+      {
+        "consequence": "Cualquier obstáculo importado o definido con `isOpen: true` o `type: \"boundary\"` (como lindes de parcela cerrados en vértices pero abiertos topológicamente, caso TEST-32) se evalúa correctamente como línea abierta en colisiones, pero se dibuja y exporta como polígono cerrado relleno en visor 2D, visor 3D, SVG y DXF.",
+        "evidence": "En `collisions.js:477`: `const isOpen = obs.shape === \"polyline\" || obs.shape === \"arc_curb\" || obs.type === \"road_edge\" || obs.type === \"boundary\" || Boolean(obs.isOpen);`. En cambio, `exporters.js:288` (SVG), `exporters.js:494` (DXF), `viewer2d.js:1853` y `viewer3d.js:1022` solo comprueban `obs.shape === \"polyline\" || obs.shape === \"arc_curb\" || obs.type === \"road_edge\"`.",
+        "fix_proposal": "Extraer un helper compartido `isObstacleOpen(obs)` en `collisions.js` y reutilizarlo en `exporters.js`, `viewer2d.js` y `viewer3d.js`.",
+        "location": "web/js/engine/collisions.js:477, web/js/export/exporters.js:288,494, web/js/view2d/viewer2d.js:1853, web/js/view3d/viewer3d.js:1022",
+        "severity": "MEDIO",
+        "title": "Divergencia en detección de polilínea abierta (isOpen / boundary) entre motor de colisiones y exportadores/visores"
+      },
+      {
+        "consequence": "Induce a error a desarrolladores y auditores sobre el punto de arranque por defecto, el alcance real de las pruebas automatizadas, los módulos reales del repositorio y los requisitos de conectividad para Three.js y capas cartográficas.",
+        "evidence": "1) `README.md:11` afirma que arranca con \"Renault Trucks T 480 + Schmitz S.KO Cool listo para simular\", pero `app.js:112-125` inicializa `spain_camion_articulado_t` (`spain_tractor_t` + `spain_semitrailer_t`) y `segments: []` (visor vacío). 2) `README.md:72,99` indica \"18 pruebas\", pero `tests/test_engine.mjs` ejecuta 50 bloques (`TEST-00` a `TEST-49`) con 67 aserciones (`67 superadas, 0 fallidas`). 3) `README.md:40-76` omite archivos clave (`worker_client.js`, `worker_source.js`, `dxf_importer.js`, `geojson_importer.js`, `locales.js`, `vendor/clipper.js`, `vendor/earcut.js`, `TurnSim_Standalone.html`, `manifest.json`, `ejemplo_glorieta_espana.geojson`) y presenta `web/index.html` como fuente modular cuando es un artefacto generado. 4) `README.md:18` afirma \"sin dependencias externas\", omitiendo que `Three.js` r128 y `OrbitControls` se cargan por CDN (`cdnjs.cloudflare.com`, `cdn.jsdelivr.net`) y PNOA/Nominatim/XYZ requieren red.",
+        "fix_proposal": "Actualizar `README.md` reflejando las 50 pruebas (67 aserciones), el árbol real completo de `web/js/` y raíz, el vehículo inicial por defecto (`spain_camion_articulado_t`), el rol real de `build_standalone_html.mjs` y las dependencias CDN/red opcionales para 3D y cartografía.",
+        "location": "README.md:11,18,40-76,99, web/js/app.js:112-125, tests/test_engine.mjs:1-2299",
+        "severity": "MEDIO",
+        "title": "Múltiples discrepancias técnicas y estructurales en README.md respecto al código real"
+      },
+      {
+        "consequence": "Posible inyección HTML/DOM (XSS) en resultados del buscador OSM o nombres de vehículos malformados, fuga menor de Blob URL en `worker_client.js`, nombres de fichero exportados con guion bajo sobrante (`barrido_id_.dxf`), y pérdida potencial de unidades/capas en importadores DXF estrictos.",
+        "evidence": "1) `app.js:4467,4478-4479,4572` interpola `query`, `r.title` y `r.subtitle` directamente en `innerHTML` sin `escapeHTML`; lo mismo ocurre en `app.js:2294,2302` y `exporters.js:901,906,927,1305`. 2) `worker_client.js:36` crea `blobUrl = URL.createObjectURL(blob)` sin `URL.revokeObjectURL(blobUrl)`. 3) `app.js:1976,1991` usa `${this.selectedScenarioId}` cuando vale `\"\"` generando `barrido_spain_camion_articulado_t_.dxf`. 4) `generateDXFContent` (`exporters.js:437-524`) solo emite la sección `ENTITIES` sin `HEADER` (`$INSUNITS`) ni tabla `TABLES/LAYER`, y en `build_standalone_html.mjs:167-168` los scripts CDN carecen de atributos `integrity` (SRI).",
+        "fix_proposal": "Aplicar `escapeHTML` en toda interpolación DOM/HTML; revocar `blobUrl` tras instanciar el Worker; sanear `selectedScenarioId || \"personalizado\"` en nombres de exportación; añadir `HEADER` (`$INSUNITS = 6`) y tabla `LAYER` en DXF junto a `integrity` SRI en etiquetas `<script>` externas.",
+        "location": "web/js/app.js:1976,1991,2294,4467,4478,4572, web/js/engine/worker_client.js:36, web/js/export/exporters.js:437,901,1305, scripts/build_standalone_html.mjs:167-168",
+        "severity": "BAJO",
+        "title": "Falta de escapeHTML en interpolaciones DOM, fuga menor de Blob URL, nombres DXF/SVG sin escenario y ausencia de cabecera DXF / SRI"
+      },
+      {
+        "consequence": "Al conmutar a inglés (`🌐 EN`), gran parte de la interfaz HTML (etapas 1-6, botones de barra superior y visor) permanece en español y varias claves del diccionario `en` en `locales.js` contienen texto literal en español.",
+        "evidence": "En `web/js/i18n/locales.js:302,311,315-318,327-332`, las entradas `LOCALES.en.btn_clear_path`, `dialog_pnoa_title`, `placeholder_toponym_search`, `toponym_search_title`, `curves_panel_title`, `curves_steer_label`, `curves_artic_label` están en español (de hecho `tests/test_engine.mjs:1627,1632-1640` fuerza explícitamente que esas claves en `en` sean idénticas al español). En `scripts/build_standalone_html.mjs`, la mayoría de controles carecen de atributos `data-i18n`.",
+        "fix_proposal": "Completar atributos `data-i18n` en la plantilla HTML y decidir explícitamente si la interfaz soporta traducción completa al inglés o si se consolida un modo técnico unificado en español sin conmutador parcial.",
+        "location": "web/js/i18n/locales.js:302-333,392-423, scripts/build_standalone_html.mjs:176-799",
+        "severity": "BAJO",
+        "title": "Cobertura i18n parcial en plantilla HTML y claves en español dentro del diccionario inglés"
+      }
+    ],
+    "limitations": [
+      "Sin entorno de navegador headless ejecutado durante esta inspección estática: la ejecución DOM interactiva de `app.js`, WebGL (`Viewer3D`) y el renderizado `Canvas` (`Viewer2D`) se verificaron por análisis directo del código y mediante las salidas experimentales en disco (`validation_metrics.json`, `visual_sync_report.json`, `turnsim_results.json`) más la suite `tests/test_engine.mjs` (67/67 aserciones superadas).",
+      "El sistema de compilación en `build_standalone_html.mjs` depende de convenciones sintácticas simples (eliminación por regex de `import`/`export`), lo cual impone restricciones arquitectónicas para usar re-exportaciones dinámicas, side-effect imports o código de terceros en ESM sin un bundler AST.",
+      "Los informes PDF estructurados y snapshots gráficos (`exporters.js:1089,1323`) dependen de `window.open` + `window.print()` del navegador (con fallback a descarga `.html`), y las ortofotos PNOA/XYZ, la geocodificación Nominatim y el visor 3D (Three.js CDN) requieren conectividad de red (con degradación elegante en 2D offline).",
+      "La comprobación geométrica sigue siendo estrictamente 2D en planta (`evaluateObstacleInterferences` marca como `NOT_EVALUABLE` obstáculos con `requiresVerticalClearanceCheck && !vehicleHeightVerified`) y la pila `CommandHistory` (`app.js:58-96`) serializa snapshots JSON completos acotados a 30 estados en memoria."
+    ],
+    "verified_strengths": [
+      "Suite de pruebas automatizadas robusta: `node tests/test_engine.mjs` ejecutada en solo lectura supera 67/67 aserciones (`TEST-00` a `TEST-49`), incluyendo contraste cruzado con `brombirium/schlepp`, convergencia RK4, CCD, curvas clotoideas, spline Catmull-Rom, UTM ETRS89, PNOA/WebODM y unión booleana Clipper.",
+      "Arquitectura de Worker con repliegue transparente: `EngineWorkerClient` (`web/js/engine/worker_client.js`) encapsula la ejecución asíncrona mediante Blob Inline Worker (`worker_source.js`) con fallback síncrono automático cuando `Worker`/`Blob` no están disponibles (entornos Node/tests o restricciones CSP).",
+      "Validación matemática y geométrica independiente verificada en `validation_metrics.json`: errores de posición final RK4 frente a ODE de referencia del orden de `1e-11` a `1e-5` m (`EXP-01` a `EXP-17`), orden empírico circular `4.05` (`arcStepDeg` 4° -> 2°), 0 autointersecciones en envolventes Clipper (`turnsimIsValid: true` en todos los casos) e invariancia rígida de polígonos comprobada en `visual_sync_report.json` (`maxTractorLenErrM = 4.44e-15` m, `maxOrthogonalityCosErr = 1.22e-15` en 291 estados).",
+      "Seguridad en sanitización parcial y persistencia local: `escapeHTML` aplicado en textos de usuario de toasts, tarjetas de obstáculos, modales DXF/GeoJSON y datos de diligencia técnica (`app.js:46-53`, `exporters.js:9-16`), además de autoguardado con recuperación (`localStorage`) y serialización `.turnsim.json` con exclusión explícita de tokens XYZ (`app.js:301`).",
+      "Generación de SVG vectorial a escala métrica 1:1 con vista general + encuadre de detalle (`computeTrajectoryBbox`, `overviewMode`, `highlightBbox`) y soporte completo de polígonos con agujeros (`fill-rule=\"evenodd\"` en `exporters.js:228-253`)."
+    ]
+  }
+]

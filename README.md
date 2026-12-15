@@ -58,7 +58,7 @@ TurnSim/
 │   │   ├── app.js                     # Controlador principal e interactividad
 │   │   ├── models/vehicles.js         # Catálogo de tractoras, remolques y combinaciones
 │   │   ├── engine/kinematics.js       # Integrador numérico RK4 y tractrices
-│   │   ├── engine/envelope.js         # Envolventes OBB Liang-Barsky y huellas
+│   │   ├── engine/envelope.js         # Envolventes continuas Vatti (Clipper) y huellas
 │   │   ├── engine/collisions.js       # Evaluador de interferencias y escenarios
 │   │   ├── view2d/viewer2d.js         # Visor 2D Canvas con herramienta de medición
 │   │   ├── view3d/viewer3d.js         # Visor 3D Three.js
@@ -69,7 +69,7 @@ TurnSim/
 │   ├── build_standalone_html.mjs      # Compilador autónomo en archivo único (sin servidor / sin CORS)
 │   └── export_dxf.py                  # Script Python para exportación de referencia CAD
 ├── tests/                             # Batería de pruebas automatizadas
-│   └── test_engine.mjs                # 18 pruebas unitarias y de integración geométrica
+│   └── test_engine.mjs                # 67 pruebas unitarias y de integración geométrica
 └── exports/                           # Salidas CAD exportadas de referencia
     ├── trailer_1650_giro90.dxf
     └── trailer_1650_giro90.svg

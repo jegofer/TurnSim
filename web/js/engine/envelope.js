@@ -358,13 +358,12 @@ export function computeAdaptiveSampledIndices(states, options = {}) {
     }
   }
 
-  // Siempre incluir el estado final de la maniobra
+  // Siempre incluir el estado final de la maniobra sin diezmado uniforme destructivo (solo acotado en previewMode)
   if (indices[indices.length - 1] !== n - 1) {
     indices.push(n - 1);
   }
 
-  // Si sobrepasa 300 cápsulas en maniobras excepcionalmente largas, filtrar uniformemente para acotar coste
-  if (indices.length > 300) {
+  if (options.previewMode && indices.length > 300) {
     const stride = Math.ceil(indices.length / 300);
     const thinned = [];
     for (let j = 0; j < indices.length; j += stride) {
@@ -842,7 +841,9 @@ export function buildCompleteSimulationResult(vehicle, maneuver, options = {}) {
       trailer_tridem_right: [],
       trailer_axle1_center: [],
       trailer_axle2_center: [],
-      trailer_axle3_center: []
+      trailer_axle3_center: [],
+      secondary_left: [],
+      secondary_right: []
     }
   };
 
@@ -869,9 +870,23 @@ export function buildCompleteSimulationResult(vehicle, maneuver, options = {}) {
         traces.wheels.trailer_axle3_center.push(s.trailerAxles[2].center);
         traces.wheels.trailer_tridem_left.push(s.trailerAxles[1].left);
         traces.wheels.trailer_tridem_right.push(s.trailerAxles[1].right);
+      } else if (s.trailerAxles.length === 2) {
+        traces.wheels.trailer_axle1_center.push(s.trailerAxles[0].center);
+        traces.wheels.trailer_axle2_center.push(s.trailerAxles[1].center);
+        traces.wheels.trailer_tridem_left.push(s.trailerAxles[1].left);
+        traces.wheels.trailer_tridem_right.push(s.trailerAxles[1].right);
       } else if (s.trailerAxles.length === 1) {
         traces.wheels.trailer_tridem_left.push(s.trailerAxles[0].left);
         traces.wheels.trailer_tridem_right.push(s.trailerAxles[0].right);
+      }
+    }
+
+    if (Array.isArray(s.trailers) && s.trailers.length > 1) {
+      const lastTr = s.trailers[s.trailers.length - 1];
+      if (lastTr && Array.isArray(lastTr.axles) && lastTr.axles.length > 0) {
+        const refAx = lastTr.axles[lastTr.axles.length === 3 ? 1 : lastTr.axles.length - 1];
+        traces.wheels.secondary_left.push(refAx.left);
+        traces.wheels.secondary_right.push(refAx.right);
       }
     }
 

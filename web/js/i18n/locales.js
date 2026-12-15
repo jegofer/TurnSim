@@ -46,7 +46,7 @@ export const LOCALES = {
 
     // Sección C
     section_c_title: "C. Configuración de la maniobra",
-    stage_1_title: "1. Escenario y entorno CAD / GIS",
+    stage_1_title: "1. Escenario y mapa base",
     stage_2_title: "2. Selección y cotas de vehículo",
     stage_3_title: "3. Trazado y tramos de maniobra",
     stage_4_title: "4. Simulación cinemática y capas",
@@ -136,6 +136,9 @@ export const LOCALES = {
     btn_toggle_pnoa: "🛰️ Ortofoto PNOA",
     btn_config_pnoa: "⚙️ Configurar PNOA",
     dialog_pnoa_title: "🛰️ Capa de ortofotografías aéreas PNOA (IGN)",
+    chk_xyz: "🛰️ Servicio XYZ",
+    btn_toggle_xyz: "🛰️ Servicio XYZ",
+    dialog_xyz_title: "🛰️ Servicio XYZ — Ortoimagen WebODM / Teselas EPSG:3857",
     placeholder_toponym_search: "🔍 Buscar lugar en España (OSM)...",
     toponym_search_title: "Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y posicionar la ortofoto PNOA",
     toponym_no_results: "No se encontraron lugares en España para esta búsqueda",
@@ -216,7 +219,7 @@ export const LOCALES = {
 
     // Section C
     section_c_title: "C. Maneuver & Path Setup",
-    stage_1_title: "1. CAD / GIS Scenario & Environment",
+    stage_1_title: "1. Scenario & Basemap",
     stage_2_title: "2. Vehicle Selection & Dimensions",
     stage_3_title: "3. Path & Maneuver Segments",
     stage_4_title: "4. Kinematic Simulation & Layers",
@@ -306,6 +309,9 @@ export const LOCALES = {
     btn_toggle_pnoa: "🛰️ PNOA Orthophoto",
     btn_config_pnoa: "⚙️ Configure PNOA",
     dialog_pnoa_title: "🛰️ Capa de ortofotografías aéreas PNOA (IGN)",
+    chk_xyz: "🛰️ XYZ Service",
+    btn_toggle_xyz: "🛰️ XYZ Service",
+    dialog_xyz_title: "🛰️ XYZ Service — WebODM Orthophoto / EPSG:3857 Tiles",
     placeholder_toponym_search: "🔍 Buscar lugar en España (OSM)...",
     toponym_search_title: "Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y posicionar la ortofoto PNOA",
     toponym_no_results: "No se encontraron lugares en España para esta búsqueda",

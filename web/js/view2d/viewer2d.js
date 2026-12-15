@@ -61,6 +61,141 @@ export function utmToLatLon(easting, northing, zone = 30, northern = true) {
   return { lat: Number(latDeg.toFixed(6)), lon: Number(lonDeg.toFixed(6)) };
 }
 
+/**
+ * Deriva la URL del descriptor TileJSON de WebODM a partir de una plantilla de teselas
+ * (p. ej. ".../orthophoto/tiles/{z}/{x}/{y}.png" -> ".../orthophoto/tiles.json").
+ */
+export function deriveWebOdmTileJsonUrl(urlTemplate) {
+  if (typeof urlTemplate !== "string") return null;
+  const trimmed = urlTemplate.trim();
+  if (!trimmed) return null;
+  const qIdx = trimmed.indexOf("?");
+  const base = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
+  const query = qIdx >= 0 ? trimmed.slice(qIdx) : "";
+  const match = base.match(/^(.*)\/tiles\/\{z\}\/\{x\}\/\{-?y\}[^/]*$/i);
+  if (!match) return null;
+  return `${match[1]}/tiles.json${query}`;
+}
+
+/**
+ * Construye la URL final de una tesela sustituyendo {z}, {x}, {y} o {-y}.
+ */
+export function buildXyzTileUrl(urlTemplate, z, col, row, scheme = "xyz") {
+  if (typeof urlTemplate !== "string" || !urlTemplate) return "";
+  const numTiles = Math.pow(2, z);
+  const tmsRow = numTiles - 1 - row;
+  const yVal = scheme === "tms" ? tmsRow : row;
+  return urlTemplate
+    .replace(/\{z\}/gi, String(z))
+    .replace(/\{x\}/gi, String(col))
+    .replace(/\{-y\}/gi, String(tmsRow))
+    .replace(/\{y\}/gi, String(yVal));
+}
+
+/**
+ * Calcula la rejilla de teselas Web Mercator (EPSG:3857) visible en el visor,
+ * aplicando overzoom cuando targetZ > maxZoom y recorte opcional por bounds [minLon, minLat, maxLon, maxLat].
+ */
+export function computeWebMercatorTileGrid({
+  lat0,
+  lon0,
+  anchorWx = 0,
+  anchorWy = 0,
+  minWx,
+  maxWx,
+  minWy,
+  maxWy,
+  scale,
+  minZoom = 4,
+  maxZoom = 20,
+  bounds = null
+}) {
+  const C = 40075016.68557849;
+  const halfC = C / 2;
+  const radLat0 = (lat0 * Math.PI) / 180;
+  const cosLat0 = Math.cos(radLat0);
+
+  const lonLatTo3857 = (lon, lat) => {
+    const x = (lon * C) / 360;
+    const s = Math.max(-0.9999, Math.min(0.9999, Math.sin((lat * Math.PI) / 180)));
+    const y = (Math.log((1 + s) / (1 - s)) / 2) * (C / (2 * Math.PI));
+    return [x, y];
+  };
+
+  const [anchorX3857, anchorY3857] = lonLatTo3857(lon0, lat0);
+  const minX3857 = anchorX3857 + (minWx - anchorWx) / cosLat0;
+  const maxX3857 = anchorX3857 + (maxWx - anchorWx) / cosLat0;
+  const minY3857 = anchorY3857 + (minWy - anchorWy) / cosLat0;
+  const maxY3857 = anchorY3857 + (maxWy - anchorWy) / cosLat0;
+
+  const targetZ = Math.round(Math.log2((C * cosLat0 * scale) / 256));
+  const z = Math.max(minZoom, Math.min(maxZoom, targetZ));
+  const numTiles = Math.pow(2, z);
+  const tileRes3857 = C / numTiles;
+
+  let colMin = Math.max(0, Math.min(numTiles - 1, Math.floor((minX3857 + halfC) / tileRes3857)));
+  let colMax = Math.max(0, Math.min(numTiles - 1, Math.floor((maxX3857 + halfC) / tileRes3857)));
+  let rowMin = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - maxY3857) / tileRes3857)));
+  let rowMax = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - minY3857) / tileRes3857)));
+
+  if (Array.isArray(bounds) && bounds.length === 4 && bounds.every((v) => typeof v === "number" && Number.isFinite(v))) {
+    const [bMinLon, bMinLat, bMaxLon, bMaxLat] = bounds;
+    const [bMinX, bMinY] = lonLatTo3857(bMinLon, bMinLat);
+    const [bMaxX, bMaxY] = lonLatTo3857(bMaxLon, bMaxLat);
+    const bColMin = Math.max(0, Math.min(numTiles - 1, Math.floor((bMinX + halfC) / tileRes3857)));
+    const bColMax = Math.max(0, Math.min(numTiles - 1, Math.floor((bMaxX + halfC) / tileRes3857)));
+    const bRowMin = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - bMaxY) / tileRes3857)));
+    const bRowMax = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - bMinY) / tileRes3857)));
+    colMin = Math.max(colMin, bColMin);
+    colMax = Math.min(colMax, bColMax);
+    rowMin = Math.max(rowMin, bRowMin);
+    rowMax = Math.min(rowMax, bRowMax);
+  }
+
+  if (colMin > colMax || rowMin > rowMax) {
+    return {
+      z,
+      numTiles,
+      tileRes3857,
+      anchorX3857,
+      anchorY3857,
+      cosLat0,
+      halfC,
+      colMin: 1,
+      colMax: 0,
+      rowMin: 1,
+      rowMax: 0,
+      empty: true
+    };
+  }
+
+  const totalCols = colMax - colMin + 1;
+  const totalRows = rowMax - rowMin + 1;
+  if (totalCols * totalRows > 120) {
+    const midCol = Math.floor((colMin + colMax) / 2);
+    const midRow = Math.floor((rowMin + rowMax) / 2);
+    colMin = Math.max(colMin, midCol - 5);
+    colMax = Math.min(colMax, midCol + 5);
+    rowMin = Math.max(rowMin, midRow - 4);
+    rowMax = Math.min(rowMax, midRow + 4);
+  }
+
+  return {
+    z,
+    numTiles,
+    tileRes3857,
+    anchorX3857,
+    anchorY3857,
+    cosLat0,
+    halfC,
+    colMin,
+    colMax,
+    rowMin,
+    rowMax,
+    empty: false
+  };
+}
+
 export class Viewer2D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -85,6 +220,7 @@ export class Viewer2D {
     this.flashCircle = null;
     this._flashRafId = null;
     this.isComputing = false;
+    this.theme = "dark";
 
     this.layers = {
       grid: true,
@@ -98,7 +234,8 @@ export class Viewer2D {
       obstacles: true,
       dimensions: true,
       axlesAndPoints: true,
-      pnoa: false
+      pnoa: false,
+      xyz: false
     };
 
     // Capa de Ortofotografías Aéreas PNOA (Instituto Geográfico Nacional de España - IGN)
@@ -112,6 +249,23 @@ export class Viewer2D {
       anchorWorldY: 0.0
     };
     this.pnoaTileCache = new Map();
+
+    // Capa de Ortoimagen por Servicio XYZ personalizado (WebODM / TMS)
+    this.xyzConfig = {
+      enabled: false,
+      urlTemplate: "",
+      token: "",
+      opacity: 0.9,
+      minZoom: 12,
+      maxZoom: 22,
+      scheme: "xyz",
+      bounds: null,
+      centerLat: null,
+      centerLon: null,
+      attribution: "Servicio XYZ / WebODM"
+    };
+    this.xyzTileCache = new Map();
+    this.xyzCanvasTainted = false;
 
     this.isDragging = false;
     this._mousePanning = false;
@@ -919,6 +1073,68 @@ export class Viewer2D {
     });
   }
 
+  _clearTileCache(cache) {
+    if (!cache) return;
+    for (const img of cache.values()) {
+      if (img && img._objectUrl) {
+        try { URL.revokeObjectURL(img._objectUrl); } catch (_) { /* ignore */ }
+      }
+    }
+    cache.clear();
+  }
+
+  setXyzConfig(cfg) {
+    if (!cfg || typeof cfg !== "object") return;
+    let invalidateCache = false;
+    if (typeof cfg.enabled === "boolean") {
+      this.xyzConfig.enabled = cfg.enabled;
+      this.layers.xyz = cfg.enabled;
+    }
+    if (typeof cfg.urlTemplate === "string" && cfg.urlTemplate.trim() !== this.xyzConfig.urlTemplate) {
+      this.xyzConfig.urlTemplate = cfg.urlTemplate.trim();
+      invalidateCache = true;
+    }
+    if (typeof cfg.token === "string" && cfg.token.trim() !== this.xyzConfig.token) {
+      this.xyzConfig.token = cfg.token.trim();
+      invalidateCache = true;
+    }
+    if (typeof cfg.scheme === "string" && (cfg.scheme === "xyz" || cfg.scheme === "tms") && cfg.scheme !== this.xyzConfig.scheme) {
+      this.xyzConfig.scheme = cfg.scheme;
+      invalidateCache = true;
+    }
+    if (typeof cfg.opacity === "number" && !isNaN(cfg.opacity)) {
+      this.xyzConfig.opacity = Math.max(0.1, Math.min(1.0, cfg.opacity));
+    }
+    if (typeof cfg.minZoom === "number" && Number.isFinite(cfg.minZoom)) {
+      this.xyzConfig.minZoom = Math.max(0, Math.min(24, Math.floor(cfg.minZoom)));
+    }
+    if (typeof cfg.maxZoom === "number" && Number.isFinite(cfg.maxZoom)) {
+      this.xyzConfig.maxZoom = Math.max(this.xyzConfig.minZoom, Math.min(24, Math.floor(cfg.maxZoom)));
+    }
+    if (cfg.bounds === null || (Array.isArray(cfg.bounds) && cfg.bounds.length === 4)) {
+      this.xyzConfig.bounds = cfg.bounds;
+    }
+    if (typeof cfg.centerLat === "number" && Number.isFinite(cfg.centerLat)) {
+      this.xyzConfig.centerLat = cfg.centerLat;
+    }
+    if (typeof cfg.centerLon === "number" && Number.isFinite(cfg.centerLon)) {
+      this.xyzConfig.centerLon = cfg.centerLon;
+    }
+    if (typeof cfg.attribution === "string" && cfg.attribution.trim()) {
+      this.xyzConfig.attribution = cfg.attribution.trim();
+    }
+    if (invalidateCache) {
+      this._clearTileCache(this.xyzTileCache);
+      this.xyzCanvasTainted = false;
+    }
+    this.render();
+  }
+
+  setTheme(theme) {
+    this.theme = theme === "light" ? "light" : "dark";
+    this.render();
+  }
+
   setFrameIndex(stateIdx) {
     if (!this.simResult || !this.simResult.states.length) return;
     this.currentStateIndex = Math.max(0, Math.min(this.simResult.states.length - 1, Math.floor(stateIdx)));
@@ -931,12 +1147,17 @@ export class Viewer2D {
     const h = this.height || 600;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#0b1120";
+    ctx.fillStyle = this.theme === "light" ? "#f8fafc" : "#0b1120";
     ctx.fillRect(0, 0, w, h);
 
     // Ortofotografía aérea oficial PNOA (Instituto Geográfico Nacional - IGN)
     if (this.layers.pnoa && this.pnoaConfig && this.pnoaConfig.enabled) {
       this._drawPnoaLayer(ctx, w, h);
+    }
+
+    // Capa de ortoimagen por Servicio XYZ personalizado (WebODM / TMS) superpuesta
+    if (this.layers.xyz && this.xyzConfig && this.xyzConfig.enabled && this.xyzConfig.urlTemplate) {
+      this._drawXyzLayer(ctx, w, h);
     }
 
     if (this.layers.grid) {
@@ -976,7 +1197,8 @@ export class Viewer2D {
                          (this.referenceAxes && this.referenceAxes.length > 0) ||
                          (this.obstacles && this.obstacles.length > 0) ||
                          (this.waypoints && this.waypoints.length > 0) ||
-                         (this.layers.pnoa && this.pnoaConfig && this.pnoaConfig.enabled);
+                         (this.layers.pnoa && this.pnoaConfig && this.pnoaConfig.enabled) ||
+                         (this.layers.xyz && this.xyzConfig && this.xyzConfig.enabled && this.xyzConfig.urlTemplate);
       if (!hasContent) {
         this._drawEmptyStateNotice(ctx, w, h);
       }
@@ -1047,13 +1269,25 @@ export class Viewer2D {
       this._drawPolyline(ctx, wt.tractor_rear_right, "rgba(148, 163, 184, 0.45)", 1.0, [3, 3]);
       this._drawPolyline(ctx, wt.trailer_tridem_left, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
       this._drawPolyline(ctx, wt.trailer_tridem_right, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
+      if (wt.secondary_left && wt.secondary_left.length > 1) {
+        this._drawPolyline(ctx, wt.secondary_left, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
+      }
+      if (wt.secondary_right && wt.secondary_right.length > 1) {
+        this._drawPolyline(ctx, wt.secondary_right, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
+      }
     }
 
     // 5. Siluetas intermedias (ghosts)
     if (this.layers.ghosts && this.simResult.ghosts) {
       for (const g of this.simResult.ghosts) {
         this._drawPolygon(ctx, g.tractorPolygon, null, "rgba(148, 163, 184, 0.30)", 1.0, []);
-        if (g.trailerPolygon) {
+        if (Array.isArray(g.trailers) && g.trailers.length > 0) {
+          for (const tr of g.trailers) {
+            if (tr.polygon) {
+              this._drawPolygon(ctx, tr.polygon, null, "rgba(148, 163, 184, 0.28)", 1.0, [4, 3]);
+            }
+          }
+        } else if (g.trailerPolygon) {
           this._drawPolygon(ctx, g.trailerPolygon, null, "rgba(148, 163, 184, 0.28)", 1.0, [4, 3]);
         }
       }
@@ -1175,141 +1409,210 @@ export class Viewer2D {
 
   _drawPnoaLayer(ctx, width, height) {
     if (!this.layers.pnoa || !this.pnoaConfig || !this.pnoaConfig.enabled) return;
+    this._drawWebMercatorTileLayer(
+      ctx,
+      width,
+      height,
+      {
+        opacity: this.pnoaConfig.opacity ?? 0.8,
+        minZoom: 4,
+        maxZoom: 20,
+        bounds: null
+      },
+      this.pnoaTileCache,
+      (z, col, row) =>
+        `https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix=${z}&TileRow=${row}&TileCol=${col}`,
+      "🛰️ IGN España — Ortofoto PNOA",
+      { badgeOffsetY: 0, allowNoCorsFallback: false, token: "" }
+    );
+  }
 
-    const lat0 = this.pnoaConfig.centerLat || 40.3872;
-    const lon0 = this.pnoaConfig.centerLon || -3.8785;
-    const radLat0 = (lat0 * Math.PI) / 180;
-    const cosLat0 = Math.cos(radLat0);
+  _drawXyzLayer(ctx, width, height) {
+    if (!this.layers.xyz || !this.xyzConfig || !this.xyzConfig.enabled || !this.xyzConfig.urlTemplate) return;
+    const pnoaActive = Boolean(this.layers.pnoa && this.pnoaConfig && this.pnoaConfig.enabled);
+    this._drawWebMercatorTileLayer(
+      ctx,
+      width,
+      height,
+      {
+        opacity: this.xyzConfig.opacity ?? 0.9,
+        minZoom: this.xyzConfig.minZoom ?? 12,
+        maxZoom: this.xyzConfig.maxZoom ?? 22,
+        bounds: this.xyzConfig.bounds || null
+      },
+      this.xyzTileCache,
+      (z, col, row) => buildXyzTileUrl(this.xyzConfig.urlTemplate, z, col, row, this.xyzConfig.scheme || "xyz"),
+      `🛰️ ${this.xyzConfig.attribution || "Servicio XYZ / WebODM"}`,
+      {
+        badgeOffsetY: pnoaActive ? 24 : 0,
+        allowNoCorsFallback: true,
+        token: this.xyzConfig.token || "",
+        onTainted: () => {
+          this.xyzCanvasTainted = true;
+        }
+      }
+    );
+  }
 
+  _drawWebMercatorTileLayer(ctx, width, height, layerCfg, tileCache, buildUrlFn, attributionText, options = {}) {
+    const lat0 = this.pnoaConfig.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = this.pnoaConfig.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
     const anchorWx = this.pnoaConfig.anchorWorldX || 0.0;
     const anchorWy = this.pnoaConfig.anchorWorldY || 0.0;
 
-    // Rango visible en coordenadas del mundo TurnSim (m)
     const minWx = this.camX - (width / 2) / this.scale;
     const maxWx = this.camX + (width / 2) / this.scale;
     const minWy = this.camY - (height / 2) / this.scale;
     const maxWy = this.camY + (height / 2) / this.scale;
 
-    // Constantes geodésicas Web Mercator EPSG:3857
-    const C = 40075016.68557849;
-    const halfC = C / 2;
+    const grid = computeWebMercatorTileGrid({
+      lat0,
+      lon0,
+      anchorWx,
+      anchorWy,
+      minWx,
+      maxWx,
+      minWy,
+      maxWy,
+      scale: this.scale,
+      minZoom: layerCfg.minZoom ?? 4,
+      maxZoom: layerCfg.maxZoom ?? 20,
+      bounds: layerCfg.bounds || null
+    });
 
-    const anchorX3857 = (lon0 * C) / 360;
-    const sinLat0 = Math.sin(radLat0);
-    const clampedSin0 = Math.max(-0.9999, Math.min(0.9999, sinLat0));
-    const anchorY3857 = (Math.log((1 + clampedSin0) / (1 - clampedSin0)) / 2) * (C / (2 * Math.PI));
+    if (!grid.empty) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.1, Math.min(1.0, layerCfg.opacity ?? 0.8));
 
-    // Conversión métrica: 1 m en terreno = 1 / cos(lat0) m en EPSG:3857
-    const to3857X = (wx) => anchorX3857 + ((wx - anchorWx) / cosLat0);
-    const to3857Y = (wy) => anchorY3857 + ((wy - anchorWy) / cosLat0);
+      for (let col = grid.colMin; col <= grid.colMax; col++) {
+        for (let row = grid.rowMin; row <= grid.rowMax; row++) {
+          if (col < 0 || col >= grid.numTiles || row < 0 || row >= grid.numTiles) continue;
 
-    const minX3857 = to3857X(minWx);
-    const maxX3857 = to3857X(maxWx);
-    const minY3857 = to3857Y(minWy);
-    const maxY3857 = to3857Y(maxWy);
+          const tileMinX3857 = col * grid.tileRes3857 - grid.halfC;
+          const tileMaxX3857 = (col + 1) * grid.tileRes3857 - grid.halfC;
+          const tileMaxY3857 = grid.halfC - row * grid.tileRes3857;
+          const tileMinY3857 = grid.halfC - (row + 1) * grid.tileRes3857;
 
-    // Nivel de zoom WMTS (PNOA IGN soporta niveles 4 a 20 en GoogleMapsCompatible)
-    const targetZ = Math.round(Math.log2((C * cosLat0 * this.scale) / 256));
-    const z = Math.max(4, Math.min(20, targetZ));
+          const tileMinWx = anchorWx + (tileMinX3857 - grid.anchorX3857) * grid.cosLat0;
+          const tileMaxWx = anchorWx + (tileMaxX3857 - grid.anchorX3857) * grid.cosLat0;
+          const tileMinWy = anchorWy + (tileMinY3857 - grid.anchorY3857) * grid.cosLat0;
+          const tileMaxWy = anchorWy + (tileMaxY3857 - grid.anchorY3857) * grid.cosLat0;
 
-    const numTiles = 1 << z;
-    const tileRes3857 = C / numTiles;
+          const [screenX1, screenY1] = this.worldToScreen(tileMinWx, tileMaxWy);
+          const [screenX2, screenY2] = this.worldToScreen(tileMaxWx, tileMinWy);
+          const sw = screenX2 - screenX1;
+          const sh = screenY2 - screenY1;
 
-    let colMin = Math.max(0, Math.min(numTiles - 1, Math.floor((minX3857 + halfC) / tileRes3857)));
-    let colMax = Math.max(0, Math.min(numTiles - 1, Math.floor((maxX3857 + halfC) / tileRes3857)));
-    let rowMin = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - maxY3857) / tileRes3857)));
-    let rowMax = Math.max(0, Math.min(numTiles - 1, Math.floor((halfC - minY3857) / tileRes3857)));
+          const tileKey = `${grid.z}/${col}/${row}`;
+          let img = tileCache.get(tileKey);
 
-    // Salvaguarda adaptativa: si la vista es ultra-amplia, acotar al cuadrante central visible
-    const totalCols = colMax - colMin + 1;
-    const totalRows = rowMax - rowMin + 1;
-    if (totalCols * totalRows > 120) {
-      const midCol = Math.floor((colMin + colMax) / 2);
-      const midRow = Math.floor((rowMin + rowMax) / 2);
-      colMin = Math.max(0, midCol - 5);
-      colMax = Math.min(numTiles - 1, midCol + 5);
-      rowMin = Math.max(0, midRow - 4);
-      rowMax = Math.min(numTiles - 1, midRow + 4);
-    }
+          if (!img) {
+            if (tileCache.size > 512) {
+              const firstKey = tileCache.keys().next().value;
+              const evicted = tileCache.get(firstKey);
+              if (evicted && evicted._objectUrl) {
+                try { URL.revokeObjectURL(evicted._objectUrl); } catch (_) { /* ignore */ }
+              }
+              tileCache.delete(firstKey);
+            }
 
-    ctx.save();
-    ctx.globalAlpha = Math.max(0.1, Math.min(1.0, this.pnoaConfig.opacity ?? 0.8));
+            const tileUrl = buildUrlFn(grid.z, col, row);
+            img = new Image();
+            img.loaded = false;
+            img.failed = false;
 
-    for (let col = colMin; col <= colMax; col++) {
-      for (let row = rowMin; row <= rowMax; row++) {
-        if (col < 0 || col >= numTiles || row < 0 || row >= numTiles) continue;
-
-        const tileMinX3857 = col * tileRes3857 - halfC;
-        const tileMaxX3857 = (col + 1) * tileRes3857 - halfC;
-        const tileMaxY3857 = halfC - row * tileRes3857;
-        const tileMinY3857 = halfC - (row + 1) * tileRes3857;
-
-        const tileMinWx = anchorWx + (tileMinX3857 - anchorX3857) * cosLat0;
-        const tileMaxWx = anchorWx + (tileMaxX3857 - anchorX3857) * cosLat0;
-        const tileMinWy = anchorWy + (tileMinY3857 - anchorY3857) * cosLat0;
-        const tileMaxWy = anchorWy + (tileMaxY3857 - anchorY3857) * cosLat0;
-
-        const [screenX1, screenY1] = this.worldToScreen(tileMinWx, tileMaxWy);
-        const [screenX2, screenY2] = this.worldToScreen(tileMaxWx, tileMinWy);
-
-        const sw = screenX2 - screenX1;
-        const sh = screenY2 - screenY1;
-
-        const tileKey = `${z}/${col}/${row}`;
-        let img = this.pnoaTileCache.get(tileKey);
-
-        if (!img) {
-          if (this.pnoaTileCache.size > 512) {
-            const firstKey = this.pnoaTileCache.keys().next().value;
-            this.pnoaTileCache.delete(firstKey);
+            if (options.token) {
+              fetch(tileUrl, { headers: { Authorization: `JWT ${options.token}` } })
+                .then((res) => {
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  return res.blob();
+                })
+                .then((blob) => {
+                  const objUrl = URL.createObjectURL(blob);
+                  img._objectUrl = objUrl;
+                  img.onload = () => {
+                    img.loaded = true;
+                    this.render();
+                  };
+                  img.onerror = () => {
+                    img.failed = true;
+                  };
+                  img.src = objUrl;
+                })
+                .catch(() => {
+                  img.failed = true;
+                });
+            } else {
+              img.crossOrigin = "anonymous";
+              img.onload = () => {
+                img.loaded = true;
+                this.render();
+              };
+              img.onerror = () => {
+                if (options.allowNoCorsFallback && !img._retriedNoCors) {
+                  const fallbackImg = new Image();
+                  fallbackImg._retriedNoCors = true;
+                  fallbackImg.loaded = false;
+                  fallbackImg.failed = false;
+                  fallbackImg.onload = () => {
+                    fallbackImg.loaded = true;
+                    if (typeof options.onTainted === "function") options.onTainted();
+                    this.render();
+                  };
+                  fallbackImg.onerror = () => {
+                    fallbackImg.failed = true;
+                  };
+                  fallbackImg.src = tileUrl;
+                  tileCache.set(tileKey, fallbackImg);
+                } else {
+                  img.failed = true;
+                }
+              };
+              img.src = tileUrl;
+            }
+            tileCache.set(tileKey, img);
           }
 
-          img = new Image();
-          img.crossOrigin = "anonymous";
-          img.loaded = false;
-          img.onload = () => {
-            img.loaded = true;
-            this.render();
-          };
-          img.onerror = () => {
-            img.failed = true;
-          };
-          img.src = `https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix=${z}&TileRow=${row}&TileCol=${col}`;
-          this.pnoaTileCache.set(tileKey, img);
-        }
-
-        if (img.loaded) {
-          ctx.drawImage(img, screenX1, screenY1, sw, sh);
-        } else {
-          ctx.fillStyle = "rgba(30, 41, 59, 0.4)";
-          ctx.fillRect(screenX1, screenY1, sw, sh);
+          if (img.loaded) {
+            ctx.drawImage(img, screenX1, screenY1, sw, sh);
+          } else if (!img.failed && !layerCfg.bounds) {
+            ctx.fillStyle = "rgba(30, 41, 59, 0.4)";
+            ctx.fillRect(screenX1, screenY1, sw, sh);
+          }
         }
       }
+
+      ctx.restore();
     }
 
-    ctx.restore();
-
-    // Diligencia de atribución oficial requerida por IGN / CNIG
-    ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-    ctx.fillRect(8, height - 26, 224, 20);
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.8)";
-    ctx.strokeRect(8, height - 26, 224, 20);
-    ctx.font = "10.5px sans-serif";
-    ctx.fillStyle = "#38bdf8";
-    ctx.textAlign = "left";
-    ctx.fillText("🛰️ IGN España — Ortofoto PNOA", 14, height - 12);
-    ctx.restore();
+    // Diligencia de atribución en esquina inferior izquierda (encima de la caja de coordenadas)
+    if (attributionText) {
+      const offsetY = (options.badgeOffsetY || 0) + 32;
+      const isLight = this.theme === "light";
+      ctx.save();
+      ctx.font = "10.5px sans-serif";
+      const textW = Math.max(200, Math.ceil(ctx.measureText(attributionText).width) + 20);
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.90)" : "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(8, height - 26 - offsetY, textW, 20);
+      ctx.strokeStyle = isLight ? "rgba(203, 213, 225, 0.95)" : "rgba(51, 65, 85, 0.8)";
+      ctx.strokeRect(8, height - 26 - offsetY, textW, 20);
+      ctx.fillStyle = isLight ? "#0369a1" : "#38bdf8";
+      ctx.textAlign = "left";
+      ctx.fillText(attributionText, 14, height - 12 - offsetY);
+      ctx.restore();
+    }
   }
 
   _drawGrid(ctx, w, h) {
     const [minWX, maxWY] = this.screenToWorld(0, 0);
     const [maxWX, minWY] = this.screenToWorld(w, h);
 
+    const isLight = this.theme === "light";
+
     // Cuadrícula secundaria (1 m) si el zoom es suficiente
     if (this.scale >= 12) {
-      ctx.strokeStyle = "rgba(30, 41, 59, 0.65)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.06)" : "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
       for (let x = Math.floor(minWX); x <= Math.ceil(maxWX); x += 1) {
         const [sx] = this.worldToScreen(x, 0);
@@ -1333,8 +1636,8 @@ export class Viewer2D {
     else if (this.scale < 4.0) gridStep = 20;
     else gridStep = 5;
 
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.85)";
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.13)" : "rgba(148, 163, 184, 0.16)";
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
     const startXGrid = Math.floor(minWX / gridStep) * gridStep;
     const startYGrid = Math.floor(minWY / gridStep) * gridStep;
@@ -1352,8 +1655,8 @@ export class Viewer2D {
 
     // Ejes cartesianos en (0, 0)
     const [ox, oy] = this.worldToScreen(0, 0);
-    ctx.strokeStyle = "rgba(100, 116, 139, 0.8)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.28)" : "rgba(148, 163, 184, 0.30)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(0, oy);
     ctx.lineTo(w, oy);
@@ -1496,28 +1799,30 @@ export class Viewer2D {
     }
 
     // Caja técnica de indicación inicial en visor vacío
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.40)";
+    const isLight = this.theme === "light";
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.94)" : "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = isLight ? "rgba(2, 132, 199, 0.35)" : "rgba(56, 189, 248, 0.40)";
     ctx.lineWidth = 1.2;
-    const boxW = Math.min(500, w - 40);
-    const boxH = 120;
+    const boxW = Math.min(540, w - 40);
+    const boxH = 142;
     ctx.beginPath();
     ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 10);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = "bold 13.5px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillText("Simulador de trayectorias de barrido TurnSim", cx, cy - 32);
+    ctx.fillStyle = isLight ? "#0369a1" : "#38bdf8";
+    ctx.fillText("Simulador de trayectorias de barrido TurnSim", cx, cy - 44);
 
     ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "#f8fafc";
-    ctx.fillText("Para comenzar una simulación:", cx, cy - 8);
+    ctx.fillStyle = isLight ? "#0f172a" : "#f8fafc";
+    ctx.fillText("¿Cómo empezar? Elige cualquiera de estas opciones:", cx, cy - 20);
 
     ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillText("✏️ Pulse «Trazar/Editar ruta» para dibujar una trayectoria sobre el plano", cx, cy + 14);
-    ctx.fillText("📂 O cargue un plano CAD (.DXF) o cartografía geoespacial (.GeoJSON)", cx, cy + 34);
+    ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
+    ctx.fillText("1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha", cx, cy + 4);
+    ctx.fillText("2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo", cx, cy + 25);
+    ctx.fillText("3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria", cx, cy + 46);
 
     ctx.restore();
   }
@@ -1672,7 +1977,29 @@ export class Viewer2D {
   }
 
   _drawActiveVehicle(ctx, s) {
-    if (s.trailerPolygon) {
+    if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+      for (const tr of s.trailers) {
+        if (!tr.polygon) continue;
+        this._drawPolygon(
+          ctx,
+          tr.polygon,
+          "rgba(241, 245, 249, 0.82)",
+          "#0f172a",
+          2.0,
+          []
+        );
+
+        if (this.layers.axlesAndPoints && Array.isArray(tr.axles)) {
+          for (const axle of tr.axles) {
+            this._drawPolyline(ctx, [axle.left, axle.right], "#334155", 2.2, []);
+            this._drawWheelRect(ctx, axle.left[0], axle.left[1], tr.theading, 0.78, 0.30, "#0f172a");
+            this._drawWheelRect(ctx, axle.right[0], axle.right[1], tr.theading, 0.78, 0.30, "#0f172a");
+          }
+          const [txs, tys] = this.worldToScreen(tr.tx, tr.ty);
+          this._drawDot(ctx, txs, tys, 4.5, "#a855f7");
+        }
+      }
+    } else if (s.trailerPolygon) {
       this._drawPolygon(
         ctx,
         s.trailerPolygon,
@@ -2133,21 +2460,26 @@ export class Viewer2D {
   _drawHUD(ctx, w, h) {
     ctx.save();
 
+    const isLight = this.theme === "light";
+    const hudBg = isLight ? "rgba(255, 255, 255, 0.92)" : "rgba(15, 23, 42, 0.85)";
+    const hudBorder = isLight ? "#cbd5e1" : "#334155";
+    const hudText = isLight ? "#0f172a" : "#f8fafc";
+
     // 1. Escala gráfica métrica dinámica (abajo a la derecha)
     const targetMeters = this.scale > 35 ? 2 : this.scale > 14 ? 5 : 10;
     const barPx = targetMeters * this.scale;
     const bx = w - barPx - 24;
     const by = h - 26;
 
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    ctx.strokeStyle = "#334155";
+    ctx.fillStyle = hudBg;
+    ctx.strokeStyle = hudBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(bx - 12, by - 24, barPx + 24, 36, 6);
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = "#f8fafc";
+    ctx.strokeStyle = hudText;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(bx, by);
@@ -2158,7 +2490,7 @@ export class Viewer2D {
     ctx.lineTo(bx + barPx, by + 5);
     ctx.stroke();
 
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = hudText;
     ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`${targetMeters} m (1:${Math.round(96 / (this.scale * 0.0254))})`, bx + barPx / 2, by - 8);
@@ -2166,35 +2498,38 @@ export class Viewer2D {
     // 2. Flecha Norte (+Y) arriba a la derecha
     const nx = w - 36;
     const ny = 42;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    ctx.strokeStyle = "#334155";
+    ctx.fillStyle = hudBg;
+    ctx.strokeStyle = hudBorder;
     ctx.beginPath();
     ctx.arc(nx, ny, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = isLight ? "#0284c7" : "#38bdf8";
     ctx.beginPath();
     ctx.moveTo(nx, ny - 13);
     ctx.lineTo(nx - 5, ny + 4);
     ctx.lineTo(nx + 5, ny + 4);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = hudText;
     ctx.font = "bold 10px sans-serif";
     ctx.fillText("N", nx, ny + 15);
 
     // 3. Coordenadas del cursor
     if (this.hoverWorld) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(14, h - 32, 225, 22);
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = hudBg;
+      ctx.fillRect(8, h - 30, 224, 22);
+      ctx.strokeStyle = hudBorder;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, h - 30, 224, 22);
+      ctx.fillStyle = isLight ? "#334155" : "#94a3b8";
       ctx.font = "11px monospace";
       ctx.textAlign = "left";
       ctx.fillText(
         `X: ${this.hoverWorld[0].toFixed(2)} m | Y: ${this.hoverWorld[1].toFixed(2)} m`,
-        22,
-        h - 17
+        16,
+        h - 15
       );
     }
 

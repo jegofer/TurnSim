@@ -1,0 +1,1774 @@
+{
+  "analytical": {
+    "EXP-02": {
+      "Rt_exact_m": 9.862175216451998,
+      "Rt_turnsim_m": 9.862197760989893,
+      "Rt_error_m": 2.2544537895186068e-05,
+      "gamma_exact_deg": 35.46193412420122,
+      "gamma_turnsim_deg": 35.461766370061625,
+      "gamma_error_deg": 0.00016775413959635443
+    },
+    "EXP-09_pert2": {
+      "gamma_exact_deg": 48.33277146456509,
+      "gamma_turnsim_deg": 48.33277146262282,
+      "gamma_error_deg": 1.942268568200234e-09
+    },
+    "REV-02_pert5": {
+      "gamma_exact_deg": 96.60026108552056,
+      "gamma_turnsim_deg": 96.60026108343044,
+      "gamma_error_deg": 2.0901183006571955e-09
+    }
+  },
+  "symmetryCheckKIN10": {
+    "errX": 0.0,
+    "errY": 0.0,
+    "errHeading": 0.0,
+    "errTx": 0.0,
+    "errTy": 0.0,
+    "errTheading": 0.0
+  },
+  "odeComparisons": {
+    "EXP-01": {
+      "errTractorPosM": 5.0249582272954285e-11,
+      "errTractorHeadingRad": 0.0,
+      "errTrailerPosM": 5.0249582272954285e-11,
+      "errTrailerHeadingRad": 0.0
+    },
+    "EXP-02": {
+      "errTractorPosM": 1.199049908631076e-10,
+      "errTractorHeadingRad": 9.041656312547275e-12,
+      "errTrailerPosM": 7.588928381894818e-11,
+      "errTrailerHeadingRad": 8.249401162174763e-12
+    },
+    "EXP-03": {
+      "errTractorPosM": 5.509002839123474e-11,
+      "errTractorHeadingRad": 1.092459456231154e-12,
+      "errTrailerPosM": 4.5684094192566e-11,
+      "errTrailerHeadingRad": 1.304734098539484e-12
+    },
+    "EXP-04": {
+      "errTractorPosM": 6.363337763292196e-11,
+      "errTractorHeadingRad": 3.517186542012496e-12,
+      "errTrailerPosM": 1.9987809723206254e-11,
+      "errTrailerHeadingRad": 6.742606473153501e-12
+    },
+    "EXP-05": {
+      "errTractorPosM": 6.321483724714102e-12,
+      "errTractorHeadingRad": 0.0,
+      "errTrailerPosM": 1.26269611230631e-09,
+      "errTrailerHeadingRad": 1.825637419017312e-10
+    },
+    "EXP-06": {
+      "errTractorPosM": 1.1532917400937954e-11,
+      "errTractorHeadingRad": 2.220446049250313e-15,
+      "errTrailerPosM": 1.2777464775366408e-11,
+      "errTrailerHeadingRad": 7.349676423018536e-13
+    },
+    "EXP-07": {
+      "errTractorPosM": 2.4283899913258938e-11,
+      "errTractorHeadingRad": 3.907985046680551e-12,
+      "errTrailerPosM": 1.2853077655080748e-11,
+      "errTrailerHeadingRad": 2.878142169038256e-12
+    },
+    "EXP-08": {
+      "errTractorPosM": 4.902644176873177e-11,
+      "errTractorHeadingRad": 1.787903158856352e-12,
+      "errTrailerPosM": 1.0834864420777637e-10,
+      "errTrailerHeadingRad": 2.26973995154367e-11
+    },
+    "EXP-09": {
+      "errTractorPosM": 1.9038992604691884e-11,
+      "errTractorHeadingRad": 0.0,
+      "errTrailerPosM": 1.9038992604691884e-11,
+      "errTrailerHeadingRad": 0.0
+    },
+    "EXP-10": {
+      "errTractorPosM": 8.469346955119557e-12,
+      "errTractorHeadingRad": 1.1954881529163686e-12,
+      "errTrailerPosM": 1.3536595304876355e-08,
+      "errTrailerHeadingRad": 1.94808569276006e-09
+    },
+    "EXP-12": {
+      "errTractorPosM": 9.181363715355457e-13,
+      "errTractorHeadingRad": 2.2737367544323206e-13,
+      "errTrailerPosM": 4.603148719373344e-10,
+      "errTrailerHeadingRad": 6.621725390232314e-11
+    },
+    "EXP-13": {
+      "errTractorPosM": 7.815970093361102e-13,
+      "errTractorHeadingRad": 0.0,
+      "errTrailerPosM": 9.694062060608123e-11,
+      "errTrailerHeadingRad": 1.3998580072893674e-11
+    },
+    "EXP-17_roadTrain": {
+      "errTractorPosM": 8.530432495753527e-12,
+      "errTractorHeadingRad": 2.424727085781342e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 3.0187201370743786e-11,
+          "errHeadingRad": 1.1763034990508459e-11,
+          "tsArticDeg": 0.00205756521230522,
+          "refArticDeg": 0.00205756452445302
+        },
+        {
+          "trailerIdx": 1,
+          "errPosM": 1.6045397503995658e-06,
+          "errHeadingRad": 3.342730061639543e-07,
+          "tsArticDeg": 0.8490900191737579,
+          "refArticDeg": 0.8490708674152591
+        }
+      ]
+    },
+    "EXP-17_ems": {
+      "errTractorPosM": 8.530432495753527e-12,
+      "errTractorHeadingRad": 2.424727085781342e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 1.6141439430541256e-10,
+          "errHeadingRad": 2.149480593516273e-11,
+          "tsArticDeg": 2.2448654389106313,
+          "refArticDeg": 2.2448654401283
+        },
+        {
+          "trailerIdx": 1,
+          "errPosM": 1.5780991227599893e-05,
+          "errHeadingRad": 2.630206122233858e-06,
+          "tsArticDeg": 8.53085471430501,
+          "refArticDeg": 8.530704013363382
+        }
+      ]
+    },
+    "KIN-01_fwd": {
+      "errTractorPosM": 3.055333763768431e-12,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 3.055333763768431e-12,
+          "errHeadingRad": 0.0
+        }
+      ]
+    },
+    "KIN-01_rev": {
+      "errTractorPosM": 3.0533908734753368e-12,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 3.0535574069290305e-12,
+          "errHeadingRad": 0.0
+        }
+      ]
+    },
+    "KIN-02_R10": {
+      "errTractorPosM": 1.433836949557744e-12,
+      "errTractorHeadingRad": 1.5276668818842154e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 4.468218100595085e-12,
+          "errHeadingRad": 7.189804307472514e-13
+        }
+      ]
+    },
+    "KIN-02_R12.5": {
+      "errTractorPosM": 7.224225709829562e-11,
+      "errTractorHeadingRad": 5.631051180898794e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 6.431934243139241e-11,
+          "errHeadingRad": 4.756639526704021e-12
+        }
+      ]
+    },
+    "KIN-02_R15": {
+      "errTractorPosM": 2.100146505900188e-12,
+      "errTractorHeadingRad": 1.5276668818842154e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 1.8887297347399617e-12,
+          "errHeadingRad": 1.8918200339612667e-13
+        }
+      ]
+    },
+    "KIN-03_90": {
+      "errTractorPosM": 1.0019591889097667e-11,
+      "errTractorHeadingRad": 1.092459456231154e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 2.405254686152263e-10,
+          "errHeadingRad": 3.6146197146535997e-11
+        }
+      ]
+    },
+    "KIN-03_180": {
+      "errTractorPosM": 5.047297266776935e-11,
+      "errTractorHeadingRad": 3.410605131648481e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 7.192506182212623e-11,
+          "errHeadingRad": 3.100186773963287e-12
+        }
+      ]
+    },
+    "KIN-04_S_clothoid": {
+      "errTractorPosM": 6.351171885262325e-11,
+      "errTractorHeadingRad": 1.4943601911454607e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 4.316309154467885e-11,
+          "errHeadingRad": 8.494094316802148e-12
+        }
+      ]
+    },
+    "KIN-05_step_curvature": {
+      "errTractorPosM": 9.562270102811906e-12,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 1.5526783667233991e-10,
+          "errHeadingRad": 2.3604673771160378e-11
+        }
+      ]
+    },
+    "KIN-06_tight_turn": {
+      "errTractorPosM": 4.701263342242495e-13,
+      "errTractorHeadingRad": 6.306066779870889e-14,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 8.333422381684594e-12,
+          "errHeadingRad": 1.141309269314661e-12
+        }
+      ]
+    },
+    "KIN-09_jackknife_arc": {
+      "errTractorPosM": 1.5609649182288868e-12,
+      "errTractorHeadingRad": 3.0730973321624333e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 4.666242672257817e-10,
+          "errHeadingRad": 6.700684451743655e-11
+        }
+      ]
+    },
+    "KIN-10_left": {
+      "errTractorPosM": 3.188578339722779e-12,
+      "errTractorHeadingRad": 1.0249578963339445e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 2.098039984382514e-10,
+          "errHeadingRad": 2.7473134878164274e-11
+        }
+      ]
+    },
+    "KIN-10_right": {
+      "errTractorPosM": 2.43100388120953e-12,
+      "errTractorHeadingRad": 4.5297099404706387e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 2.1039603368883886e-10,
+          "errHeadingRad": 2.7359448040442658e-11
+        }
+      ]
+    },
+    "KIN-11_ems_h12_straight": {
+      "errTractorPosM": 1.7763568394002505e-15,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 3.5315863491322878e-12,
+          "errHeadingRad": 4.587441537751147e-13
+        },
+        {
+          "trailerIdx": 1,
+          "errPosM": 0.0008505508369489412,
+          "errHeadingRad": 0.00014175847204223047
+        }
+      ]
+    },
+    "REV-01_reversibility": {
+      "errTractorPosM": 5.551115123125783e-16,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 8.881784197001252e-16,
+          "errHeadingRad": 0.0
+        }
+      ]
+    },
+    "REV-02_pert_5deg": {
+      "errTractorPosM": 3.197442310920451e-12,
+      "errTractorHeadingRad": 0.0,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 2.8472281747688585e-10,
+          "errHeadingRad": 3.6564529182214756e-11
+        }
+      ]
+    },
+    "REV-03_arc_90": {
+      "errTractorPosM": 1.1970799679012631e-11,
+      "errTractorHeadingRad": 1.1670664434859646e-12,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 8.590147669540907e-09,
+          "errHeadingRad": 1.234568447472384e-09
+        }
+      ]
+    },
+    "REV-11_RT_arc": {
+      "errTractorPosM": 9.573723966009337e-13,
+      "errTractorHeadingRad": 2.1049828546892968e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 3.9345377053420826e-07,
+          "errHeadingRad": 1.7884321623640176e-07
+        },
+        {
+          "trailerIdx": 1,
+          "errPosM": 3.9240807113264175e-07,
+          "errHeadingRad": 5.828137972230252e-10
+        }
+      ]
+    },
+    "REV-11_EMS_arc": {
+      "errTractorPosM": 9.573723966009337e-13,
+      "errTractorHeadingRad": 2.1049828546892968e-13,
+      "trailers": [
+        {
+          "trailerIdx": 0,
+          "errPosM": 1.7965298115570394e-08,
+          "errHeadingRad": 2.333072401938807e-09
+        },
+        {
+          "trailerIdx": 1,
+          "errPosM": 1.4541565130115061e-07,
+          "errHeadingRad": 2.6619507487168903e-08
+        }
+      ]
+    }
+  },
+  "convergenceAudit": {
+    "arc_renault_j0": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 2.1609657231582578e-07,
+        "errHeadingRad": 2.8090316739337595e-08,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 1.2874798964620681e-08,
+        "errHeadingRad": 1.697852081150586e-09,
+        "statesCount": 91,
+        "orderHeading": 4.0483,
+        "orderPos": 4.0691
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 6.840248130293657e-10,
+        "errHeadingRad": 1.1410916656018344e-10,
+        "statesCount": 181,
+        "orderHeading": 3.8952,
+        "orderPos": 4.2344
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 1.006025641866456e-10,
+        "errHeadingRad": 1.7111645433942613e-11,
+        "statesCount": 361,
+        "orderHeading": 2.7374,
+        "orderPos": 2.7654
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 1.3578043555128498e-10,
+        "errHeadingRad": 1.113376058015092e-11,
+        "statesCount": 721,
+        "orderHeading": 0.62,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 1.3862094029502827e-10,
+        "errHeadingRad": 1.0747847056791215e-11,
+        "statesCount": 1441,
+        "orderHeading": 0.0509,
+        "orderPos": null
+      }
+    ],
+    "arc_roadtrain_j0": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 1.4307863529179164e-10,
+        "errHeadingRad": 4.4723336145580106e-11,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 1.7221704894036878e-10,
+        "errHeadingRad": 1.5192735958180492e-11,
+        "statesCount": 91,
+        "orderHeading": 1.5576,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 1.7422045407042498e-10,
+        "errHeadingRad": 1.3629541939508272e-11,
+        "statesCount": 181,
+        "orderHeading": 0.1566,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 1.7415880678992392e-10,
+        "errHeadingRad": 1.3527401421242757e-11,
+        "statesCount": 361,
+        "orderHeading": 0.0109,
+        "orderPos": 0.0005
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 1.7422916499697384e-10,
+        "errHeadingRad": 1.3564260825660313e-11,
+        "statesCount": 721,
+        "orderHeading": null,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 1.7472712125476619e-10,
+        "errHeadingRad": 1.3516743280206356e-11,
+        "statesCount": 1441,
+        "orderHeading": 0.0051,
+        "orderPos": null
+      }
+    ],
+    "arc_roadtrain_j1": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 1.4208468326324893e-07,
+        "errHeadingRad": 2.9619354968701828e-08,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 8.174956384956048e-09,
+        "errHeadingRad": 1.7339023550277943e-09,
+        "statesCount": 91,
+        "orderHeading": 4.0944,
+        "orderPos": 4.1194
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 4.111534724715127e-10,
+        "errHeadingRad": 1.1527756527129895e-10,
+        "statesCount": 181,
+        "orderHeading": 3.9108,
+        "orderPos": 4.3135
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 1.0864679191812284e-10,
+        "errHeadingRad": 1.7747581182447902e-11,
+        "statesCount": 361,
+        "orderHeading": 2.6994,
+        "orderPos": 1.92
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 1.2813936799365835e-10,
+        "errHeadingRad": 1.1785683540210812e-11,
+        "statesCount": 721,
+        "orderHeading": 0.5906,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 1.300137025325214e-10,
+        "errHeadingRad": 1.1401546373690508e-11,
+        "statesCount": 1441,
+        "orderHeading": 0.0478,
+        "orderPos": null
+      }
+    ],
+    "arc_ems_j0": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 2.1609657231582578e-07,
+        "errHeadingRad": 2.8090316739337595e-08,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 1.2874798964620681e-08,
+        "errHeadingRad": 1.697852081150586e-09,
+        "statesCount": 91,
+        "orderHeading": 4.0483,
+        "orderPos": 4.0691
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 6.840248130293657e-10,
+        "errHeadingRad": 1.1410916656018344e-10,
+        "statesCount": 181,
+        "orderHeading": 3.8952,
+        "orderPos": 4.2344
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 1.006025641866456e-10,
+        "errHeadingRad": 1.7111645433942613e-11,
+        "statesCount": 361,
+        "orderHeading": 2.7374,
+        "orderPos": 2.7654
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 1.3578043555128498e-10,
+        "errHeadingRad": 1.113376058015092e-11,
+        "statesCount": 721,
+        "orderHeading": 0.62,
+        "orderPos": null
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 1.3862094029502827e-10,
+        "errHeadingRad": 1.0747847056791215e-11,
+        "statesCount": 1441,
+        "orderHeading": 0.0509,
+        "orderPos": null
+      }
+    ],
+    "arc_ems_j1": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 5.833696179223243e-07,
+        "errHeadingRad": 5.355216625702042e-08,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 3.5691059769422337e-08,
+        "errHeadingRad": 3.3543670063806985e-09,
+        "statesCount": 91,
+        "orderHeading": 3.9968,
+        "orderPos": 4.0308
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 2.141809127556224e-09,
+        "errHeadingRad": 2.1430945906786292e-10,
+        "statesCount": 181,
+        "orderHeading": 3.9683,
+        "orderPos": 4.0587
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 6.953278801861019e-11,
+        "errHeadingRad": 1.8137935597906107e-11,
+        "statesCount": 361,
+        "orderHeading": 3.5626,
+        "orderPos": 4.945
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 6.594549908239873e-11,
+        "errHeadingRad": 5.871747532637528e-12,
+        "statesCount": 721,
+        "orderHeading": 1.6271,
+        "orderPos": 0.0764
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 7.397088804136768e-11,
+        "errHeadingRad": 5.1376680687553744e-12,
+        "statesCount": 1441,
+        "orderHeading": 0.1927,
+        "orderPos": null
+      }
+    ],
+    "clothoid_renault_j0": [
+      {
+        "straightStep": 0.4,
+        "errPosM": 5.259760173617683e-08,
+        "errHeadingRad": 3.091393807608256e-09,
+        "statesCount": 51
+      },
+      {
+        "straightStep": 0.2,
+        "errPosM": 3.2760376093564126e-09,
+        "errHeadingRad": 1.8976820115312876e-10,
+        "statesCount": 101,
+        "orderHeading": 4.0259,
+        "orderPos": 4.005
+      },
+      {
+        "straightStep": 0.1,
+        "errPosM": 2.046068812339173e-10,
+        "errHeadingRad": 1.170086250112945e-11,
+        "statesCount": 201,
+        "orderHeading": 4.0196,
+        "orderPos": 4.001
+      },
+      {
+        "straightStep": 0.05,
+        "errPosM": 1.3006050150809543e-11,
+        "errHeadingRad": 6.727951529228449e-13,
+        "statesCount": 401,
+        "orderHeading": 4.1203,
+        "orderPos": 3.9756
+      },
+      {
+        "straightStep": 0.025,
+        "errPosM": 1.0732776284509736e-12,
+        "errHeadingRad": 1.3766765505351941e-14,
+        "statesCount": 801,
+        "orderHeading": 5.6109,
+        "orderPos": 3.5991
+      },
+      {
+        "straightStep": 0.0125,
+        "errPosM": 4.3558451154209236e-13,
+        "errHeadingRad": 5.595524044110789e-14,
+        "statesCount": 1601,
+        "orderHeading": null,
+        "orderPos": 1.301
+      }
+    ],
+    "clothoid_ems_j0": [
+      {
+        "straightStep": 0.4,
+        "errPosM": 5.259760173617683e-08,
+        "errHeadingRad": 3.091393807608256e-09,
+        "statesCount": 51
+      },
+      {
+        "straightStep": 0.2,
+        "errPosM": 3.2760376093564126e-09,
+        "errHeadingRad": 1.8976820115312876e-10,
+        "statesCount": 101,
+        "orderHeading": 4.0259,
+        "orderPos": 4.005
+      },
+      {
+        "straightStep": 0.1,
+        "errPosM": 2.046068812339173e-10,
+        "errHeadingRad": 1.170086250112945e-11,
+        "statesCount": 201,
+        "orderHeading": 4.0196,
+        "orderPos": 4.001
+      },
+      {
+        "straightStep": 0.05,
+        "errPosM": 1.3006050150809543e-11,
+        "errHeadingRad": 6.727951529228449e-13,
+        "statesCount": 401,
+        "orderHeading": 4.1203,
+        "orderPos": 3.9756
+      },
+      {
+        "straightStep": 0.025,
+        "errPosM": 1.0732776284509736e-12,
+        "errHeadingRad": 1.3766765505351941e-14,
+        "statesCount": 801,
+        "orderHeading": 5.6109,
+        "orderPos": 3.5991
+      },
+      {
+        "straightStep": 0.0125,
+        "errPosM": 4.3558451154209236e-13,
+        "errHeadingRad": 5.595524044110789e-14,
+        "statesCount": 1601,
+        "orderHeading": null,
+        "orderPos": 1.301
+      }
+    ],
+    "clothoid_ems_j1": [
+      {
+        "straightStep": 0.4,
+        "errPosM": 6.390899090847262e-08,
+        "errHeadingRad": 2.020064115981768e-09,
+        "statesCount": 51
+      },
+      {
+        "straightStep": 0.2,
+        "errPosM": 3.97634680401157e-09,
+        "errHeadingRad": 1.304201191487664e-10,
+        "statesCount": 101,
+        "orderHeading": 3.9532,
+        "orderPos": 4.0065
+      },
+      {
+        "straightStep": 0.1,
+        "errPosM": 2.479719158144932e-10,
+        "errHeadingRad": 8.234746218249711e-12,
+        "statesCount": 201,
+        "orderHeading": 3.9853,
+        "orderPos": 4.0032
+      },
+      {
+        "straightStep": 0.05,
+        "errPosM": 1.551308034361546e-11,
+        "errHeadingRad": 4.756195437494171e-13,
+        "statesCount": 401,
+        "orderHeading": 4.1138,
+        "orderPos": 3.9986
+      },
+      {
+        "straightStep": 0.025,
+        "errPosM": 1.014479597671275e-12,
+        "errHeadingRad": 1.2878587085651816e-14,
+        "statesCount": 801,
+        "orderHeading": 5.2068,
+        "orderPos": 3.9347
+      },
+      {
+        "straightStep": 0.0125,
+        "errPosM": 2.441586159582468e-13,
+        "errHeadingRad": 4.3076653355456074e-14,
+        "statesCount": 1601,
+        "orderHeading": null,
+        "orderPos": 2.0548
+      }
+    ],
+    "tight_arc_j0": [
+      {
+        "arcStepDeg": 4,
+        "errPosM": 9.128139729993076e-08,
+        "errHeadingRad": 1.18548477701097e-08,
+        "statesCount": 46
+      },
+      {
+        "arcStepDeg": 2,
+        "errPosM": 5.637316096383474e-09,
+        "errHeadingRad": 7.32238714107325e-10,
+        "statesCount": 91,
+        "orderHeading": 4.017,
+        "orderPos": 4.0172
+      },
+      {
+        "arcStepDeg": 1,
+        "errPosM": 3.5001728491871405e-10,
+        "errHeadingRad": 4.5568437911924775e-11,
+        "statesCount": 181,
+        "orderHeading": 4.0062,
+        "orderPos": 4.0095
+      },
+      {
+        "arcStepDeg": 0.5,
+        "errPosM": 2.1728235244888078e-11,
+        "errHeadingRad": 2.915889751875511e-12,
+        "statesCount": 361,
+        "orderHeading": 3.966,
+        "orderPos": 4.0098
+      },
+      {
+        "arcStepDeg": 0.25,
+        "errPosM": 1.2015412778565373e-12,
+        "errHeadingRad": 2.6689761511988763e-13,
+        "statesCount": 721,
+        "orderHeading": 3.4496,
+        "orderPos": 4.1766
+      },
+      {
+        "arcStepDeg": 0.125,
+        "errPosM": 2.6376955168645293e-13,
+        "errHeadingRad": 1.021405182655144e-13,
+        "statesCount": 1441,
+        "orderHeading": 1.3857,
+        "orderPos": 2.1875
+      }
+    ],
+    "rev_perturbed_5deg_j0": [
+      {
+        "straightStep": 0.4,
+        "errPosM": 4.4532386775308023e-07,
+        "errHeadingRad": 5.783476542120525e-08,
+        "statesCount": 39
+      },
+      {
+        "straightStep": 0.2,
+        "errPosM": 2.9930165003640694e-08,
+        "errHeadingRad": 3.887533406299326e-09,
+        "statesCount": 76,
+        "orderHeading": 3.895,
+        "orderPos": 3.8952
+      },
+      {
+        "straightStep": 0.1,
+        "errPosM": 1.886144426032487e-09,
+        "errHeadingRad": 2.4545299126543796e-10,
+        "statesCount": 151,
+        "orderHeading": 3.9853,
+        "orderPos": 3.9881
+      },
+      {
+        "straightStep": 0.05,
+        "errPosM": 1.1499703712711293e-10,
+        "errHeadingRad": 1.5409007403377473e-11,
+        "statesCount": 301,
+        "orderHeading": 3.9936,
+        "orderPos": 4.0358
+      },
+      {
+        "straightStep": 0.025,
+        "errPosM": 6.596927499551891e-12,
+        "errHeadingRad": 9.50350909079134e-13,
+        "statesCount": 601,
+        "orderHeading": 4.0192,
+        "orderPos": 4.1237
+      },
+      {
+        "straightStep": 0.0125,
+        "errPosM": 6.842927793338984e-12,
+        "errHeadingRad": 7.815970093361102e-14,
+        "statesCount": 1201,
+        "orderHeading": 3.604,
+        "orderPos": null
+      }
+    ]
+  },
+  "slipAudit": {
+    "EXP-03_fwd": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 1e-05,
+      "maxLateralSlipTrailerM": 1e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.1091,
+      "maxStepJumpTrailerM": 0.1091,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.552713678800501e-15
+    },
+    "EXP-09_rev_straight_rk4": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.0,
+      "maxLateralSlipTrailerM": 0.0,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.05,
+      "maxStepJumpTrailerM": 0.05,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 0.0
+    },
+    "EXP-10_rev_arc_rk4": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.004463,
+      "maxLateralSlipTrailerM": 5e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.1222,
+      "maxStepJumpTrailerM": 0.1223,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 1.7763568394002505e-15
+    },
+    "EXP-10_rev_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000117,
+      "maxLateralSlipTrailerM": 2.3e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2011,
+      "maxStepJumpTrailerM": 0.2026,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    },
+    "EXP-11_dock_spline": {
+      "maxLateralSlipTractorRatio": 1.2e-05,
+      "maxLateralSlipTractorM": 2e-06,
+      "maxLateralSlipTrailerRatio": 5.7e-05,
+      "maxLateralSlipTrailerM": 4e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2015,
+      "maxStepJumpTrailerM": 0.2014,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 5.0242958677880805e-15
+    },
+    "EXP-11_dock_fillet": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.001283,
+      "maxLateralSlipTrailerM": 2.9e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2243,
+      "maxStepJumpTrailerM": 0.2225,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    },
+    "EXP-12_tight_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000202,
+      "maxLateralSlipTrailerM": 2.9e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2083,
+      "maxStepJumpTrailerM": 0.2079,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 1.2560739669470201e-15
+    },
+    "EXP-18_cusp_gt_105_spline": {
+      "maxLateralSlipTractorRatio": 6.3e-05,
+      "maxLateralSlipTractorM": 1.2e-05,
+      "maxLateralSlipTrailerRatio": 6.5e-05,
+      "maxLateralSlipTrailerM": 1e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2245,
+      "maxStepJumpTrailerM": 0.2236,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.580361673049448e-15
+    },
+    "KIN-08_spline_sat_rear": {
+      "maxLateralSlipTractorRatio": 0.00038,
+      "maxLateralSlipTractorM": 7.2e-05,
+      "maxLateralSlipTrailerRatio": 0.01219,
+      "maxLateralSlipTrailerM": 1.4e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2245,
+      "maxStepJumpTrailerM": 0.2224,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 1.7763568394002505e-15
+    },
+    "KIN-08_spline_sat_front": {
+      "maxLateralSlipTractorRatio": 0.479738,
+      "maxLateralSlipTractorM": 0.054816,
+      "maxLateralSlipTrailerRatio": 0.008993,
+      "maxLateralSlipTrailerM": 9e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2232,
+      "maxStepJumpTrailerM": 0.2222,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 1.7763568394002505e-15
+    },
+    "KIN-11_ems_h12_straight": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.0,
+      "maxLateralSlipTrailerM": 0.0,
+      "maxLateralSlipTr2Ratio": 0.089332,
+      "maxLateralSlipTr2M": 0.004468,
+      "maxStepJumpTractorM": 0.05,
+      "maxStepJumpTrailerM": 0.05,
+      "maxStepJumpTr2M": 0.05,
+      "maxHitchDiscrepancyM": 4.440892098500626e-16
+    },
+    "KIN-12_ems_h12_spline": {
+      "maxLateralSlipTractorRatio": 3.2e-05,
+      "maxLateralSlipTractorM": 6e-06,
+      "maxLateralSlipTrailerRatio": 1.3e-05,
+      "maxLateralSlipTrailerM": 2e-06,
+      "maxLateralSlipTr2Ratio": 0.0196,
+      "maxLateralSlipTr2M": 0.003921,
+      "maxStepJumpTractorM": 0.2011,
+      "maxStepJumpTrailerM": 0.201,
+      "maxStepJumpTr2M": 0.201,
+      "maxHitchDiscrepancyM": 1.7763568394002505e-15
+    },
+    "REV-04_dock_viable_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 5.3e-05,
+      "maxLateralSlipTrailerM": 4e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2,
+      "maxStepJumpTrailerM": 0.2,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 7.108895957933346e-15
+    },
+    "REV-05_dock_tight_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000204,
+      "maxLateralSlipTrailerM": 3e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2042,
+      "maxStepJumpTrailerM": 0.2056,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 1.9860273225978185e-15
+    },
+    "REV-06_S_spline_rev": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000152,
+      "maxLateralSlipTrailerM": 2.7e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2069,
+      "maxStepJumpTrailerM": 0.2059,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 7.105427357601002e-15
+    },
+    "REV-08_cusp_spline": {
+      "maxLateralSlipTractorRatio": 3e-05,
+      "maxLateralSlipTractorM": 6e-06,
+      "maxLateralSlipTrailerRatio": 4.7e-05,
+      "maxLateralSlipTrailerM": 5e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2071,
+      "maxStepJumpTrailerM": 0.2067,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.580361673049448e-15
+    },
+    "REV-08_cusp_fillet": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.002604,
+      "maxLateralSlipTrailerM": 3e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.1094,
+      "maxStepJumpTrailerM": 0.1091,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.552713678800501e-15
+    },
+    "REV-09_3point_spline": {
+      "maxLateralSlipTractorRatio": 0.000283,
+      "maxLateralSlipTractorM": 2.3e-05,
+      "maxLateralSlipTrailerRatio": 0.000137,
+      "maxLateralSlipTrailerM": 2.3e-05,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2039,
+      "maxStepJumpTrailerM": 0.2043,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.66205343881779e-15
+    },
+    "REV-10_rigid_spline_rev": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.0,
+      "maxLateralSlipTrailerM": 0.0,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2036,
+      "maxStepJumpTrailerM": 0.0,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 0.0
+    },
+    "REV-11_EMS_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000108,
+      "maxLateralSlipTrailerM": 2e-05,
+      "maxLateralSlipTr2Ratio": 0.006664,
+      "maxLateralSlipTr2M": 2.5e-05,
+      "maxStepJumpTractorM": 0.2033,
+      "maxStepJumpTrailerM": 0.2035,
+      "maxStepJumpTr2M": 0.2018,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    },
+    "REV-11_RT_spline": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000719,
+      "maxLateralSlipTrailerM": 0.00013,
+      "maxLateralSlipTr2Ratio": 0.077338,
+      "maxLateralSlipTr2M": 4.6e-05,
+      "maxStepJumpTractorM": 0.2033,
+      "maxStepJumpTrailerM": 0.2101,
+      "maxStepJumpTr2M": 0.2051,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    },
+    "REV-12_inline_dir_switch": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 8.7e-05,
+      "maxLateralSlipTrailerM": 8e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2,
+      "maxStepJumpTrailerM": 0.2,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.794299872214038e-15
+    },
+    "STR-05_zigzag6": {
+      "maxLateralSlipTractorRatio": 4.7e-05,
+      "maxLateralSlipTractorM": 8e-06,
+      "maxLateralSlipTrailerRatio": 4.9e-05,
+      "maxLateralSlipTrailerM": 5e-06,
+      "maxLateralSlipTr2Ratio": 0.0,
+      "maxLateralSlipTr2M": 0.0,
+      "maxStepJumpTractorM": 0.2058,
+      "maxStepJumpTrailerM": 0.2054,
+      "maxStepJumpTr2M": 0.0,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    }
+  },
+  "dockTracking": {
+    "EXP-10_spline": {
+      "target": [
+        -28,
+        -18
+      ],
+      "actualEndRef": [
+        -27.547,
+        -17.684
+      ],
+      "endErrorM": 0.552,
+      "maxArticDeg": 23.21,
+      "anyArticExceeded": false,
+      "anySteerExceeded": true
+    },
+    "EXP-11_spline": {
+      "target": [
+        16,
+        -28
+      ],
+      "actualEndRef": [
+        17.438,
+        -24.405
+      ],
+      "endErrorM": 3.872,
+      "maxArticDeg": 55.31,
+      "anyArticExceeded": false,
+      "anySteerExceeded": true
+    },
+    "REV-04_viable": {
+      "target": [
+        20,
+        -48
+      ],
+      "actualEndRef": [
+        20.01,
+        -45.3
+      ],
+      "endErrorM": 2.7,
+      "maxArticDeg": 55.31,
+      "anyArticExceeded": false,
+      "anySteerExceeded": true
+    },
+    "REV-05_tight": {
+      "target": [
+        -16,
+        -22
+      ],
+      "actualEndRef": [
+        -15.3,
+        -19.275
+      ],
+      "endErrorM": 2.814,
+      "maxArticDeg": 55.95,
+      "anyArticExceeded": false,
+      "anySteerExceeded": true
+    },
+    "REV-06_S": {
+      "target": [
+        -75,
+        0
+      ],
+      "actualEndRef": [
+        -73.128,
+        -0.811
+      ],
+      "endErrorM": 2.04,
+      "maxArticDeg": 38.25,
+      "anyArticExceeded": false,
+      "anySteerExceeded": true
+    },
+    "REV-10_rigid": {
+      "target": [
+        -24,
+        -15
+      ],
+      "actualEndRef": [
+        -24.02,
+        -15.041
+      ],
+      "endErrorM": 0.046,
+      "maxArticDeg": 0,
+      "anyArticExceeded": false,
+      "anySteerExceeded": false
+    }
+  },
+  "envelopeAudit": {
+    "EXP-02": {
+      "body": {
+        "shapelyAreaM2": 458.226,
+        "turnsimAreaM2": 465.1098,
+        "absAreaDiffM2": 6.8838,
+        "relAreaDiffPct": 1.5023,
+        "symDiffM2": 6.8882,
+        "underestimatedAreaM2": 0.0022,
+        "overestimatedAreaM2": 6.886,
+        "hausdorffM": 0.10328,
+        "turnsimIsValid": true
+      },
+      "margin": {
+        "shapelyAreaM2": 505.2486,
+        "turnsimAreaM2": 510.318,
+        "absAreaDiffM2": 5.0694,
+        "relAreaDiffPct": 1.0034,
+        "symDiffM2": 5.1385,
+        "underestimatedAreaM2": 0.0345,
+        "overestimatedAreaM2": 5.104,
+        "hausdorffM": 0.10331,
+        "turnsimIsValid": true
+      }
+    },
+    "EXP-03": {
+      "body": {
+        "shapelyAreaM2": 266.7911,
+        "turnsimAreaM2": 269.193,
+        "absAreaDiffM2": 2.4019,
+        "relAreaDiffPct": 0.9003,
+        "symDiffM2": 2.4148,
+        "underestimatedAreaM2": 0.0065,
+        "overestimatedAreaM2": 2.4084,
+        "hausdorffM": 0.09321,
+        "turnsimIsValid": true
+      },
+      "margin": {
+        "shapelyAreaM2": 314.5455,
+        "turnsimAreaM2": 316.3589,
+        "absAreaDiffM2": 1.8133,
+        "relAreaDiffPct": 0.5765,
+        "symDiffM2": 1.8602,
+        "underestimatedAreaM2": 0.0234,
+        "overestimatedAreaM2": 1.8367,
+        "hausdorffM": 0.09324,
+        "turnsimIsValid": true
+      }
+    },
+    "EXP-05": {
+      "body": {
+        "shapelyAreaM2": 133.5444,
+        "turnsimAreaM2": 134.8433,
+        "absAreaDiffM2": 1.2989,
+        "relAreaDiffPct": 0.9727,
+        "symDiffM2": 1.4813,
+        "underestimatedAreaM2": 0.0912,
+        "overestimatedAreaM2": 1.3901,
+        "hausdorffM": 0.07692,
+        "turnsimIsValid": true
+      },
+      "margin": {
+        "shapelyAreaM2": 158.6889,
+        "turnsimAreaM2": 159.4204,
+        "absAreaDiffM2": 0.7316,
+        "relAreaDiffPct": 0.461,
+        "symDiffM2": 0.9576,
+        "underestimatedAreaM2": 0.113,
+        "overestimatedAreaM2": 0.8446,
+        "hausdorffM": 0.07696,
+        "turnsimIsValid": true
+      }
+    },
+    "EXP-06": {
+      "body": {
+        "shapelyAreaM2": 117.6094,
+        "turnsimAreaM2": 118.5719,
+        "absAreaDiffM2": 0.9624,
+        "relAreaDiffPct": 0.8183,
+        "symDiffM2": 0.9718,
+        "underestimatedAreaM2": 0.0047,
+        "overestimatedAreaM2": 0.9671,
+        "hausdorffM": 0.05565,
+        "turnsimIsValid": true
+      },
+      "margin": {
+        "shapelyAreaM2": 141.4857,
+        "turnsimAreaM2": 142.3193,
+        "absAreaDiffM2": 0.8336,
+        "relAreaDiffPct": 0.5892,
+        "symDiffM2": 0.89,
+        "underestimatedAreaM2": 0.0282,
+        "overestimatedAreaM2": 0.8618,
+        "hausdorffM": 0.05562,
+        "turnsimIsValid": true
+      }
+    },
+    "EXP-08": {
+      "body": {
+        "shapelyAreaM2": 251.0412,
+        "turnsimAreaM2": 253.5565,
+        "absAreaDiffM2": 2.5153,
+        "relAreaDiffPct": 1.0019,
+        "symDiffM2": 2.675,
+        "underestimatedAreaM2": 0.0799,
+        "overestimatedAreaM2": 2.5952,
+        "hausdorffM": 0.09423,
+        "turnsimIsValid": true
+      },
+      "margin": {
+        "shapelyAreaM2": 297.5122,
+        "turnsimAreaM2": 299.2291,
+        "absAreaDiffM2": 1.7169,
+        "relAreaDiffPct": 0.5771,
+        "symDiffM2": 1.9332,
+        "underestimatedAreaM2": 0.1081,
+        "overestimatedAreaM2": 1.8251,
+        "hausdorffM": 0.09423,
+        "turnsimIsValid": true
+      }
+    },
+    "LONG_FULL_NO_THINNING": {
+      "shapelyAreaM2": 1235.342,
+      "turnsimAreaM2": 1259.5203,
+      "absAreaDiffM2": 24.1783,
+      "relAreaDiffPct": 1.9572,
+      "symDiffM2": 24.1864,
+      "underestimatedAreaM2": 0.0041,
+      "overestimatedAreaM2": 24.1824,
+      "hausdorffM": 0.09671,
+      "turnsimIsValid": true,
+      "sampledIndices": 601,
+      "computeMs": 94.7
+    },
+    "LONG_PREVIEW_THINNED": {
+      "shapelyAreaM2": 1235.342,
+      "turnsimAreaM2": 1259.5203,
+      "absAreaDiffM2": 24.1783,
+      "relAreaDiffPct": 1.9572,
+      "symDiffM2": 24.1864,
+      "underestimatedAreaM2": 0.0041,
+      "overestimatedAreaM2": 24.1824,
+      "hausdorffM": 0.09671,
+      "turnsimIsValid": true,
+      "sampledIndices": 201,
+      "computeMs": 66.68
+    }
+  },
+  "arcUnitValidation": {
+    "COL01_singleSecant": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 0.0,
+      "shapely_intersects": true,
+      "dist_err": 0.0,
+      "match_intersects": true
+    },
+    "COL01_doubleSecant": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 0.0,
+      "shapely_intersects": true,
+      "dist_err": 0.0,
+      "match_intersects": true
+    },
+    "COL02_tangential": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 1.2e-05,
+      "shapely_intersects": false,
+      "dist_err": 1.1965495865240428e-05,
+      "match_intersects": false
+    },
+    "COL03_arc360_insidePoly": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 0.0,
+      "shapely_intersects": true,
+      "dist_err": 0.0,
+      "match_intersects": true
+    },
+    "COL03_polyInsideCircle": {
+      "turnsim_dist": 4,
+      "turnsim_intersects": false,
+      "shapely_dist": 3.585775,
+      "shapely_intersects": false,
+      "dist_err": 0.4142252673889808,
+      "match_intersects": true
+    },
+    "COL04_crossZero": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 0.0,
+      "shapely_intersects": true,
+      "dist_err": 0.0,
+      "match_intersects": true
+    },
+    "COL04_negAngles": {
+      "turnsim_dist": 0,
+      "turnsim_intersects": true,
+      "shapely_dist": 0.0,
+      "shapely_intersects": true,
+      "dist_err": 0.0,
+      "match_intersects": true
+    },
+    "COL05_outsideExact3m": {
+      "turnsim_dist": 3,
+      "turnsim_intersects": false,
+      "shapely_dist": 3.000012,
+      "shapely_intersects": false,
+      "dist_err": 1.1965495865240428e-05,
+      "match_intersects": true
+    }
+  },
+  "selfCollisionAudit": {
+    "deg_0": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 7.564,
+      "shapelyDistM": 0.0
+    },
+    "deg_55": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 6.5462,
+      "shapelyDistM": 0.0
+    },
+    "deg_80": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 6.3065,
+      "shapelyDistM": 0.0
+    },
+    "deg_85": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 6.2458,
+      "shapelyDistM": 0.0
+    },
+    "deg_95": {
+      "turnsimStatus": "NOT_EVALUABLE",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 6.2458,
+      "shapelyDistM": 0.0
+    },
+    "deg_110": {
+      "turnsimStatus": "NOT_EVALUABLE",
+      "turnsimSelfCol": null,
+      "shapelyIntersectionAreaM2": 6.4409,
+      "shapelyDistM": 0.0
+    }
+  },
+  "multibodyOverlapAudit": {
+    "RT_straight0": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "tr_t0_interAreaM2": 1.0,
+      "t0_t1_interAreaM2": 3.0,
+      "tr_t1_interAreaM2": 0.0
+    },
+    "RT_tightRevTurn": {
+      "turnsimStatus": "NOT_EVALUABLE",
+      "turnsimSelfCol": null,
+      "tr_t0_interAreaM2": 5.7214,
+      "t0_t1_interAreaM2": 2.8606,
+      "tr_t1_interAreaM2": 11.2579
+    },
+    "EMS_straight0": {
+      "turnsimStatus": "CLEAR",
+      "turnsimSelfCol": null,
+      "tr_t0_interAreaM2": 7.5225,
+      "t0_t1_interAreaM2": 3.57,
+      "tr_t1_interAreaM2": 0.0
+    },
+    "EMS_tightRevTurn": {
+      "turnsimStatus": "NOT_EVALUABLE",
+      "turnsimSelfCol": null,
+      "tr_t0_interAreaM2": 8.3353,
+      "t0_t1_interAreaM2": 3.3612,
+      "tr_t1_interAreaM2": 0.0
+    }
+  },
+  "catalogSummary": {
+    "standard_turismo_p": {
+      "name": "Turismo patrón estándar (P) — Referencia diseño viario (4,75 m)",
+      "totalCoupledLength": 4.75,
+      "tractorLength": 4.75,
+      "maxSteerAngleDeg": 34,
+      "deltaEquivDeg": 32.74,
+      "steerCoherent": true,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "standard_furgoneta_l2": {
+      "name": "Furgoneta estándar de reparto (L2) — Referencia diseño viario (5,93 m)",
+      "totalCoupledLength": 5.93,
+      "tractorLength": 5.93,
+      "maxSteerAngleDeg": 38,
+      "deltaEquivDeg": 36.98,
+      "steerCoherent": true,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "spain_furgon_f": {
+      "name": "Furgón patrón (F) — Norma 3.1-IC",
+      "totalCoupledLength": 6.35,
+      "tractorLength": 6.35,
+      "maxSteerAngleDeg": 38,
+      "deltaEquivDeg": 36.31,
+      "steerCoherent": true,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "spain_camion_ligero_c": {
+      "name": "Camión rígido patrón (C) — Norma 3.1-IC",
+      "totalCoupledLength": 10.55,
+      "tractorLength": 10.55,
+      "maxSteerAngleDeg": 45,
+      "deltaEquivDeg": 48.45,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "spain_autobus_rigido_a": {
+      "name": "Autobús rígido 3 ejes patrón (A) — Norma 3.1-IC",
+      "totalCoupledLength": 13.6,
+      "tractorLength": 13.6,
+      "maxSteerAngleDeg": 45,
+      "deltaEquivDeg": 49.56,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "rigid_truck_2axle": {
+      "name": "Camión rígido 2 ejes (8,50 m)",
+      "totalCoupledLength": 8.5,
+      "tractorLength": 8.5,
+      "maxSteerAngleDeg": 38,
+      "deltaEquivDeg": 44.4,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "rigid_truck_3axle": {
+      "name": "Camión rígido 3 ejes (10,20 m)",
+      "totalCoupledLength": 10.2,
+      "tractorLength": 10.2,
+      "maxSteerAngleDeg": 36,
+      "deltaEquivDeg": 42.07,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "city_bus_12m": {
+      "name": "Autobús urbano estándar clase I (12,00 m)",
+      "totalCoupledLength": 12,
+      "tractorLength": 12,
+      "maxSteerAngleDeg": 42,
+      "deltaEquivDeg": 45.96,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "coach_bus_15m": {
+      "name": "Autobús interurbano 3 ejes (15,00 m)",
+      "totalCoupledLength": 13.7,
+      "tractorLength": 13.7,
+      "maxSteerAngleDeg": 40,
+      "deltaEquivDeg": 48.54,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "spain_camion_articulado_t": {
+      "name": "Camión articulado patrón (T) — Norma 3.1-IC",
+      "totalCoupledLength": 15.8,
+      "tractorLength": 6.3,
+      "maxSteerAngleDeg": 40,
+      "deltaEquivDeg": 24.75,
+      "steerCoherent": true,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {}
+    },
+    "generic_schlepp_1650": {
+      "name": "[PROVISIONAL / REFERENCIA] Tráiler de contraste Schlepp",
+      "totalCoupledLength": 15.4,
+      "tractorLength": 6,
+      "maxSteerAngleDeg": 36,
+      "deltaEquivDeg": 39.41,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {}
+    },
+    "renault_t_4x2_sko": {
+      "name": "Renault Trucks T 480 (4x2) + Schmitz S.KO Cool",
+      "totalCoupledLength": 16.515,
+      "tractorLength": 5.99,
+      "maxSteerAngleDeg": 36.2,
+      "deltaEquivDeg": 39.37,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 2,
+      "straightOverlap": {}
+    },
+    "mercedes_actros_4x2_scs": {
+      "name": "Mercedes-Benz Actros 1845 LS (4x2) + Schmitz S.CS",
+      "totalCoupledLength": 16.455,
+      "tractorLength": 6.19,
+      "maxSteerAngleDeg": 36.5,
+      "deltaEquivDeg": 39.74,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {}
+    },
+    "daf_xf_4x2_eu": {
+      "name": "DAF FT XF 480 (4x2) + Semirremolque Europeo 13,62 m",
+      "totalCoupledLength": 16.46,
+      "tractorLength": 5.92,
+      "maxSteerAngleDeg": 36.9,
+      "deltaEquivDeg": 40.38,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {}
+    },
+    "volvo_fh_scs": {
+      "name": "Volvo FH 500 (4x2) + Schmitz S.CS Universal",
+      "totalCoupledLength": 16.495,
+      "tractorLength": 5.995,
+      "maxSteerAngleDeg": 36.5,
+      "deltaEquivDeg": 40.16,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {}
+    },
+    "scania_r_sko": {
+      "name": "Scania R 450 (4x2) + Schmitz S.KO Cool",
+      "totalCoupledLength": 16.48,
+      "tractorLength": 5.915,
+      "maxSteerAngleDeg": 36.6,
+      "deltaEquivDeg": 39.95,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {}
+    },
+    "road_train_1875": {
+      "name": "Tren de carretera europeo (18,75 m)",
+      "totalCoupledLength": 17.5,
+      "tractorLength": 8.4,
+      "maxSteerAngleDeg": 37,
+      "deltaEquivDeg": 38.71,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 0,
+      "straightOverlap": {
+        "tr_t0_areaM2": 1.0,
+        "t0_t1_areaM2": 3.0
+      }
+    },
+    "ems_megatruck_2525": {
+      "name": "Megacamión Euro-Modular EMS (25,25 m)",
+      "totalCoupledLength": 25.25,
+      "tractorLength": 6,
+      "maxSteerAngleDeg": 36.5,
+      "deltaEquivDeg": 40.16,
+      "steerCoherent": false,
+      "valid": true,
+      "warningsCount": 1,
+      "straightOverlap": {
+        "tr_t0_areaM2": 7.5225,
+        "t0_t1_areaM2": 3.57
+      }
+    }
+  },
+  "tomlDiffs": {
+    "daf_xf_4x2_eu.toml": {
+      "mappedId": "daf_xf_4x2_eu",
+      "diffs": [
+        "trailer.wheelbase: toml=7.7 vs js=7.63"
+      ]
+    },
+    "mercedes_actros_4x2_scs.toml": {
+      "mappedId": "mercedes_actros_4x2_scs",
+      "diffs": []
+    },
+    "renault_t_4x2_sko.toml": {
+      "mappedId": "renault_t_4x2_sko",
+      "diffs": []
+    },
+    "trailer_1650_giro90.toml": {
+      "mappedId": "generic_schlepp_1650",
+      "diffs": []
+    }
+  },
+  "previousBaselineSnapshot": {
+    "EXP10_rev_spline_slip": {
+      "maxLateralSlipTractorRatio": 0.0,
+      "maxLateralSlipTractorM": 0.0,
+      "maxLateralSlipTrailerRatio": 0.000117,
+      "maxLateralSlipTrailerM": 2.3e-05,
+      "maxStepJumpTractorM": 0.2011,
+      "maxStepJumpTrailerM": 0.2026,
+      "maxHitchDiscrepancyM": 3.972054645195637e-15
+    },
+    "EXP11_dock_spline_slip": {
+      "maxLateralSlipTractorRatio": 1.2e-05,
+      "maxLateralSlipTractorM": 2e-06,
+      "maxLateralSlipTrailerRatio": 5.7e-05,
+      "maxLateralSlipTrailerM": 4e-06,
+      "maxStepJumpTractorM": 0.2015,
+      "maxStepJumpTrailerM": 0.2014,
+      "maxHitchDiscrepancyM": 5.0242958677880805e-15
+    },
+    "EXP18_cusp_slip": {
+      "maxLateralSlipTractorRatio": 6.3e-05,
+      "maxLateralSlipTractorM": 1.2e-05,
+      "maxLateralSlipTrailerRatio": 6.5e-05,
+      "maxLateralSlipTrailerM": 1e-05,
+      "maxStepJumpTractorM": 0.2245,
+      "maxStepJumpTrailerM": 0.2236,
+      "maxHitchDiscrepancyM": 3.580361673049448e-15
+    },
+    "EXP15_arc_secant": {
+      "distance": 0,
+      "intersects": true,
+      "pointA": [
+        19.834705265060116,
+        -1.275
+      ],
+      "pointB": [
+        19.834705265060116,
+        -1.275
+      ]
+    },
+    "LONG_THINNING_300": {
+      "shapelyAreaM2": 1235.342,
+      "turnsimAreaM2": 1259.5203,
+      "absAreaDiffM2": 24.1783,
+      "relAreaDiffPct": 1.9572,
+      "symDiffM2": 24.1864,
+      "underestimatedAreaM2": 0.0041,
+      "overestimatedAreaM2": 24.1824,
+      "hausdorffM": 0.09671,
+      "turnsimIsValid": true
+    }
+  }
+}
