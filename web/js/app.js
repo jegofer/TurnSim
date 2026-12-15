@@ -130,8 +130,8 @@ export class SweptPathApp {
     this.activeGeoOrigin = null;
 
     this.discretization = {
-      straightStepM: 0.15,
-      arcStepDeg: 1.0,
+      straightStepM: 0.05,
+      arcStepDeg: 0.5,
       integrationMethod: "rk4"
     };
 
@@ -1971,7 +1971,14 @@ export class SweptPathApp {
     }
 
     document.getElementById("btn-export-dxf").addEventListener("click", () => {
-      const dxf = generateDXFContent(this.simResult, this.obstacles, this.cadBackgroundEntities);
+      const dxfOriginOffset = this.simResult?.originOffset ||
+        (this.activeGeoOrigin && Number.isFinite(this.activeGeoOrigin.utmCenterX)
+          ? { x: this.activeGeoOrigin.utmCenterX, y: this.activeGeoOrigin.utmCenterY }
+          : (this.currentParsedDXF?.originOffset || null));
+      const dxf = generateDXFContent(this.simResult, this.obstacles, this.cadBackgroundEntities, {
+        originOffset: dxfOriginOffset,
+        referenceAxes: this.referenceAxes
+      });
       downloadTextFile(
         `barrido_${this.vehicle.id}_${this.selectedScenarioId}.dxf`,
         dxf,
@@ -2149,6 +2156,7 @@ export class SweptPathApp {
         if (this._pending3DData && this.viewer3D.available) {
           this.viewer3D.setData(this._pending3DData);
           this._pending3DData = null;
+          this.viewer3D.setFrameIndex(Math.round(this.currentFrameFloat || 0));
         }
         if (this.viewer3D.available) {
           this._syncBasemapTo3D();
@@ -2277,21 +2285,26 @@ export class SweptPathApp {
       this.viewer2D.setMinVehicleTurnRadius(metrics.minRefRadius || metrics.minKerbTurningRadius || 6.8);
     }
 
+    const badgeText = v.verificationBadge || (v.verified ? "Perfil verificado (Ficha fabricante)" : "Perfil provisional");
     const badgeEl = document.getElementById("vehicle-verification-badge");
     if (this.isCustomModified) {
       badgeEl.className = "badge badge-provisional";
       badgeEl.textContent = "Perfil modificado manualmente por el usuario";
     } else if (v.verified) {
       badgeEl.className = "badge badge-verified";
-      badgeEl.textContent = `✓ ${v.verificationBadge}`;
+      badgeEl.textContent = `✓ ${badgeText}`;
     } else {
       badgeEl.className = "badge badge-provisional";
-      badgeEl.textContent = `⚠ ${v.verificationBadge}`;
+      badgeEl.textContent = `⚠ ${badgeText}`;
     }
 
+    const mfrLabel = v.manufacturer || "Estándar europeo / Normativa UE";
+    const sourcesList = (v.traceability?.sources && v.traceability.sources.length > 0)
+      ? v.traceability.sources
+      : [v.category || "Catálogo TurnSim"];
     const summaryEl = document.getElementById("vehicle-summary-box");
     summaryEl.innerHTML = `
-      <div><strong>${v.manufacturer}</strong> — ${v.modelVariant || v.name}</div>
+      <div><strong>${mfrLabel}</strong> — ${v.modelVariant || v.name}</div>
       <div class="vehicle-summary-grid">
         <div>L<sub>total</sub>: <strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></div>
         <div>${v.hasTrailer ? "L<sub>tractora</sub>" : "L<sub>chasis</sub>"}: <strong>${metrics.tractorLength.toFixed(3)} m</strong></div>
@@ -2299,7 +2312,7 @@ export class SweptPathApp {
         <div>R<sub>mín,pared</sub>: <strong>${metrics.minWallTurningRadius.toFixed(2)} m</strong></div>
       </div>
       <div style="margin-top:4px;font-size:10px;color:#94a3b8;">
-        <strong>Fuente:</strong> ${(v.traceability?.sources || []).join(" · ")}
+        <strong>Fuente:</strong> ${sourcesList.join(" · ")}
       </div>
     `;
 
@@ -3040,8 +3053,11 @@ export class SweptPathApp {
     if (st && labelEl) {
       const dirBadge = st.direction === -1 ? "ATRÁS" : "AVANCE";
       const steerVal = Number(st.steerAngleDeg ?? 0).toFixed(1);
-      const articVal = Number(st.articulationAngleDeg ?? st.articulationDeg ?? 0).toFixed(1);
-      labelEl.textContent = `PK ${st.dist.toFixed(2)} m / ${this.simResult.summary.totalDistanceM.toFixed(2)} m (${dirBadge}) · δ=${steerVal}° · γ=${articVal}°`;
+      const isRigidVeh = !this.vehicle?.hasTrailer;
+      const articText = isRigidVeh
+        ? "γ=N/A (Rígido)"
+        : `γ=${Number(st.articulationAngleDeg ?? st.articulationDeg ?? 0).toFixed(1)}°`;
+      labelEl.textContent = `PK ${st.dist.toFixed(2)} m / ${this.simResult.summary.totalDistanceM.toFixed(2)} m (${dirBadge}) · δ=${steerVal}° · ${articText}`;
     }
 
     if (this.isCurvesPanelOpen) {

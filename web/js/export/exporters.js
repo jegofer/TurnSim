@@ -19,6 +19,17 @@ function escapeHTML(str) {
  * Calcula la caja envolvente (bounding box) estricta de la trayectoria de barrido
  * (envolvente, contornos, poligonales de vehículos y trazas) con un margen en metros.
  */
+export function isObstacleOpenGeometry(obs) {
+  if (!obs) return false;
+  return (
+    obs.shape === "polyline" ||
+    obs.shape === "arc_curb" ||
+    obs.type === "road_edge" ||
+    obs.type === "boundary" ||
+    Boolean(obs.isOpen)
+  );
+}
+
 function computeTrajectoryBbox(simResult, paddingM = 2.0) {
   let minX = +Infinity;
   let minY = +Infinity;
@@ -34,11 +45,20 @@ function computeTrajectoryBbox(simResult, paddingM = 2.0) {
   };
 
   for (const pt of simResult?.envelope || []) includePt(pt[0], pt[1]);
+  for (const island of simResult?.envelopePolygons || []) {
+    for (const pt of island || []) includePt(pt[0], pt[1]);
+  }
   for (const pt of simResult?.leftBoundary || []) includePt(pt[0], pt[1]);
   for (const pt of simResult?.rightBoundary || []) includePt(pt[0], pt[1]);
   for (const s of simResult?.states || []) {
     for (const pt of s.tractorPolygon || []) includePt(pt[0], pt[1]);
-    for (const pt of s.trailerPolygon || []) includePt(pt[0], pt[1]);
+    if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+      for (const tr of s.trailers) {
+        for (const pt of tr.polygon || []) includePt(pt[0], pt[1]);
+      }
+    } else {
+      for (const pt of s.trailerPolygon || []) includePt(pt[0], pt[1]);
+    }
   }
   if (simResult?.traces) {
     for (const key of ["tractor_front", "tractor_rear", "hitch", "trailer_rear"]) {
@@ -100,11 +120,20 @@ export function generateSVGDiagram(
   };
 
   for (const pt of simResult.envelope || []) includePt(pt[0], pt[1]);
+  for (const island of simResult.envelopePolygons || []) {
+    for (const pt of island || []) includePt(pt[0], pt[1]);
+  }
   for (const pt of simResult.leftBoundary || []) includePt(pt[0], pt[1]);
   for (const pt of simResult.rightBoundary || []) includePt(pt[0], pt[1]);
   for (const s of simResult.states || []) {
     for (const pt of s.tractorPolygon || []) includePt(pt[0], pt[1]);
-    for (const pt of s.trailerPolygon || []) includePt(pt[0], pt[1]);
+    if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+      for (const tr of s.trailers) {
+        for (const pt of tr.polygon || []) includePt(pt[0], pt[1]);
+      }
+    } else {
+      for (const pt of s.trailerPolygon || []) includePt(pt[0], pt[1]);
+    }
   }
   if (!focusOnTrajectory) {
     for (const obs of obstacles || []) {
@@ -224,8 +253,13 @@ export function generateSVGDiagram(
 
   // 1. Envolvente de margen de seguridad
   if (showMargin) {
-    if (simResult.marginEnvelope && simResult.marginEnvelope.length >= 3) {
-      const marginD = pathToSvgD(simResult.marginEnvelope, simResult.marginEnvelopeHoles);
+    const marginIslands = Array.isArray(simResult.marginEnvelopePolygons) && simResult.marginEnvelopePolygons.length > 0
+      ? simResult.marginEnvelopePolygons
+      : (simResult.marginEnvelope && simResult.marginEnvelope.length >= 3 ? [simResult.marginEnvelope] : []);
+    if (marginIslands.length > 0) {
+      const marginD = marginIslands
+        .map((isl, idx) => pathToSvgD(isl, idx === 0 ? simResult.marginEnvelopeHoles : []))
+        .join(" ");
       lines.push(
         `  <path id="safety-margin-envelope" d="${marginD}" fill="#fef08a" fill-opacity="0.30" fill-rule="evenodd" stroke="#eab308" stroke-width="0.07" stroke-dasharray="0.35 0.20" />`
       );
@@ -246,8 +280,13 @@ export function generateSVGDiagram(
   if (showEnvelope) {
     const envStrokeW = ovStroke(0.11);
     lines.push(`  <g id="swept-envelope">`);
-    if (simResult.envelope && simResult.envelope.length >= 3) {
-      const envD = pathToSvgD(simResult.envelope, simResult.envelopeHoles);
+    const envIslands = Array.isArray(simResult.envelopePolygons) && simResult.envelopePolygons.length > 0
+      ? simResult.envelopePolygons
+      : (simResult.envelope && simResult.envelope.length >= 3 ? [simResult.envelope] : []);
+    if (envIslands.length > 0) {
+      const envD = envIslands
+        .map((isl, idx) => pathToSvgD(isl, idx === 0 ? simResult.envelopeHoles : []))
+        .join(" ");
       lines.push(
         `    <path d="${envD}" fill="#fecaca" fill-opacity="0.35" fill-rule="evenodd" stroke="#dc2626" stroke-width="${envStrokeW}" />`
       );
@@ -293,7 +332,7 @@ export function generateSVGDiagram(
     for (const obs of obstacles) {
       if (obs.enabled === false) continue;
       const verts = getObstacleVertices(obs);
-      const isOpen = obs.shape === "polyline" || obs.shape === "arc_curb" || obs.type === "road_edge";
+      const isOpen = isObstacleOpenGeometry(obs);
       const color = obs.color || "#dc2626";
       if (isOpen) {
         lines.push(
@@ -312,17 +351,12 @@ export function generateSVGDiagram(
   if (showWheelTraces && simResult.traces && simResult.traces.wheels) {
     const w = simResult.traces.wheels;
     lines.push(`  <g id="wheel-traces" fill="none" stroke="#64748b" stroke-width="0.04" stroke-dasharray="0.20 0.12">`);
-    for (const key of [
-      "tractor_front_left",
-      "tractor_front_right",
-      "tractor_rear_left",
-      "tractor_rear_right",
-      "trailer_tridem_left",
-      "trailer_tridem_right",
-      "secondary_left",
-      "secondary_right"
-    ]) {
-      if (w[key] && w[key].length > 1) {
+    for (const key of Object.keys(w)) {
+      if (
+        (key.endsWith("_left") || key.endsWith("_right")) &&
+        w[key] &&
+        w[key].length > 1
+      ) {
         lines.push(`    <polyline points="${polyToPointsAttr(w[key])}" />`);
       }
     }
@@ -445,14 +479,42 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
   const lines = [];
   const pushEntityPolylines = (pts, layer, closed = false, color = 7) => {
     if (!pts || pts.length < 2) return;
+    let cleanPts = pts;
+    if (closed && pts.length > 2) {
+      const first = pts[0];
+      const last = pts[pts.length - 1];
+      if (Math.hypot(last[0] - first[0], last[1] - first[1]) < 1e-6) {
+        cleanPts = pts.slice(0, -1);
+      }
+    }
+    if (cleanPts.length < 2) return;
     lines.push("0", "POLYLINE", "8", layer, "62", String(color), "66", "1", "70", closed ? "1" : "0");
-    for (const [x, y] of pts) {
+    for (const [x, y] of cleanPts) {
       lines.push("0", "VERTEX", "8", layer, "10", (x + ox).toFixed(4), "20", (y + oy).toFixed(4), "30", "0.0");
     }
     lines.push("0", "SEQEND");
   };
 
-  lines.push("0", "SECTION", "2", "ENTITIES");
+  // Cabecera DXF estándar con unidades en metros ($INSUNITS = 6, $MEASUREMENT = 1)
+  lines.push(
+    "0", "SECTION", "2", "HEADER",
+    "9", "$ACADVER", "1", "AC1015",
+    "9", "$INSUNITS", "70", "6",
+    "9", "$MEASUREMENT", "70", "1",
+    "0", "ENDSEC",
+    "0", "SECTION", "2", "TABLES",
+    "0", "ENDSEC",
+    "0", "SECTION", "2", "ENTITIES"
+  );
+
+  // Ejes de referencia viales si están presentes
+  if (Array.isArray(options.referenceAxes) && options.referenceAxes.length > 0) {
+    for (const axis of options.referenceAxes) {
+      if (axis && Array.isArray(axis.vertices) && axis.vertices.length >= 2) {
+        pushEntityPolylines(axis.vertices, "0_EJES_REFERENCIA", false, 6);
+      }
+    }
+  }
 
   // 0. Entidades de fondo CAD importadas (conservación para round-trip)
   if (cadBackgroundEntities && cadBackgroundEntities.length > 0) {
@@ -463,9 +525,14 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
     }
   }
 
-  // 1. Bordes de envolvente de barrido (GEOM-02: Polilínea cerrada exacta sin truncamientos)
-  if (simResult.envelope && simResult.envelope.length >= 3) {
-    pushEntityPolylines(simResult.envelope, "0_BARRIDO_ENVOLVENTE", true, 1);
+  // 1. Bordes de envolvente de barrido (GEOM-02: Polilínea cerrada exacta sin truncamientos, multi-isla)
+  const envIslandsDxf = Array.isArray(simResult.envelopePolygons) && simResult.envelopePolygons.length > 0
+    ? simResult.envelopePolygons
+    : (simResult.envelope && simResult.envelope.length >= 3 ? [simResult.envelope] : []);
+  if (envIslandsDxf.length > 0) {
+    for (const isl of envIslandsDxf) {
+      pushEntityPolylines(isl, "0_BARRIDO_ENVOLVENTE", true, 1);
+    }
     if (simResult.envelopeHoles && simResult.envelopeHoles.length > 0) {
       for (const hole of simResult.envelopeHoles) {
         pushEntityPolylines(hole, "0_BARRIDO_ENVOLVENTE", true, 1);
@@ -476,9 +543,14 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
     pushEntityPolylines(simResult.rightBoundary, "0_BARRIDO_ENVOLVENTE", false, 1);
   }
 
-  // 2. Margen de seguridad (GEOM-02: Polilínea cerrada con redondeo exacto)
-  if (simResult.marginEnvelope && simResult.marginEnvelope.length >= 3) {
-    pushEntityPolylines(simResult.marginEnvelope, "0_MARGEN_SEGURIDAD", true, 2);
+  // 2. Margen de seguridad (GEOM-02: Polilínea cerrada con redondeo exacto, multi-isla)
+  const marginIslandsDxf = Array.isArray(simResult.marginEnvelopePolygons) && simResult.marginEnvelopePolygons.length > 0
+    ? simResult.marginEnvelopePolygons
+    : (simResult.marginEnvelope && simResult.marginEnvelope.length >= 3 ? [simResult.marginEnvelope] : []);
+  if (marginIslandsDxf.length > 0) {
+    for (const isl of marginIslandsDxf) {
+      pushEntityPolylines(isl, "0_MARGEN_SEGURIDAD", true, 2);
+    }
     if (simResult.marginEnvelopeHoles && simResult.marginEnvelopeHoles.length > 0) {
       for (const hole of simResult.marginEnvelopeHoles) {
         pushEntityPolylines(hole, "0_MARGEN_SEGURIDAD", true, 2);
@@ -496,16 +568,8 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
     pushEntityPolylines(simResult.traces.hitch, "0_HUELLA_QUINTA_RUEDA", false, 2);
     pushEntityPolylines(simResult.traces.trailer_rear, "0_HUELLA_EJE_REMOLQUE", false, 4);
     if (simResult.traces.wheels) {
-      for (const key of [
-        "tractor_front_left",
-        "tractor_front_right",
-        "tractor_rear_left",
-        "tractor_rear_right",
-        "trailer_tridem_left",
-        "trailer_tridem_right",
-        "secondary_left",
-        "secondary_right"
-      ]) {
+      for (const key of Object.keys(simResult.traces.wheels)) {
+        if (!key.endsWith("_left") && !key.endsWith("_right")) continue;
         const wPts = simResult.traces.wheels[key];
         if (wPts && wPts.length > 1) {
           pushEntityPolylines(wPts, "0_HUELLA_NEUMATICO", false, 8);
@@ -532,7 +596,7 @@ export function generateDXFContent(simResult, obstacles = [], cadBackgroundEntit
   for (const obs of obstacles || []) {
     if (obs.enabled === false) continue;
     const verts = getObstacleVertices(obs);
-    const isOpen = obs.shape === "polyline" || obs.shape === "arc_curb" || obs.type === "road_edge";
+    const isOpen = isObstacleOpenGeometry(obs);
     pushEntityPolylines(verts, "0_OBSTACULOS", !isOpen, 1);
   }
 
@@ -648,7 +712,7 @@ export function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, 
 
   // Comprobar holguras e interferencias
   const clearanceStatus = interferenceReport ? interferenceReport.globalStatus : "CLEAR";
-  const clearanceCompliant = clearanceStatus === "CLEAR" || clearanceStatus === "MARGIN_VIOLATION";
+  const clearanceCompliant = clearanceStatus === "CLEAR";
 
   return {
     patternCode,
@@ -723,12 +787,27 @@ export function openStructuredTechnicalReport({
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
         const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)} m` : "—";
+        const splLen = Number(seg.length ?? seg.totalLength ?? 0);
         return `<tr>
           <td>${idx + 1}</td>
           <td>Spline CAD continua (PCHIP)</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${Number(seg.totalLength || 0).toFixed(2)} m (${nPts} waypoints)</td>
+          <td>Longitud L = ${splLen.toFixed(2)} m (${nPts} waypoints)</td>
           <td>R<sub>mín</sub> = ${rMinStr}</td>
+        </tr>`;
+      } else if (seg.type === "clothoid") {
+        const lenC = Number(seg.length || 0);
+        const k0 = Number(seg.kStart || 0);
+        const k1 = Number(seg.kEnd || 0);
+        const dK = Math.abs(k1 - k0);
+        const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
+        const aStr = Number.isFinite(paramA) ? ` &bull; A = ${paramA.toFixed(2)} m` : "";
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>Clotoide (Transición Euler)</td>
+          <td>${dirLabel}</td>
+          <td>Longitud L = ${lenC.toFixed(2)} m${aStr}</td>
+          <td>&kappa;<sub>0</sub> = ${k0.toFixed(4)} &rarr; &kappa;<sub>1</sub> = ${k1.toFixed(4)} m<sup>-1</sup></td>
         </tr>`;
       } else {
         const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
@@ -973,13 +1052,20 @@ export function openStructuredTechnicalReport({
       </tbody>
     </table>
     <table>
-      <thead><tr><th colspan="2">Semirremolque y conjunto acoplado</th></tr></thead>
+      <thead><tr><th colspan="2">${vehicle?.trailer ? "Semirremolque / Remolques y conjunto acoplado" : "Configuración del conjunto (Vehículo rígido)"}</th></tr></thead>
       <tbody>
-        <tr><td>Distancia kingpin a centro trídem (L<sub>t</sub>)</td><td>${vehicle.trailer.wheelbase.toFixed(3)} m (${vehicle.trailer.axleCount || 3} ejes, sep. ${(vehicle.trailer.axleSpacing || 1.31).toFixed(2)} m)</td></tr>
-        <tr><td>Voladizo delantero (L<sub>t,fo</sub>) / trasero (L<sub>t,ro</sub>)</td><td>${vehicle.trailer.frontOverhang.toFixed(3)} m / ${vehicle.trailer.rearOverhang.toFixed(3)} m</td></tr>
-        <tr><td>Longitud semirremolque / Anchura (W<sub>t</sub>)</td><td>${metrics.trailerLength.toFixed(3)} m / ${vehicle.trailer.width.toFixed(3)} m</td></tr>
-        <tr><td><strong>Longitud total del conjunto acoplado (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
-        <tr><td>Distancia kingpin a trasera / Radio barrido frontal</td><td>${metrics.kingpinToRear.toFixed(3)} m / ${metrics.frontSwingRadius.toFixed(3)} m</td></tr>
+        ${vehicle?.trailer ? `
+          ${(Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0 ? vehicle.trailers : [vehicle.trailer]).map((trDef, idx, arr) => `
+            <tr><td>${arr.length > 1 ? `Cuerpo remolcado ${idx + 1} — Batalla (L<sub>t,${idx + 1}</sub>)` : "Distancia kingpin a centro trídem (L<sub>t</sub>)"}</td><td>${Number(trDef.wheelbase || 0).toFixed(3)} m (${trDef.axleCount || 1} ejes${trDef.axleSpacing ? `, sep. ${trDef.axleSpacing.toFixed(2)} m` : ""})</td></tr>
+            <tr><td>${arr.length > 1 ? `Cuerpo ${idx + 1} — ` : ""}Voladizo delantero / trasero</td><td>${Number(trDef.frontOverhang || 0).toFixed(3)} m / ${Number(trDef.rearOverhang || 0).toFixed(3)} m</td></tr>
+          `).join("")}
+          <tr><td>Longitud remolque(s) / Anchura (W<sub>t</sub>)</td><td>${metrics.trailerLength.toFixed(3)} m / ${vehicle.trailer.width.toFixed(3)} m</td></tr>
+          <tr><td><strong>Longitud total del conjunto acoplado (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
+          <tr><td>Distancia kingpin a trasera / Radio barrido frontal</td><td>${metrics.kingpinToRear.toFixed(3)} m / ${metrics.frontSwingRadius.toFixed(3)} m</td></tr>
+        ` : `
+          <tr><td>Tipo de carrocería</td><td>Vehículo rígido de cuerpo único (sin remolque articulado)</td></tr>
+          <tr><td><strong>Longitud total del vehículo (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
+        `}
       </tbody>
     </table>
   </div>
@@ -1189,7 +1275,16 @@ export function generateMarkdownTechnicalReport({
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
         const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)}\\text{ m}` : "—";
-        return `| ${idx + 1} | Spline CAD continua (PCHIP) | ${dirLabel} | Longitud $L = ${Number(seg.totalLength || 0).toFixed(2)}\\text{ m}$ (${nPts} waypoints) | $R_{mín} = ${rMinStr}$ |`;
+        const splLen = Number(seg.length ?? seg.totalLength ?? 0);
+        return `| ${idx + 1} | Spline CAD continua (PCHIP) | ${dirLabel} | Longitud $L = ${splLen.toFixed(2)}\\text{ m}$ (${nPts} waypoints) | $R_{mín} = ${rMinStr}$ |`;
+      } else if (seg.type === "clothoid") {
+        const lenC = Number(seg.length || 0);
+        const k0 = Number(seg.kStart || 0);
+        const k1 = Number(seg.kEnd || 0);
+        const dK = Math.abs(k1 - k0);
+        const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
+        const aStr = Number.isFinite(paramA) ? `, A = ${paramA.toFixed(2)}\\text{ m}` : "";
+        return `| ${idx + 1} | Clotoide (Transición Euler) | ${dirLabel} | Longitud $L = ${lenC.toFixed(2)}\\text{ m}${aStr}$ | $\\kappa_0 = ${k0.toFixed(4)} \\to \\kappa_1 = ${k1.toFixed(4)}\\text{ m}^{-1}$ |`;
       } else {
         const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
         return `| ${idx + 1} | Curva circular (${turnDir}) | ${dirLabel} | Radio $R_{ref} = ${Number(seg.radius).toFixed(2)}\\text{ m}$, Ángulo $\\Delta\\theta = ${Number(seg.angle).toFixed(1)}^\\circ$ | $\\kappa = ${(1 / seg.radius).toFixed(4)}\\text{ m}^{-1}$ |`;

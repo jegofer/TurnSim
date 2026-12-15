@@ -1948,5 +1948,29 @@ select option {
   font-weight: 400;
 }
 
+body[data-theme="light"] select:disabled,
+body[data-theme="light"] input:disabled {
+  opacity: 0.72;
+  color: #475569;
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+@media (max-height: 900px) {
+  .bottom-timeline-bar.simulation-capsule {
+    bottom: 6px;
+    height: 42px;
+    padding: 4px 10px;
+    gap: 8px;
+  }
+  .floating-curves-panel {
+    bottom: 56px;
+    max-height: 220px;
+  }
+  .floating-legend-card {
+    bottom: 56px;
+  }
+}
+
 
 

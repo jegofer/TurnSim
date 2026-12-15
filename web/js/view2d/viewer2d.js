@@ -4,6 +4,7 @@
  */
 
 import { getObstacleVertices } from "../engine/collisions.js";
+import { isObstacleOpenGeometry } from "../export/exporters.js";
 import { sampleCatmullRomSpline, splitWaypointsByDirection } from "../engine/kinematics.js";
 
 /**
@@ -935,14 +936,23 @@ export class Viewer2D {
         if (s.tractorFrontAxle && s.tractorFrontAxle.center) {
           candidates.push({ x: s.tractorFrontAxle.center[0], y: s.tractorFrontAxle.center[1], label: "Eje delantero directriz", bonusPx: 0 });
         }
-        if (Number.isFinite(s.tx) && Number.isFinite(s.ty)) {
-          candidates.push({ x: s.tx, y: s.ty, label: "Centro trídem semirremolque", bonusPx: 0 });
-        }
-        for (const pt of s.tractorPolygon || []) {
-          candidates.push({ x: pt[0], y: pt[1], label: "Esquina tractora", bonusPx: 0 });
-        }
-        for (const pt of s.trailerPolygon || []) {
-          candidates.push({ x: pt[0], y: pt[1], label: "Esquina semirremolque", bonusPx: 0 });
+        if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+          for (let j = 0; j < s.trailers.length; j++) {
+            const tr = s.trailers[j];
+            if (Number.isFinite(tr.tx) && Number.isFinite(tr.ty)) {
+              candidates.push({ x: tr.tx, y: tr.ty, label: `Centro eje ${tr.name || `Remolque ${j + 1}`}`, bonusPx: 0 });
+            }
+            for (const pt of tr.polygon || []) {
+              candidates.push({ x: pt[0], y: pt[1], label: `Esquina ${tr.name || `remolque ${j + 1}`}`, bonusPx: 0 });
+            }
+          }
+        } else {
+          if (Number.isFinite(s.tx) && Number.isFinite(s.ty)) {
+            candidates.push({ x: s.tx, y: s.ty, label: "Centro trídem semirremolque", bonusPx: 0 });
+          }
+          for (const pt of s.trailerPolygon || []) {
+            candidates.push({ x: pt[0], y: pt[1], label: "Esquina semirremolque", bonusPx: 0 });
+          }
         }
       }
     }
@@ -983,9 +993,16 @@ export class Viewer2D {
         if (s.tractorPolygon) {
           for (const p of s.tractorPolygon) addPt(p[0], p[1]);
         }
-        if (s.trailerPolygon) {
+        if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+          for (const tr of s.trailers) {
+            for (const p of tr.polygon || []) addPt(p[0], p[1]);
+          }
+        } else if (s.trailerPolygon) {
           for (const p of s.trailerPolygon) addPt(p[0], p[1]);
         }
+      }
+      for (const isl of this.simResult.envelopePolygons || []) {
+        for (const p of isl || []) addPt(p[0], p[1]);
       }
     }
     for (const obs of this.obstacles || []) {
@@ -1208,18 +1225,23 @@ export class Viewer2D {
       return;
     }
 
-    // 1. Envolvente de margen de seguridad
+    // 1. Envolvente de margen de seguridad (con islas multi-componente C-10)
     if (this.layers.margin) {
-      if (this.simResult.marginEnvelope && this.simResult.marginEnvelope.length >= 3) {
-        this._drawSweptEnvelope(
-          ctx,
-          this.simResult.marginEnvelope,
-          this.simResult.marginEnvelopeHoles,
-          "rgba(250, 204, 21, 0.09)",
-          "#eab308",
-          1.8,
-          [6, 4]
-        );
+      const marginIslands = Array.isArray(this.simResult.marginEnvelopePolygons) && this.simResult.marginEnvelopePolygons.length > 0
+        ? this.simResult.marginEnvelopePolygons
+        : (this.simResult.marginEnvelope && this.simResult.marginEnvelope.length >= 3 ? [this.simResult.marginEnvelope] : []);
+      if (marginIslands.length > 0) {
+        for (let k = 0; k < marginIslands.length; k++) {
+          this._drawSweptEnvelope(
+            ctx,
+            marginIslands[k],
+            k === 0 ? this.simResult.marginEnvelopeHoles : [],
+            "rgba(250, 204, 21, 0.09)",
+            "#eab308",
+            1.8,
+            [6, 4]
+          );
+        }
       } else if (this.simResult.marginLeftBoundary && this.simResult.marginRightBoundary) {
         this._drawSweptCorridor(
           ctx,
@@ -1234,18 +1256,23 @@ export class Viewer2D {
       }
     }
 
-    // 2. Envolvente física de barrido (Hüllkurve)
+    // 2. Envolvente física de barrido (Hüllkurve, con islas multi-componente C-10)
     if (this.layers.envelope) {
-      if (this.simResult.envelope && this.simResult.envelope.length >= 3) {
-        this._drawSweptEnvelope(
-          ctx,
-          this.simResult.envelope,
-          this.simResult.envelopeHoles,
-          "rgba(239, 68, 68, 0.18)",
-          "#ef4444",
-          2.0,
-          []
-        );
+      const envIslands = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+        ? this.simResult.envelopePolygons
+        : (this.simResult.envelope && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+      if (envIslands.length > 0) {
+        for (let k = 0; k < envIslands.length; k++) {
+          this._drawSweptEnvelope(
+            ctx,
+            envIslands[k],
+            k === 0 ? this.simResult.envelopeHoles : [],
+            "rgba(239, 68, 68, 0.18)",
+            "#ef4444",
+            2.0,
+            []
+          );
+        }
       } else {
         this._drawSweptCorridor(
           ctx,
@@ -1269,11 +1296,12 @@ export class Viewer2D {
       this._drawPolyline(ctx, wt.tractor_rear_right, "rgba(148, 163, 184, 0.45)", 1.0, [3, 3]);
       this._drawPolyline(ctx, wt.trailer_tridem_left, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
       this._drawPolyline(ctx, wt.trailer_tridem_right, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
-      if (wt.secondary_left && wt.secondary_left.length > 1) {
-        this._drawPolyline(ctx, wt.secondary_left, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
-      }
-      if (wt.secondary_right && wt.secondary_right.length > 1) {
-        this._drawPolyline(ctx, wt.secondary_right, "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
+      for (const key of Object.keys(wt)) {
+        if ((key.startsWith("trailer_") || key.startsWith("secondary_")) && (key.endsWith("_left") || key.endsWith("_right")) && key !== "trailer_tridem_left" && key !== "trailer_tridem_right") {
+          if (wt[key] && wt[key].length > 1) {
+            this._drawPolyline(ctx, wt[key], "rgba(192, 132, 252, 0.55)", 1.2, [5, 3]);
+          }
+        }
       }
     }
 
@@ -1301,10 +1329,11 @@ export class Viewer2D {
       this._drawPolyline(ctx, this.simResult.traces.trailer_rear, "#a855f7", 2.0, []);
     }
 
-    // 7. Acotaciones de anchura barrida (solamente cotas de barrido)
+    // 7. Acotaciones de anchura barrida y vectores de interferencia (H-26, C-16)
     if (this.layers.dimensions) {
       this._drawDimensions(ctx);
     }
+    this._drawInterferenceVectors(ctx);
 
     // 8. Vehículo articulado en el fotograma actual
     const activeState = this.simResult.states[this.currentStateIndex] || this.simResult.states[0];
@@ -1455,10 +1484,10 @@ export class Viewer2D {
   }
 
   _drawWebMercatorTileLayer(ctx, width, height, layerCfg, tileCache, buildUrlFn, attributionText, options = {}) {
-    const lat0 = this.pnoaConfig.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
-    const lon0 = this.pnoaConfig.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
-    const anchorWx = this.pnoaConfig.anchorWorldX || 0.0;
-    const anchorWy = this.pnoaConfig.anchorWorldY || 0.0;
+    const lat0 = layerCfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig.centerLat ?? 40.3872;
+    const lon0 = layerCfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig.centerLon ?? -3.8785;
+    const anchorWx = layerCfg?.anchorWorldX ?? this.pnoaConfig.anchorWorldX ?? 0.0;
+    const anchorWy = layerCfg?.anchorWorldY ?? this.pnoaConfig.anchorWorldY ?? 0.0;
 
     const minWx = this.camX - (width / 2) / this.scale;
     const maxWx = this.camX + (width / 2) / this.scale;
@@ -1734,16 +1763,24 @@ export class Viewer2D {
       1.3,
       dash
     );
-    if (first.trailerPolygon) {
-      this._drawPolygon(
-        ctx,
-        useMargin ? first.trailerMarginPolygon : first.trailerPolygon,
-        corridorFill,
-        strokeColor,
-        1.3,
-        dash
-      );
-    }
+    const drawEndTrailers = (st) => {
+      if (Array.isArray(st.trailers) && st.trailers.length > 0) {
+        for (const tr of st.trailers) {
+          const poly = useMargin ? tr.marginPolygon : tr.polygon;
+          if (poly) this._drawPolygon(ctx, poly, corridorFill, strokeColor, 1.3, dash);
+        }
+      } else if (st.trailerPolygon) {
+        this._drawPolygon(
+          ctx,
+          useMargin ? st.trailerMarginPolygon : st.trailerPolygon,
+          corridorFill,
+          strokeColor,
+          1.3,
+          dash
+        );
+      }
+    };
+    drawEndTrailers(first);
     this._drawPolygon(
       ctx,
       useMargin ? last.tractorMarginPolygon : last.tractorPolygon,
@@ -1752,16 +1789,7 @@ export class Viewer2D {
       1.3,
       dash
     );
-    if (last.trailerPolygon) {
-      this._drawPolygon(
-        ctx,
-        useMargin ? last.trailerMarginPolygon : last.trailerPolygon,
-        corridorFill,
-        strokeColor,
-        1.3,
-        dash
-      );
-    }
+    drawEndTrailers(last);
 
     this._drawPolyline(ctx, leftPts, strokeColor, 2.2, dash);
     this._drawPolyline(ctx, rightPts, strokeColor, 2.2, dash);
@@ -1862,7 +1890,7 @@ export class Viewer2D {
     for (const obs of this.obstacles) {
       if (obs.enabled === false) continue;
       const verts = getObstacleVertices(obs);
-      const isOpen = obs.shape === "polyline" || obs.shape === "arc_curb" || obs.type === "road_edge";
+      const isOpen = isObstacleOpenGeometry(obs);
       const color = obs.color || "#ef4444";
 
       if (isOpen) {

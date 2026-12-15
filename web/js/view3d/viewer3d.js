@@ -10,6 +10,7 @@
  */
 
 import { getObstacleVertices } from "../engine/collisions.js";
+import { isObstacleOpenGeometry } from "../export/exporters.js";
 import { computeWebMercatorTileGrid, buildXyzTileUrl } from "../view2d/viewer2d.js";
 import earcut from "../vendor/earcut.js";
 
@@ -586,10 +587,10 @@ export class Viewer3D {
 
   _populateBasemapGroup3D(group, bbox, eqScale, cfg, buildUrlFn) {
     const THREE = window.THREE;
-    const lat0 = this.pnoaConfig?.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
-    const lon0 = this.pnoaConfig?.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
-    const anchorWx = this.pnoaConfig?.anchorWorldX || 0.0;
-    const anchorWy = this.pnoaConfig?.anchorWorldY || 0.0;
+    const lat0 = cfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig?.centerLat ?? 40.3872;
+    const lon0 = cfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig?.centerLon ?? -3.8785;
+    const anchorWx = cfg?.anchorWorldX ?? this.pnoaConfig?.anchorWorldX ?? 0.0;
+    const anchorWy = cfg?.anchorWorldY ?? this.pnoaConfig?.anchorWorldY ?? 0.0;
 
     const grid = computeWebMercatorTileGrid({
       lat0,
@@ -952,17 +953,24 @@ export class Viewer3D {
     this._clearGroup(this.refTracesGroup);
     this._clearGroup(this.wheelTracesGroup);
 
-    // Envolvente principal completa 3D (GEOM-02)
-    if (this.simResult.envelope && this.simResult.envelope.length >= 3) {
-      this._buildPolygonMesh3D(
-        this.envelopeGroup,
-        this.simResult.envelope,
-        this.simResult.envelopeHoles,
-        0xef4444,
-        0.26,
-        0.015
-      );
-      this._addPolyline3D(this.envelopeGroup, this.simResult.envelope, 0xdc2626, 0.025, false);
+    // Envolvente principal completa 3D (GEOM-02, soporte multi-isla C-10)
+    const envIslands3D = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+      ? this.simResult.envelopePolygons
+      : (this.simResult.envelope && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+    if (envIslands3D.length > 0) {
+      for (let k = 0; k < envIslands3D.length; k++) {
+        const isl = envIslands3D[k];
+        if (!isl || isl.length < 3) continue;
+        this._buildPolygonMesh3D(
+          this.envelopeGroup,
+          isl,
+          k === 0 ? this.simResult.envelopeHoles : [],
+          0xef4444,
+          0.26,
+          0.015
+        );
+        this._addPolyline3D(this.envelopeGroup, isl, 0xdc2626, 0.025, false);
+      }
       if (this.simResult.envelopeHoles && this.simResult.envelopeHoles.length > 0) {
         for (const hole of this.simResult.envelopeHoles) {
           this._addPolyline3D(this.envelopeGroup, hole, 0xdc2626, 0.02, false);
@@ -981,17 +989,24 @@ export class Viewer3D {
       this._addPolyline3D(this.envelopeGroup, this.simResult.rightBoundary, 0xdc2626, 0.025, false);
     }
 
-    // Envolvente de margen de seguridad 3D (GEOM-02)
-    if (this.simResult.marginEnvelope && this.simResult.marginEnvelope.length >= 3) {
-      this._buildPolygonMesh3D(
-        this.marginGroup,
-        this.simResult.marginEnvelope,
-        this.simResult.marginEnvelopeHoles,
-        0xeab308,
-        0.12,
-        0.01
-      );
-      this._addPolyline3D(this.marginGroup, this.simResult.marginEnvelope, 0xeab308, 0.02, true);
+    // Envolvente de margen de seguridad 3D (GEOM-02, soporte multi-isla C-10)
+    const marginIslands3D = Array.isArray(this.simResult.marginEnvelopePolygons) && this.simResult.marginEnvelopePolygons.length > 0
+      ? this.simResult.marginEnvelopePolygons
+      : (this.simResult.marginEnvelope && this.simResult.marginEnvelope.length >= 3 ? [this.simResult.marginEnvelope] : []);
+    if (marginIslands3D.length > 0) {
+      for (let k = 0; k < marginIslands3D.length; k++) {
+        const isl = marginIslands3D[k];
+        if (!isl || isl.length < 3) continue;
+        this._buildPolygonMesh3D(
+          this.marginGroup,
+          isl,
+          k === 0 ? this.simResult.marginEnvelopeHoles : [],
+          0xeab308,
+          0.12,
+          0.01
+        );
+        this._addPolyline3D(this.marginGroup, isl, 0xeab308, 0.02, true);
+      }
       if (this.simResult.marginEnvelopeHoles && this.simResult.marginEnvelopeHoles.length > 0) {
         for (const hole of this.simResult.marginEnvelopeHoles) {
           this._addPolyline3D(this.marginGroup, hole, 0xeab308, 0.018, true);
@@ -1042,7 +1057,7 @@ export class Viewer3D {
     for (const obs of this.obstacles || []) {
       if (obs.enabled === false) continue;
       const verts = getObstacleVertices(obs);
-      const isOpen = obs.shape === "polyline" || obs.shape === "arc_curb" || obs.type === "road_edge";
+      const isOpen = isObstacleOpenGeometry(obs);
       const height = Number(obs.heightM || (obs.type === "building" ? 6.0 : 0.25));
       const color = new THREE.Color(obs.color || "#ef4444");
 
@@ -1223,31 +1238,34 @@ export class Viewer3D {
       const grp = new THREE.Group();
       const isDolly = Boolean(tDef.id && tDef.id.includes("dolly"));
       const trailerTotalLen = tDef.wheelbase + tDef.frontOverhang + tDef.rearOverhang;
-      const trailerCenterRelX = (tDef.wheelbase + tDef.frontOverhang - tDef.rearOverhang) / 2;
+      const reeferDepth = tDef.isReefer && !isDolly ? 0.45 : 0;
+      const bodyLen = Math.max(0.5, trailerTotalLen - reeferDepth);
+      const bodyCenterRelX = (tDef.wheelbase + tDef.frontOverhang - reeferDepth - tDef.rearOverhang) / 2;
 
       const box = new THREE.Mesh(
-        new THREE.BoxGeometry(trailerTotalLen, isDolly ? 0.35 : 2.75, tDef.width),
+        new THREE.BoxGeometry(bodyLen, isDolly ? 0.35 : 2.75, tDef.width),
         new THREE.MeshStandardMaterial({ color: isDolly ? 0x475569 : 0xf1f5f9, roughness: 0.35 })
       );
-      box.position.set(trailerCenterRelX, isDolly ? 0.65 : 2.45, 0);
+      box.position.set(bodyCenterRelX, isDolly ? 0.65 : 2.45, 0);
       box.castShadow = true;
       grp.add(box);
 
       if (!isDolly) {
         const stripe = new THREE.Mesh(
-          new THREE.BoxGeometry(trailerTotalLen - 0.15, 0.42, tDef.width + 0.02),
+          new THREE.BoxGeometry(bodyLen - 0.15, 0.42, tDef.width + 0.02),
           new THREE.MeshStandardMaterial({ color: tDef.color || stripeColor })
         );
-        stripe.position.set(trailerCenterRelX, 2.25, 0);
+        stripe.position.set(bodyCenterRelX, 2.25, 0);
         grp.add(stripe);
       }
 
-      if (tDef.isReefer) {
+      if (tDef.isReefer && !isDolly) {
         const reefer = new THREE.Mesh(
-          new THREE.BoxGeometry(0.45, 1.35, 1.75),
+          new THREE.BoxGeometry(reeferDepth, 1.35, 1.75),
           new THREE.MeshStandardMaterial({ color: 0x334155 })
         );
-        reefer.position.set(tDef.wheelbase + tDef.frontOverhang + 0.22, 2.8, 0);
+        // Enrasado dentro de frontOverhang para coincidir con el polígono 2D de colisión (C-16)
+        reefer.position.set(tDef.wheelbase + tDef.frontOverhang - reeferDepth / 2, 2.8, 0);
         grp.add(reefer);
       }
 

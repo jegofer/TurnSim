@@ -51,3 +51,26 @@
     - Actualizado `TEST-25` (validando cumplimiento de `daf_xf_4x2_eu` y `city_bus_12m` y rechazo real de los 5 perfiles infractores de `C-01`).
     - Añadidos `TEST-56` a `TEST-60` cubriendo `C-01`, `C-03`, `C-05`, `C-10`, `C-11` y `C-16` (respaldo `states[]`).
 
+## Fase 4 — Visualización 2D/3D, exportaciones e integración
+- **Archivos modificados:**
+  - `web/js/export/exporters.js`:
+    - Exportado predicado compartido `isObstacleOpenGeometry` (`polyline`, `arc_curb`, `road_edge`, `boundary`, `isOpen`) (`C-15`).
+    - `buildNormativeComplianceSummary`: `clearanceCompliant = clearanceStatus === "CLEAR"` (rechaza `MARGIN_VIOLATION`) (`C-04`).
+    - `openStructuredTechnicalReport` y `generateMarkdownTechnicalReport`: lectura de `seg.length ?? seg.totalLength`, formato explícito para `seg.type === "clothoid"` sin `NaN`, protección contra `vehicle.trailer === null` en rígidos y soporte de `vehicle.trailers[]` (`C-04`).
+    - `computeTrajectoryBbox` y `generateSVGDiagram`: inclusión de `s.trailers[]` y renderizado de todas las islas `envelopePolygons` / `marginEnvelopePolygons` + huellas dinámicas (`C-10`, `C-15`, `C-18`).
+    - `generateDXFContent`: cabecera estándar con `$ACADVER`, `$INSUNITS = 6` y `$MEASUREMENT = 1`, `TABLES`, eliminación de vértice duplicado al cerrar polilíneas (`70 = 1`), capa `0_EJES_REFERENCIA` y soporte multi-isla (`C-15`, `C-10`).
+  - `web/js/view3d/viewer3d.js`:
+    - Priorización de `cfg?.centerLat` / `xyzConfig` sobre `pnoaConfig` en `_populateBasemapGroup3D` (`C-17`).
+    - Soporte multi-isla en `_rebuildTrajectoryMeshes` (`envelopePolygons` / `marginEnvelopePolygons`) (`C-10`).
+    - Uso de `isObstacleOpenGeometry` en `_rebuildObstacles` (`C-15`).
+    - Enrasado del bloque frigorífico 3D dentro de `wheelbase + frontOverhang` (`C-16`).
+  - `web/js/view2d/viewer2d.js`:
+    - Invocación de `_drawInterferenceVectors(ctx)` en `render()`, soporte multi-isla `envelopePolygons`, huellas dinámicas multicuerpo, `fitToScene`, `_findSnapPoint` y `_drawSweptCorridor` extendidos a `trailers[]`, `isObstacleOpenGeometry` y prioridad `layerCfg/xyzConfig` (`C-10`, `C-15`, `C-16`, `C-17`).
+  - `web/js/engine/worker_client.js`:
+    - Aislamiento de canales `RECOMPUTE_ALL` y `RECOMPUTE_INTERFERENCES` y revocación de `_blobUrl` en `terminate()` (`C-16`).
+  - `web/js/app.js`:
+    - Unificación de pasos predeterminados (`0.05 m / 0.5°`), paso de `{ originOffset, referenceAxes }` a `generateDXFContent`, sincronización de `setFrameIndex` tras `_pending3DData`, corrección de tarjeta Etapa 2 en multicuerpo y `γ=N/A (Rígido)` en telemetría inline (`C-15`, `C-16`, `C-17`).
+  - `web/js/i18n/locales.js`, `web/css/styles.css`, `models/daf_xf_4x2_eu.toml`, `package.json`, `tests/test_engine.mjs`:
+    - Traducción completa de `LOCALES.en` y actualización de `TEST-40`; contraste modo claro en controles deshabilitados y `@media (max-height: 900px)` para evitar solape inferior; `daf_xf_4x2_eu.toml` a `7.630 m`; retirada de `polygon-clipping` sin uso (`C-17`, `C-18`).
+    - Añadidos `TEST-61` a `TEST-64` cubriendo `C-04`, `C-10` (SVG/DXF), `C-15`, `C-16` y `C-17`.
+

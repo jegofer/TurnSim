@@ -21,3 +21,10 @@
 | `npm test` (`node tests/test_engine.mjs`) | 2026-12-15 | **78 superadas, 0 fallidas** | Incluye `TEST-00..TEST-55` (regresión, con `TEST-25` actualizado a `C-01`) y `TEST-56..TEST-60` (nuevas pruebas Fase 3). |
 | `node scripts/test_normativa_espanola.mjs` | 2026-12-15 | **20 superadas, 0 fallidas** | Diferencia Clipper vs Shapely reducida al `0,47%–0,69%` tras `C-10`. |
 
+## Fase 4 — Visualización 2D/3D, exportaciones e integración
+
+| Comando / Batería | Fecha | Resultado | Observaciones |
+| :--- | :--- | :---: | :--- |
+| `npm test` (`node tests/test_engine.mjs`) | 2026-12-15 | **82 superadas, 0 fallidas** | Incluye `TEST-00..TEST-60` (regresión, `TEST-40` actualizado) y `TEST-61..TEST-64` (Fase 4). |
+| `node scripts/test_normativa_espanola.mjs` | 2026-12-15 | **20 superadas, 0 fallidas** | Sin regresiones tras cambios en visores, exportadores y UI. |
+

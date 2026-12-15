@@ -1649,22 +1649,22 @@ let simTrackingForRateTest = null;
     errBcnLat < 0.002 &&
     errBcnLon < 0.002;
 
-  // 2. Verificación de traducción obligatoria al español de "Borrar trazado"
+  // 2. Verificación de traducción correcta en español e inglés (C-17)
   const clearPathTranslatedEs = LOCALES.es.btn_clear_path === "🗑️ Borrar trazado";
-  const clearPathTranslatedEn = LOCALES.en.btn_clear_path === "🗑️ Borrar trazado";
+  const clearPathTranslatedEn = LOCALES.en.btn_clear_path === "🗑️ Clear Route";
 
   // 3. Verificación de traducción de textos del visor de curvas de telemetría
   const curvesTitleTranslated =
     LOCALES.es.curves_panel_title === "📈 Curvas de telemetría a lo largo del recorrido (PK)" &&
-    LOCALES.en.curves_panel_title === "📈 Curvas de telemetría a lo largo del recorrido (PK)";
+    LOCALES.en.curves_panel_title === "📈 Telemetry Curves along Path (PK)";
 
   const curvesLabelsTranslated =
     LOCALES.es.curves_steer_label === "Ángulo de dirección δ(s)" &&
-    LOCALES.en.curves_steer_label === "Ángulo de dirección δ(s)" &&
+    LOCALES.en.curves_steer_label === "Steering angle δ(s)" &&
     LOCALES.es.curves_artic_label === "Ángulo de articulación γ(s)" &&
-    LOCALES.en.curves_artic_label === "Ángulo de articulación γ(s)" &&
+    LOCALES.en.curves_artic_label === "Articulation angle γ(s)" &&
     LOCALES.es.curves_clearance_label === "Holgura libre d_mín(s)" &&
-    LOCALES.en.curves_clearance_label === "Holgura libre d_mín(s)";
+    LOCALES.en.curves_clearance_label === "Min clearance d_min(s)";
 
   assertCondition(
     "TEST-40",
@@ -2678,6 +2678,152 @@ let simTrackingForRateTest = null;
     "buildAllOBBs multicuerpo sin cajas fantasma y respaldo states[] en colisiones (C-11, C-16)",
     Math.abs(dollyLen - 2.50) < 1e-6 && Math.abs(secLen - 10.10) < 1e-6 && colRaw.kinematicInvalid === true && colRaw.globalStatus === "NOT_EVALUABLE",
     `dollyLen=${dollyLen.toFixed(2)} m (2.50), emsSecLen=${secLen.toFixed(2)} m (10.10), rawKinematicInvalid=${colRaw.kinematicInvalid}, status=${colRaw.globalStatus}`
+  );
+}
+
+// ============================================================================
+// TEST-61: Normativa MARGIN_VIOLATION, informes spline/clotoide y rígidos (C-04)
+// ============================================================================
+{
+  const {
+    buildNormativeComplianceSummary,
+    generateMarkdownTechnicalReport
+  } = await import("../web/js/export/exporters.js");
+  const { buildSegmentsFromSplineWaypoints } = await import("../web/js/engine/kinematics.js");
+
+  const vT = VEHICLE_CATALOG.spain_camion_articulado_t;
+  const compMargin = buildNormativeComplianceSummary({
+    vehicle: vT,
+    maneuver: { segments: [] },
+    simResult: { states: [] },
+    interferenceReport: { globalStatus: "MARGIN_VIOLATION", minClearanceM: 0.025, safetyMarginM: 0.30 }
+  });
+
+  const sp = buildSegmentsFromSplineWaypoints([{ x: 0, y: 0 }, { x: 15, y: 0 }, { x: 25, y: 8 }], 1, { stepM: 0.2, vehicle: vT });
+  const simSp = simulateManeuver(vT, { startPose: sp.startPose, segments: sp.segments });
+  const mdSp = generateMarkdownTechnicalReport({
+    vehicle: vT,
+    maneuver: { startPose: sp.startPose, segments: sp.segments },
+    simResult: simSp,
+    interferenceReport: { globalStatus: "CLEAR", minClearanceM: 1.5, safetyMarginM: 0.30, obstacleReports: [] }
+  });
+
+  const mdCloth = generateMarkdownTechnicalReport({
+    vehicle: VEHICLE_CATALOG.rigid_truck_2axle,
+    maneuver: { startPose: { x: 0, y: 0, headingDeg: 0 }, segments: [{ type: "clothoid", length: 20, kStart: 0, kEnd: 0.05, direction: 1 }] },
+    simResult: { summary: { totalDistanceM: 20, totalStates: 100, maxSteerAngleDeg: 10, maxArticulationAngleDeg: 0, maxSweptWidthM: 2.55 } },
+    interferenceReport: { globalStatus: "CLEAR", minClearanceM: 2.0, safetyMarginM: 0.30, obstacleReports: [] }
+  });
+
+  const splineLenOk = !mdSp.includes("Longitud $L = 0.00\\text{ m}$");
+  const clothNoNaN = !mdCloth.includes("NaN") && mdCloth.includes("Clotoide");
+
+  assertCondition(
+    "TEST-61",
+    "Informes normativos rechazan MARGIN_VIOLATION, muestran longitud spline y evitan NaN en clotoides (C-04)",
+    compMargin.clearanceCompliant === false && splineLenOk && clothNoNaN,
+    `clearanceCompliant=${compMargin.clearanceCompliant}, splineLenOk=${splineLenOk}, clothNoNaN=${clothNoNaN}`
+  );
+}
+
+// ============================================================================
+// TEST-62: Exportación DXF con HEADER/$INSUNITS=6, sin duplicados, boundary y ejes (C-15)
+// ============================================================================
+{
+  const { generateDXFContent, isObstacleOpenGeometry } = await import("../web/js/export/exporters.js");
+  const v = VEHICLE_CATALOG.renault_t_4x2_sko;
+  const simRes = buildCompleteSimulationResult(v, {
+    startPose: { x: 0, y: 0, headingDeg: 0 },
+    segments: [{ type: "straight", length: 5, direction: 1 }]
+  });
+  const obs = [{ id: "b1", name: "Linde", type: "boundary", vertices: [[0, 10], [10, 10], [10, 20]] }];
+  const axes = [{ name: "Eje 1", vertices: [[0, 0], [10, 0]] }];
+  const dxf = generateDXFContent(simRes, obs, [], { originOffset: { x: 450000, y: 4800000 }, referenceAxes: axes });
+
+  const hasHeader = dxf.includes("$INSUNITS\n70\n6") && dxf.includes("$MEASUREMENT\n70\n1");
+  const hasAxes = dxf.includes("0_EJES_REFERENCIA");
+  const hasUtm = dxf.includes("450000.0000");
+  const boundaryOpen = isObstacleOpenGeometry(obs[0]) === true && dxf.includes("0_OBSTACULOS\n62\n1\n66\n1\n70\n0");
+
+  // Comprobar que los polígonos cerrados (70=1) no repiten el vértice final == inicial
+  const dxfLines = dxf.split("\n");
+  let dupClosedFound = false;
+  for (let i = 0; i < dxfLines.length; i++) {
+    if (dxfLines[i] === "POLYLINE" && dxfLines[i + 6] === "70" && dxfLines[i + 7] === "1") {
+      const verts = [];
+      let k = i + 8;
+      while (k < dxfLines.length && dxfLines[k] !== "SEQEND") {
+        if (dxfLines[k] === "VERTEX") {
+          verts.push([Number(dxfLines[k + 4]), Number(dxfLines[k + 6])]);
+        }
+        k++;
+      }
+      if (verts.length >= 2) {
+        const f = verts[0], l = verts[verts.length - 1];
+        if (Math.hypot(l[0] - f[0], l[1] - f[1]) < 1e-6) dupClosedFound = true;
+      }
+    }
+  }
+
+  assertCondition(
+    "TEST-62",
+    "DXF incluye HEADER/$INSUNITS=6, ejes de referencia, UTM, boundary abierto y sin vértice duplicado (C-15)",
+    hasHeader && hasAxes && hasUtm && boundaryOpen && !dupClosedFound,
+    `hasHeader=${hasHeader}, hasAxes=${hasAxes}, hasUtm=${hasUtm}, boundaryOpen=${boundaryOpen}, dupClosed=${dupClosedFound}`
+  );
+}
+
+// ============================================================================
+// TEST-63: Multi-isla SVG/DXF y canales separados en EngineWorkerClient (C-10, C-16)
+// ============================================================================
+{
+  const { generateSVGDiagram, generateDXFContent } = await import("../web/js/export/exporters.js");
+  const { EngineWorkerClient } = await import("../web/js/engine/worker_client.js");
+  const fakeSim = {
+    envelope: [[0, 0], [2, 0], [2, 2], [0, 2]],
+    envelopePolygons: [[[0, 0], [2, 0], [2, 2], [0, 2]], [[10, 10], [12, 10], [12, 12], [10, 12]]],
+    envelopeHoles: [],
+    states: [],
+    traces: { tractor_front: [], tractor_rear: [], hitch: [], trailer_rear: [] }
+  };
+  const svg = generateSVGDiagram(fakeSim, null, []);
+  const dxf = generateDXFContent(fakeSim, []);
+  const svgHasBoth = /id="swept-envelope">\s*<path d="[^"]*M [^"]*M /s.test(svg);
+  const dxfCount = (dxf.match(/0_BARRIDO_ENVOLVENTE/g) || []).length;
+
+  const client = new EngineWorkerClient();
+  let allCbCalled = false;
+  client._activeByAction.RECOMPUTE_ALL = 1;
+  client._activeByAction.RECOMPUTE_INTERFERENCES = 2;
+  client._callbacks.set(1, { cb: () => { allCbCalled = true; }, action: "RECOMPUTE_ALL" });
+  client._handleMessage({ data: { id: 1, success: true, simResult: {}, interferenceReport: {} } });
+
+  assertCondition(
+    "TEST-63",
+    "Consumidores SVG/DXF exportan múltiples islas de envolvente y WorkerClient aísla canales (C-10, C-16)",
+    svgHasBoth && dxfCount >= 2 && allCbCalled,
+    `svgHasBoth=${svgHasBoth}, dxfIslands=${dxfCount}, workerChannelsIsolated=${allCbCalled}`
+  );
+}
+
+// ============================================================================
+// TEST-64: Traducciones EN completas y sincronización TOML (C-17)
+// ============================================================================
+{
+  const { LOCALES } = await import("../web/js/i18n/locales.js");
+  const enOk =
+    LOCALES.en.btn_clear_path === "🗑️ Clear Route" &&
+    LOCALES.en.curves_panel_title === "📈 Telemetry Curves along Path (PK)" &&
+    LOCALES.en.dialog_pnoa_title.includes("PNOA Aerial") &&
+    LOCALES.en.placeholder_toponym_search.includes("Search place");
+  const tomlTxt = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../models/daf_xf_4x2_eu.toml"), "utf8");
+  const tomlOk = tomlTxt.includes("wheelbase      = 7.630");
+
+  assertCondition(
+    "TEST-64",
+    "LOCALES.en sin textos en español y models/daf_xf_4x2_eu.toml sincronizado a 7.630 m (C-17)",
+    enOk && tomlOk,
+    `enOk=${enOk}, tomlOk=${tomlOk}`
   );
 }
 

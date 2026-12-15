@@ -15,6 +15,7 @@ export class EngineWorkerClient {
   constructor() {
     this.worker = null;
     this.activeRequestId = 0;
+    this._activeByAction = { RECOMPUTE_ALL: 0, RECOMPUTE_INTERFERENCES: 0 };
     this.isWorkerReady = false;
     this._callbacks = new Map();
     this._initWorker();
@@ -55,12 +56,17 @@ export class EngineWorkerClient {
   _handleMessage(e) {
     const data = e.data || {};
     const { id, success, error, simResult, interferenceReport } = data;
-    const cb = this._callbacks.get(id);
-    if (cb) {
+    const entry = this._callbacks.get(id);
+    if (entry) {
       this._callbacks.delete(id);
     }
-    if (id !== this.activeRequestId) {
-      // Descartar peticiones obsoletas canceladas por cambios rápidos de usuario
+    const cb = typeof entry === "function" ? entry : entry?.cb;
+    const action = entry?.action;
+    if (action && id !== this._activeByAction[action]) {
+      // Descartar peticiones obsoletas del mismo canal canceladas por cambios rápidos de usuario
+      return;
+    }
+    if (!action && id !== this.activeRequestId) {
       return;
     }
     if (cb) {
@@ -74,8 +80,9 @@ export class EngineWorkerClient {
 
   recomputeAll(payload, callback) {
     const reqId = ++this.activeRequestId;
+    this._activeByAction.RECOMPUTE_ALL = reqId;
     if (this.isWorkerReady && this.worker) {
-      this._callbacks.set(reqId, callback);
+      this._callbacks.set(reqId, { cb: callback, action: "RECOMPUTE_ALL" });
       this.worker.postMessage({
         id: reqId,
         action: "RECOMPUTE_ALL",
@@ -99,8 +106,9 @@ export class EngineWorkerClient {
 
   recomputeInterferences(payload, callback) {
     const reqId = ++this.activeRequestId;
+    this._activeByAction.RECOMPUTE_INTERFERENCES = reqId;
     if (this.isWorkerReady && this.worker) {
-      this._callbacks.set(reqId, callback);
+      this._callbacks.set(reqId, { cb: callback, action: "RECOMPUTE_INTERFERENCES" });
       this.worker.postMessage({
         id: reqId,
         action: "RECOMPUTE_INTERFERENCES",
@@ -122,6 +130,10 @@ export class EngineWorkerClient {
       this.worker.terminate();
       this.worker = null;
       this.isWorkerReady = false;
+    }
+    if (this._blobUrl && typeof URL !== "undefined") {
+      URL.revokeObjectURL(this._blobUrl);
+      this._blobUrl = null;
     }
     this._callbacks.clear();
   }

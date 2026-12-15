@@ -7,7 +7,7 @@ width          = 2.550   # Anchura de la tractora sin retrovisores
 hitch_offset   = 0.540   # Quinta rueda 0.540 m por delante del eje motriz
 
 [vehicle.trailer]
-wheelbase      = 7.700   # Kingpin al centro del trídem
+wheelbase      = 7.630   # Kingpin al centro del trídem (Krone Profi Liner)
 front_overhang = 1.600   # Voladizo delantero estándar
 rear_overhang  = 4.200   # Voladizo trasero tras el centro del trídem
 width          = 2.550   # Anchura reglamentaria
