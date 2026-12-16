@@ -2601,8 +2601,13 @@ export class SweptPathApp {
       const jumpLabel = rep?.distAlongPathM !== undefined
         ? `${this.i18n.t("obs_jump_pk", "📍 Ir al PK")} (${rep.distAlongPathM.toFixed(1)}m)`
         : this.i18n.t("obs_jump_pk", "📍 Ir al PK");
+      const jumpTitle = canJump
+        ? (this.i18n.currentLang === "en"
+            ? `Jump to closest approach point for this obstacle (${rep?.distAlongPathM?.toFixed(1) ?? 0} m) and center view`
+            : `Saltar al punto de mayor aproximación a este obstáculo (${rep?.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista`)
+        : "";
       const jumpBtnHtml = canJump
-        ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:var(--bg-overlay);color:var(--accent-cyan);border-color:var(--accent-primary);font-weight:600;" title="Saltar al punto de mayor aproximación a este obstáculo (${rep.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista">${jumpLabel}</button>`
+        ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:var(--bg-overlay);color:var(--accent-cyan);border-color:var(--accent-primary);font-weight:600;" title="${escapeHTML(jumpTitle)}">${jumpLabel}</button>`
         : "";
 
       const header = document.createElement("div");
@@ -3046,7 +3051,9 @@ export class SweptPathApp {
       }
       if (btnJump) {
         btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 Ir al PK crítico");
-        btnJump.title = "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
+        btnJump.title = this.i18n.currentLang === "en"
+          ? "Jump simulation to the closest approach point or critical obstacle"
+          : "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
       }
       this._updateTimelineInterferenceTrack();
       this._updateTimelineLiveAlert(0);
@@ -3071,12 +3078,17 @@ export class SweptPathApp {
     }
 
     if (btnJump) {
+      const isEn = this.i18n.currentLang === "en";
       if (rep && rep.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined) {
-        btnJump.textContent = `📍 Ir al PK (${rep.criticalInteraction.distAlongPathM.toFixed(1)} m)`;
-        btnJump.title = `Situar simulación en el punto de máxima proximidad (PK ${rep.criticalInteraction.distAlongPathM.toFixed(2)} m · ${rep.criticalInteraction.name})`;
+        btnJump.textContent = `${this.i18n.t("obs_jump_pk", "📍 Ir al PK")} (${rep.criticalInteraction.distAlongPathM.toFixed(1)} m)`;
+        btnJump.title = isEn
+          ? `Jump simulation to closest approach point (PK ${rep.criticalInteraction.distAlongPathM.toFixed(2)} m · ${rep.criticalInteraction.name})`
+          : `Situar simulación en el punto de máxima proximidad (PK ${rep.criticalInteraction.distAlongPathM.toFixed(2)} m · ${rep.criticalInteraction.name})`;
       } else {
-        btnJump.textContent = "📍 Ir al PK crítico";
-        btnJump.title = "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
+        btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 Ir al PK crítico");
+        btnJump.title = isEn
+          ? "Jump simulation to the closest approach point or critical obstacle"
+          : "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
       }
     }
 
