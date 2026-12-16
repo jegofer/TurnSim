@@ -1232,19 +1232,22 @@ export function openStructuredTechnicalReport({
 </body>
 </html>`;
 
-  const win = window.open("", "_blank");
-  if (win) {
-    win.document.open();
-    win.document.write(reportHtml);
-    win.document.close();
-  } else {
-    // Fallback si el navegador bloquea popups: descargar como archivo HTML imprimible
-    downloadTextFile(
-      `informe_tecnico_barrido_${vehicle.id}.html`,
-      reportHtml,
-      "text/html;charset=utf-8"
-    );
+  if (typeof window !== "undefined" && typeof window.open === "function") {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(reportHtml);
+      win.document.close();
+    } else {
+      // Fallback si el navegador bloquea popups: descargar como archivo HTML imprimible
+      downloadTextFile(
+        `informe_tecnico_barrido_${vehicle.id}.html`,
+        reportHtml,
+        "text/html;charset=utf-8"
+      );
+    }
   }
+  return reportHtml;
 }
 
 /**
@@ -1475,14 +1478,17 @@ export function exportGraphicViewSnapshot({
 </body>
 </html>`;
 
-  const win = window.open("", "_blank");
-  if (win) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-  } else {
-    downloadTextFile(`captura_visor_${vehicle.id}.html`, html, "text/html;charset=utf-8");
+  if (typeof window !== "undefined" && typeof window.open === "function") {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      downloadTextFile(`captura_visor_${vehicle.id}.html`, html, "text/html;charset=utf-8");
+    }
   }
+  return html;
 }
 
 /**

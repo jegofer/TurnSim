@@ -74,3 +74,18 @@
     - Traducción completa de `LOCALES.en` y actualización de `TEST-40`; contraste modo claro en controles deshabilitados y `@media (max-height: 900px)` para evitar solape inferior; `daf_xf_4x2_eu.toml` a `7.630 m`; retirada de `polygon-clipping` sin uso (`C-17`, `C-18`).
     - Añadidos `TEST-61` a `TEST-64` cubriendo `C-04`, `C-10` (SVG/DXF), `C-15`, `C-16` y `C-17`.
 
+## Fase 5 — Regresión global, estabilización JIT, compilación autónoma y versión candidata
+- **Archivos de código fuente y compilación modificados:**
+  - `web/js/engine/envelope.js`:
+    - `createOBB`, `buildAllOBBs`, `intersectLineWithOBB` y `computeCrossSectionWidth`: normalización monomórfica y extracción del bucle de secciones transversales en `computeSweptCrossSections` (con cálculo directo de anchura sobre `p1/p2`), eliminando un fallo intermitente del compilador JIT de V8 (Node v24.13.1) en `TEST-45` (`5,703 m` vs `5,009 m`; `15/15` ejecuciones consecutivas deterministas).
+  - `web/js/export/exporters.js`:
+    - `openStructuredTechnicalReport` y `openGraphicalViewportPrint`: protección `typeof window !== "undefined"` y retorno explícito del HTML generado, eliminando `ReferenceError` en entornos Node sin DOM (`IND-14`).
+  - `scripts/build_standalone_html.mjs`:
+    - `RECOMPUTE_INTERFERENCES` en el Web Worker: paso de `{ safetyMargin: payload.safetyMarginM, vehicle: payload.vehicle }` para habilitar la detección de autocolisión incluso al recalcular sobre `states[]`.
+  - Artefactos compilados (`npm run build`):
+    - `web/js/engine/worker_source.js` (SHA-256 `88a9b168b60a133d22f8417ee0d0f9f735968c421d6811f2b02eaa09ce3dca84`).
+    - `TurnSim_Standalone.html`, `index.html`, `simulacion_threejs.html`, `web/index.html`, `web/simulacion_threejs.html` (`1439.0 KB`, SHA-256 idéntico `13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7`).
+- **Documentación actualizada:**
+  - `AUDITORIA_TECNICA/CORRECCIONES/01_PLAN_CORRECCIONES.md` .. `05_RESUMEN_CORRECCIONES.md` (cierre de Fase 5 y preparación de versión candidata para reauditoría independiente).
+
+

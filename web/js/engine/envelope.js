@@ -9,7 +9,7 @@ import ClipperLib from "../vendor/clipper.js";
 /**
  * Representa una caja orientada 2D (OBB) correspondiente a la tractora o al semirremolque en un instante k.
  */
-function createOBB(rx, ry, heading, segment, margin = 0.0) {
+function createOBB(rx, ry, heading, segment, margin = 0.0, stateIndex = 0, dist = 0.0) {
   const cosH = Math.cos(heading);
   const sinH = Math.sin(heading);
   const lFront = segment.wheelbase + segment.frontOverhang + margin;
@@ -44,7 +44,9 @@ function createOBB(rx, ry, heading, segment, margin = 0.0) {
     cx,
     cy,
     radius,
-    corners
+    corners,
+    stateIndex: stateIndex | 0,
+    dist: Number.isFinite(dist) ? Number(dist) : 0.0
   };
 }
 
@@ -62,27 +64,33 @@ export function intersectLineWithOBB(p0x, p0y, dx, dy, obb) {
   const vx = dx * obb.cosH + dy * obb.sinH;
   const vy = -dx * obb.sinH + dy * obb.cosH;
 
-  let tMin = -Infinity;
-  let tMax = +Infinity;
+  let tMin = -1e12;
+  let tMax = 1e12;
 
   // Eje X local: [-lRear, +lFront]
-  if (Math.abs(vx) < 1e-12) {
+  if (vx > -1e-12 && vx < 1e-12) {
     if (ox < -obb.lRear || ox > obb.lFront) return null;
   } else {
-    const tx1 = (-obb.lRear - ox) / vx;
-    const tx2 = (obb.lFront - ox) / vx;
-    tMin = Math.max(tMin, Math.min(tx1, tx2));
-    tMax = Math.min(tMax, Math.max(tx1, tx2));
+    const invVx = 1.0 / vx;
+    const tx1 = (-obb.lRear - ox) * invVx;
+    const tx2 = (obb.lFront - ox) * invVx;
+    const loX = tx1 < tx2 ? tx1 : tx2;
+    const hiX = tx1 > tx2 ? tx1 : tx2;
+    if (loX > tMin) tMin = loX;
+    if (hiX < tMax) tMax = hiX;
   }
 
   // Eje Y local: [-halfW, +halfW]
-  if (Math.abs(vy) < 1e-12) {
+  if (vy > -1e-12 && vy < 1e-12) {
     if (oy < -obb.halfW || oy > obb.halfW) return null;
   } else {
-    const ty1 = (-obb.halfW - oy) / vy;
-    const ty2 = (obb.halfW - oy) / vy;
-    tMin = Math.max(tMin, Math.min(ty1, ty2));
-    tMax = Math.min(tMax, Math.max(ty1, ty2));
+    const invVy = 1.0 / vy;
+    const ty1 = (-obb.halfW - oy) * invVy;
+    const ty2 = (obb.halfW - oy) * invVy;
+    const loY = ty1 < ty2 ? ty1 : ty2;
+    const hiY = ty1 > ty2 ? ty1 : ty2;
+    if (loY > tMin) tMin = loY;
+    if (hiY < tMax) tMax = hiY;
   }
 
   if (tMax < tMin) return null;
@@ -138,26 +146,18 @@ export function buildAllOBBs(states, vehicle, margin = 0.0) {
 
   for (let i = 0; i < states.length; i++) {
     const s = states[i];
-    const obbT = createOBB(s.x, s.y, s.heading, tv, margin);
-    obbT.stateIndex = i;
-    obbT.dist = s.dist;
-    obbs.push(obbT);
+    const sDist = Number.isFinite(s.dist) ? s.dist : 0.0;
+    obbs.push(createOBB(s.x, s.y, s.heading, tv, margin, i, sDist));
     if (s.trailers && s.trailers.length > 0) {
       for (let j = 0; j < s.trailers.length; j++) {
         const trState = s.trailers[j];
         if (trState.tx !== null) {
           const defJ = trState.def || trDefs[j] || tr;
-          const obbTr = createOBB(trState.tx, trState.ty, trState.theading, defJ, margin);
-          obbTr.stateIndex = i;
-          obbTr.dist = s.dist;
-          obbs.push(obbTr);
+          obbs.push(createOBB(trState.tx, trState.ty, trState.theading, defJ, margin, i, sDist));
         }
       }
     } else if (tr && s.tx !== null && s.ty !== null && s.theading !== null) {
-      const obbTr = createOBB(s.tx, s.ty, s.theading, tr, margin);
-      obbTr.stateIndex = i;
-      obbTr.dist = s.dist;
-      obbs.push(obbTr);
+      obbs.push(createOBB(s.tx, s.ty, s.theading, tr, margin, i, sDist));
     }
   }
   return obbs;
@@ -174,25 +174,33 @@ export function computeCrossSectionWidth(
   nx,
   ny,
   obbs,
-  maxSearchDist = 18.0,
-  centerDist = null,
-  maxDistWindow = 22.0,
-  startIdx = 0,
-  endIdx = obbs.length
+  maxSearchDist,
+  centerDist,
+  maxDistWindow,
+  startIdx,
+  endIdx
 ) {
+  const limitDist = maxSearchDist !== undefined ? Number(maxSearchDist) : 18.0;
+  const hasWindow = centerDist !== undefined && centerDist !== null && Number.isFinite(centerDist);
+  const cDist = hasWindow ? Number(centerDist) : 0.0;
+  const winDist = maxDistWindow !== undefined ? Number(maxDistWindow) : 22.0;
+  const iStart = startIdx !== undefined ? (startIdx | 0) : 0;
+  const iEnd = endIdx !== undefined ? (endIdx | 0) : obbs.length;
+
   let minT = +Infinity;
   let maxT = -Infinity;
   // Vector tangente unitario perpendicular a la normal (nx, ny)
   const tx = ny;
   const ty = -nx;
-  const boxLimit = maxSearchDist + 10.0;
+  const boxLimit = limitDist + 10.0;
 
-  for (let i = startIdx; i < endIdx; i++) {
+  for (let i = iStart; i < iEnd; i++) {
     const obb = obbs[i];
     // GEOM-03: Restringir a la ventana física y temporal del vehículo para evitar cortes oblicuos
     // con tramos distantes de la maniobra en retornos en S o retrocesos
-    if (centerDist !== null && typeof obb.dist === "number") {
-      if (Math.abs(obb.dist - centerDist) > maxDistWindow) continue;
+    if (hasWindow) {
+      const dDiff = obb.dist - cDist;
+      if (dDiff > winDist || dDiff < -winDist) continue;
     }
 
     const dcx = obb.cx - px;
@@ -205,12 +213,13 @@ export function computeCrossSectionWidth(
 
     // Proyección a lo largo de la recta normal: dc . n
     const projAlongNormal = dcx * nx + dcy * ny;
-    if (Math.abs(projAlongNormal) > maxSearchDist + obb.radius) continue;
+    if (Math.abs(projAlongNormal) > limitDist + obb.radius) continue;
 
     const hit = intersectLineWithOBB(px, py, nx, ny, obb);
     if (hit) {
-      const [t0, t1] = hit;
-      if (Math.abs(t0) <= maxSearchDist && Math.abs(t1) <= maxSearchDist) {
+      const t0 = hit[0];
+      const t1 = hit[1];
+      if (Math.abs(t0) <= limitDist && Math.abs(t1) <= limitDist) {
         if (t0 < minT) minT = t0;
         if (t1 > maxT) maxT = t1;
       }
@@ -384,6 +393,76 @@ export function computeAdaptiveSampledIndices(states, options = {}) {
   return indices;
 }
 
+/**
+ * Calcula las secciones transversales locales a lo largo de la maniobra y la anchura máxima barrida
+ * mediante ventana deslizante monótona O(1) sobre los OBBs ordenados por distancia (GEOM-03).
+ */
+function computeSweptCrossSections(states, obbs, maxSearchDist = 16.0, maxDistWindow = 22.0) {
+  const leftBoundary = [];
+  const rightBoundary = [];
+  let maxSweptWidthM = 0;
+  let maxSweptWidthSection = null;
+
+  const sectionStep = Math.max(1, Math.floor(states.length / 800));
+  let winStart = 0;
+  let winEnd = 0;
+  const nObbs = obbs.length;
+
+  for (let i = 0; i < states.length; i += sectionStep) {
+    const s = states[i];
+    const minDistAllowed = s.dist - maxDistWindow;
+    const maxDistAllowed = s.dist + maxDistWindow;
+
+    while (winStart < nObbs && obbs[winStart].dist < minDistAllowed) {
+      winStart++;
+    }
+    if (winEnd < winStart) winEnd = winStart;
+    while (winEnd < nObbs && obbs[winEnd].dist <= maxDistAllowed) {
+      winEnd++;
+    }
+
+    const nx = -Math.sin(s.heading);
+    const ny = Math.cos(s.heading);
+    const section = computeCrossSectionWidth(
+      s.x,
+      s.y,
+      nx,
+      ny,
+      obbs,
+      maxSearchDist,
+      s.dist,
+      maxDistWindow,
+      winStart,
+      winEnd
+    );
+    if (section) {
+      rightBoundary.push(section.p1);
+      leftBoundary.push(section.p2);
+      const secWidth = Math.hypot(
+        section.p2[0] - section.p1[0],
+        section.p2[1] - section.p1[1]
+      );
+      if (secWidth > maxSweptWidthM) {
+        maxSweptWidthM = secWidth;
+        maxSweptWidthSection = {
+          stepIndex: i,
+          dist: s.dist,
+          width: Number(secWidth.toFixed(3)),
+          p1: section.p1,
+          p2: section.p2
+        };
+      }
+    }
+  }
+
+  return {
+    leftBoundary,
+    rightBoundary,
+    maxSweptWidthM,
+    maxSweptWidthSection
+  };
+}
+
 export function computeSweptEnvelope(states, vehicle, margin = 0.0, options = {}) {
   if (!states || states.length === 0) {
     return {
@@ -519,59 +598,12 @@ export function computeSweptEnvelope(states, vehicle, margin = 0.0, options = {}
   const envelopePolygons = exPolygons.map((ep) => clipperPathToCoords(ep.outer));
 
   // 5. Calcular secciones transversales acotadas a la ventana temporal local mediante punteros monótonos O(1) (GEOM-03)
-  const leftBoundary = [];
-  const rightBoundary = [];
-  let maxSweptWidthM = 0;
-  let maxSweptWidthSection = null;
-
-  const sectionStep = Math.max(1, Math.floor(states.length / 800));
-  const maxDistWindow = 22.0;
-  let winStart = 0;
-  let winEnd = 0;
-  const nObbs = obbs.length;
-
-  for (let i = 0; i < states.length; i += sectionStep) {
-    const s = states[i];
-    const minDistAllowed = s.dist - maxDistWindow;
-    const maxDistAllowed = s.dist + maxDistWindow;
-
-    while (winStart < nObbs && obbs[winStart].dist < minDistAllowed) {
-      winStart++;
-    }
-    if (winEnd < winStart) winEnd = winStart;
-    while (winEnd < nObbs && obbs[winEnd].dist <= maxDistAllowed) {
-      winEnd++;
-    }
-
-    const nx = -Math.sin(s.heading);
-    const ny = Math.cos(s.heading);
-    const section = computeCrossSectionWidth(
-      s.x,
-      s.y,
-      nx,
-      ny,
-      obbs,
-      16.0,
-      s.dist,
-      maxDistWindow,
-      winStart,
-      winEnd
-    );
-    if (section) {
-      rightBoundary.push(section.p1);
-      leftBoundary.push(section.p2);
-      if (section.width > maxSweptWidthM) {
-        maxSweptWidthM = section.width;
-        maxSweptWidthSection = {
-          stepIndex: i,
-          dist: s.dist,
-          width: Number(section.width.toFixed(3)),
-          p1: section.p1,
-          p2: section.p2
-        };
-      }
-    }
-  }
+  const {
+    leftBoundary,
+    rightBoundary,
+    maxSweptWidthM,
+    maxSweptWidthSection
+  } = computeSweptCrossSections(states, obbs, 16.0, 22.0);
 
   return {
     envelopePolygon,

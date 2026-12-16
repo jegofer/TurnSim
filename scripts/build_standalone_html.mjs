@@ -57,7 +57,10 @@ self.onmessage = function(e) {
     }
   } else if (action === "RECOMPUTE_INTERFERENCES") {
     try {
-      var interferenceReport = evaluateObstacleInterferences(payload.simResult, payload.obstacles, payload.safetyMarginM);
+      var interferenceReport = evaluateObstacleInterferences(payload.simResult, payload.obstacles, {
+        safetyMargin: payload.safetyMarginM,
+        vehicle: payload.vehicle
+      });
       self.postMessage({ id: id, success: true, interferenceReport: interferenceReport });
     } catch (err) {
       self.postMessage({ id: id, success: false, error: err ? err.message : "Error" });

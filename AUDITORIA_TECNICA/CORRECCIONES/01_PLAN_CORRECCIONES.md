@@ -166,3 +166,14 @@ El contraste entre la auditoría inicial y validación final de **Gemini Neon** 
 - Ejecución completa de `npm test`, `node scripts/test_normativa_espanola.mjs` (unificando diccionario o ajustando tolerancia excesiva en línea 138) y batería de verificación independiente (equivalente a `carbon_turnsim_probe.mjs` / `carbon_independent_audit.py` + verificación visual en navegador).
 - Actualización final de `02_REGISTRO_CAMBIOS.md`, `03_RESULTADOS_PRUEBAS.md`, `04_HALLAZGOS_PENDIENTES.md` y `05_RESUMEN_CORRECCIONES.md`.
 - Preparación de versión candidata sin declarar validación definitiva.
+
+---
+
+## 5. Estado de ejecución del plan (Cierre 2026-12-16)
+
+- **Fase 1:** Completada (`3ba41dc`).
+- **Fase 2:** Completada y verificada (`0c85a71`, `737d811`).
+- **Fase 3:** Completada y verificada (`665ec46`).
+- **Fase 4:** Completada y verificada (`8026b2b`).
+- **Fase 5:** Completada (regresión global `82/82` + `20/20`, estabilización JIT `15/15`, reconstrucción `npm run build` y contraste independiente Carbon/Neon). El estado final de cada hallazgo y las limitaciones vigentes se detallan en `04_HALLAZGOS_PENDIENTES.md` y `05_RESUMEN_CORRECCIONES.md`.
+
