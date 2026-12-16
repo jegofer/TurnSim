@@ -704,7 +704,7 @@ summary:focus-visible,
 
 .pane-badge {
   position: absolute;
-  top: 48px;
+  top: 56px;
   left: 14px;
   background: var(--bg-overlay);
   border: 1px solid var(--border-color);
@@ -745,7 +745,7 @@ summary:focus-visible,
 /* Barra inferior de Mapas Base (PNOA / Servicio XYZ / Buscador OSM) */
 .basemap-dock {
   position: absolute;
-  bottom: 58px;
+  bottom: 66px;
   right: 14px;
   display: flex;
   align-items: center;
@@ -925,10 +925,11 @@ summary:focus-visible,
 /* Leyenda flotante interactiva de líneas y envolventes de barrido */
 details.viewport-legend {
   position: absolute;
-  bottom: 42px;
+  top: 84px;
+  bottom: auto;
   left: 14px;
   width: 315px;
-  max-height: calc(100% - 95px);
+  max-height: calc(100% - 170px);
   overflow-y: auto;
   background: var(--bg-overlay-strong);
   backdrop-filter: blur(6px);
@@ -1789,8 +1790,9 @@ details.viewport-legend:not([open]) > summary::after {
   bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(860px, calc(100% - 32px));
-  height: 48px;
+  width: min(1160px, calc(100% - 32px));
+  min-height: 46px;
+  height: auto;
   background: var(--bg-overlay);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -1798,13 +1800,23 @@ details.viewport-legend:not([open]) > summary::after {
   border-radius: 12px;
   padding: 6px 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px 10px;
   box-shadow: var(--shadow-panel);
   z-index: 30;
 }
 
+.bottom-timeline-bar.simulation-capsule .btn,
+.bottom-timeline-bar.simulation-capsule select {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .capsule-track {
+  flex: 1 1 110px;
+  min-width: 80px;
   background: linear-gradient(to right, #10b981 0%, #10b981 35%, #f59e0b 35%, #f59e0b 55%, #0284c7 55%, #0284c7 100%) !important;
 }
 
@@ -1813,6 +1825,7 @@ details.viewport-legend:not([open]) > summary::after {
   font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .capsule-kpis {
@@ -1824,6 +1837,7 @@ details.viewport-legend:not([open]) > summary::after {
   font-family: var(--font-mono);
   font-size: 11px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .kpi-micro span {
@@ -1959,9 +1973,10 @@ body[data-theme="light"] input:disabled {
 @media (max-height: 900px) {
   .bottom-timeline-bar.simulation-capsule {
     bottom: 6px;
-    height: 42px;
+    min-height: 40px;
+    height: auto;
     padding: 4px 10px;
-    gap: 8px;
+    gap: 6px 8px;
   }
   .floating-curves-panel {
     bottom: 56px;
