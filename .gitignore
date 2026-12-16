@@ -71,3 +71,4 @@ TODO.md
 # Salidas JSON masivas regenerables de auditoría (superan o sobrecargan límites de GitHub)
 AUDITORIA_TECNICA/13_PRUEBAS_Y_SCRIPTS/turnsim_results.json
 AUDITORIA_TECNICA/VALIDACION_FINAL/scripts_y_datos/turnsim_final_cases.json
+AUDITORIA_TECNICA/VALIDACION_INDEPENDIENTE_FINAL/scripts_y_evidencias/phase6_turnsim_probe_outputs.json

@@ -1,0 +1,828 @@
+{
+  "metadata": {
+    "timestamp": "2026-12-16T09:51:29.159Z",
+    "nodeVersion": "v24.13.1",
+    "gitHead": "8ec7a4ac877831d4d7c78b29bc026e239ad8c66e",
+    "gitBranch": "fix/auditoria-tecnica-turnsim",
+    "fileHashes": {
+      "web/js/models/vehicles.js": {
+        "bytes": 42451,
+        "sha256": "91a38cc26ef914d2349adb609ad06dbb4c5f133dd0b303ac5e6d5cf837bee4a8"
+      },
+      "web/js/engine/kinematics.js": {
+        "bytes": 80691,
+        "sha256": "f0e1112fa44c1143740c3da1ca9a90916f90d4b078fb501e921842628e49a7f3"
+      },
+      "web/js/engine/envelope.js": {
+        "bytes": 34402,
+        "sha256": "e654bf79ac85ddb2d1b22db65c2cbebdd288819cda7cba68c8d7f542258b3e0d"
+      },
+      "web/js/engine/collisions.js": {
+        "bytes": 47224,
+        "sha256": "b5e3be923218e1e977ac4f938c4cdf60936204caa56448e48a951089a07938b2"
+      },
+      "web/js/engine/worker_client.js": {
+        "bytes": 4611,
+        "sha256": "f6beacf46653e64f4685064cde866945292b480ae83d4d9da1316e5f718678f3"
+      },
+      "web/js/engine/worker_source.js": {
+        "bytes": 442128,
+        "sha256": "88a9b168b60a133d22f8417ee0d0f9f735968c421d6811f2b02eaa09ce3dca84"
+      },
+      "web/js/export/exporters.js": {
+        "bytes": 68735,
+        "sha256": "bc705ebc4b32cbea28189bfc41d6e4177dd6e3e890a4105bb13801a855fb4eb8"
+      },
+      "web/js/view2d/viewer2d.js": {
+        "bytes": 92001,
+        "sha256": "09551136b7de31b065fb8a40e0415ff178f4e9e70efcb9b70050185eb1724cb8"
+      },
+      "web/js/view3d/viewer3d.js": {
+        "bytes": 48154,
+        "sha256": "a62a83cdcbb89d84a6cdf6ecc94f97d22f43996650cd6eb75eee6e7187c639b2"
+      },
+      "web/js/app.js": {
+        "bytes": 188306,
+        "sha256": "89a29601206e15feae12bdb79195afcc764d45e85d3da1d08288c3e709063b5e"
+      },
+      "web/js/i18n/locales.js": {
+        "bytes": 17973,
+        "sha256": "6a9ab9765d187c1a403eb59ba367e2913d3558a1d1cb3ebd13799c9f1a357203"
+      },
+      "web/css/styles.css": {
+        "bytes": 40050,
+        "sha256": "f48b3215e637a45d109ba94ddd2a40cd842e079046609c84df45f008c1c9468f"
+      },
+      "scripts/build_standalone_html.mjs": {
+        "bytes": 70240,
+        "sha256": "0690dbd407e1821783e90605459c587c8c6000cb1d0d922323a7236b40c8cb4e"
+      },
+      "models/daf_xf_4x2_eu.toml": {
+        "bytes": 1127,
+        "sha256": "399c86f65ecbc3b40d1ff2dc9b84dcbb1f14acf45f2f1effe52a4d891364e1ba"
+      },
+      "TurnSim_Standalone.html": {
+        "bytes": 1477220,
+        "sha256": "13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7"
+      },
+      "index.html": {
+        "bytes": 1477220,
+        "sha256": "13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7"
+      },
+      "simulacion_threejs.html": {
+        "bytes": 1477220,
+        "sha256": "13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7"
+      },
+      "web/index.html": {
+        "bytes": 1477220,
+        "sha256": "13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7"
+      },
+      "web/simulacion_threejs.html": {
+        "bytes": 1477220,
+        "sha256": "13b7b65cafe63cbfd9c125fe8bc5c254f2e1c808e870cadd4ef3df7e89c6d7a7"
+      }
+    }
+  },
+  "PI01_turn90": {
+    "spain_camion_articulado_t": {
+      "tractorPosErrorVsDOP853_M": 2.2469334198890886e-13,
+      "trailerPosErrorVsDOP853_M": 1.122513212339613e-11,
+      "articulationErrorVsDOP853_Deg": 9.18798370719287e-11,
+      "shapelyAreaM2": 225.82127881033782,
+      "turnsimAreaM2": 225.97598950999964,
+      "areaDiffPct": 0.06851023981303274,
+      "hausdorffDistanceM": 0.012113514026245113,
+      "isSimpleValidPolygon": true,
+      "invariants": {
+        "maxHitchRigidErrorM": 4.440892098500626e-16,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.430239108433307e-14,
+        "maxTrailerLateralSlipRatios": [
+          1.021873704371004e-05
+        ],
+        "maxTractorStepJumpM": 0.10908273211866719
+      }
+    },
+    "daf_xf_4x2_eu": {
+      "tractorPosErrorVsDOP853_M": 2.2469334198890886e-13,
+      "trailerPosErrorVsDOP853_M": 1.733689220973288e-11,
+      "articulationErrorVsDOP853_Deg": 1.2966516749202128e-10,
+      "shapelyAreaM2": 235.69092655282398,
+      "turnsimAreaM2": 235.84459135499978,
+      "areaDiffPct": 0.06519758924251882,
+      "hausdorffDistanceM": 0.012505322779679345,
+      "isSimpleValidPolygon": true,
+      "invariants": {
+        "maxHitchRigidErrorM": 0.0,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.430239108433307e-14,
+        "maxTrailerLateralSlipRatios": [
+          9.61205732946632e-06
+        ],
+        "maxTractorStepJumpM": 0.10908273211866719
+      }
+    }
+  },
+  "PI02_turn180": {
+    "renault_t_4x2_sko": {
+      "tractorPosErrorVsDOP853_M": 3.5088001071697526e-13,
+      "trailerPosErrorsVsDOP853_M": [
+        1.287850871132451e-11
+      ],
+      "shapelyAreaM2": 329.88569368116737,
+      "turnsimAreaM2": 330.01426346499994,
+      "areaDiffPct": 0.03897404049198827,
+      "hausdorffDistanceM": 0.020295881690665457,
+      "isSimpleValidPolygon": true,
+      "invariants": {
+        "maxHitchRigidErrorM": 4.440892098500626e-16,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.862000776462823e-14,
+        "maxTrailerLateralSlipRatios": [
+          9.519264384548052e-06
+        ],
+        "maxTractorStepJumpM": 0.10908273211866824
+      }
+    },
+    "ems_megatruck_2525": {
+      "tractorPosErrorVsDOP853_M": 3.4134322819619936e-13,
+      "trailerPosErrorsVsDOP853_M": [
+        1.1025085513644197e-11,
+        6.502924095082489e-11
+      ],
+      "shapelyAreaM2": 371.68884650394136,
+      "turnsimAreaM2": 371.9345231250001,
+      "areaDiffPct": 0.0660973885467784,
+      "hausdorffDistanceM": 0.027560459548941305,
+      "isSimpleValidPolygon": true,
+      "invariants": {
+        "maxHitchRigidErrorM": 4.440892098500626e-16,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15,
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.862000776462823e-14,
+        "maxTrailerLateralSlipRatios": [
+          9.519264384548052e-06,
+          4.784562986789623e-06
+        ],
+        "maxTractorStepJumpM": 0.10908273211866824
+      }
+    }
+  },
+  "PI03_constantRadiusAndEU1230": {
+    "constantRadius540_R10": {
+      "tractorPosErrorVsDOP853_M": 4.861827374769659e-13,
+      "trailerPosErrorVsDOP853_M": 8.69045253965806e-13,
+      "articulationErrorVsDOP853_Deg": 1.2221335055073723e-12,
+      "analyticalInnerRadiusM": 5.211501368226173,
+      "minEnvelopeHoleRadiusM": 5.200337836141033,
+      "innerChordInvasionMM": 11.163532085140204
+    },
+    "eu1230Summary": {
+      "totalCatalogVehicles": 18,
+      "falsePositiveCount": 0,
+      "maxInnerRadiusErrorSingleBodyM": 0.0015317378923631608,
+      "compliantVehicles": [
+        "standard_turismo_p",
+        "standard_furgoneta_l2",
+        "spain_furgon_f",
+        "spain_camion_ligero_c",
+        "rigid_truck_2axle",
+        "rigid_truck_3axle",
+        "city_bus_12m",
+        "spain_camion_articulado_t",
+        "mercedes_actros_4x2_scs",
+        "daf_xf_4x2_eu",
+        "volvo_fh_scs",
+        "road_train_1875"
+      ],
+      "nonCompliantVehicles": [
+        "spain_autobus_rigido_a",
+        "coach_bus_15m",
+        "generic_schlepp_1650",
+        "renault_t_4x2_sko",
+        "scania_r_sko",
+        "ems_megatruck_2525"
+      ],
+      "perVehicle": {
+        "standard_turismo_p": {
+          "turnsimRInnerM": 10.0679,
+          "analyticalSteadyRInnerM": 10.0679,
+          "absDiffM": 3e-05,
+          "turnsimTailSwingM": 0.0402,
+          "turnsimCompliant": true
+        },
+        "standard_furgoneta_l2": {
+          "turnsimRInnerM": 9.5769,
+          "analyticalSteadyRInnerM": 9.5769,
+          "absDiffM": 1e-05,
+          "turnsimTailSwingM": 0.0688,
+          "turnsimCompliant": true
+        },
+        "spain_furgon_f": {
+          "turnsimRInnerM": 9.4281,
+          "analyticalSteadyRInnerM": 9.4281,
+          "absDiffM": 3e-05,
+          "turnsimTailSwingM": 0.085,
+          "turnsimCompliant": true
+        },
+        "spain_camion_ligero_c": {
+          "turnsimRInnerM": 7.3357,
+          "analyticalSteadyRInnerM": 7.3357,
+          "absDiffM": 2e-05,
+          "turnsimTailSwingM": 0.4166,
+          "turnsimCompliant": true
+        },
+        "spain_autobus_rigido_a": {
+          "turnsimRInnerM": 4.8148,
+          "analyticalSteadyRInnerM": 4.8148,
+          "absDiffM": 2e-05,
+          "turnsimTailSwingM": 0.7894,
+          "turnsimCompliant": false
+        },
+        "rigid_truck_2axle": {
+          "turnsimRInnerM": 8.47,
+          "analyticalSteadyRInnerM": 8.47,
+          "absDiffM": 2e-05,
+          "turnsimTailSwingM": 0.3026,
+          "turnsimCompliant": true
+        },
+        "rigid_truck_3axle": {
+          "turnsimRInnerM": 8.0965,
+          "analyticalSteadyRInnerM": 8.0965,
+          "absDiffM": 2e-05,
+          "turnsimTailSwingM": 0.6083,
+          "turnsimCompliant": true
+        },
+        "city_bus_12m": {
+          "turnsimRInnerM": 6.5685,
+          "analyticalSteadyRInnerM": 6.5685,
+          "absDiffM": 3e-05,
+          "turnsimTailSwingM": 0.6308,
+          "turnsimCompliant": true
+        },
+        "coach_bus_15m": {
+          "turnsimRInnerM": 5.0815,
+          "analyticalSteadyRInnerM": 5.0815,
+          "absDiffM": 1e-05,
+          "turnsimTailSwingM": 0.8937,
+          "turnsimCompliant": false
+        },
+        "spain_camion_articulado_t": {
+          "turnsimRInnerM": 6.0881,
+          "analyticalSteadyRInnerM": 6.088,
+          "absDiffM": 0.00014,
+          "turnsimTailSwingM": 0.492,
+          "turnsimCompliant": true
+        },
+        "generic_schlepp_1650": {
+          "turnsimRInnerM": 5.2572,
+          "analyticalSteadyRInnerM": 5.2557,
+          "absDiffM": 0.00153,
+          "turnsimTailSwingM": 0.1346,
+          "turnsimCompliant": false
+        },
+        "renault_t_4x2_sko": {
+          "turnsimRInnerM": 5.2729,
+          "analyticalSteadyRInnerM": 5.2715,
+          "absDiffM": 0.00143,
+          "turnsimTailSwingM": 0.4251,
+          "turnsimCompliant": false
+        },
+        "mercedes_actros_4x2_scs": {
+          "turnsimRInnerM": 5.3182,
+          "analyticalSteadyRInnerM": 5.3169,
+          "absDiffM": 0.00133,
+          "turnsimTailSwingM": 0.4011,
+          "turnsimCompliant": true
+        },
+        "daf_xf_4x2_eu": {
+          "turnsimRInnerM": 5.3745,
+          "analyticalSteadyRInnerM": 5.3733,
+          "absDiffM": 0.00115,
+          "turnsimTailSwingM": 0.4026,
+          "turnsimCompliant": true
+        },
+        "volvo_fh_scs": {
+          "turnsimRInnerM": 5.2965,
+          "analyticalSteadyRInnerM": 5.2951,
+          "absDiffM": 0.00138,
+          "turnsimTailSwingM": 0.4014,
+          "turnsimCompliant": true
+        },
+        "scania_r_sko": {
+          "turnsimRInnerM": 5.2911,
+          "analyticalSteadyRInnerM": 5.2897,
+          "absDiffM": 0.0014,
+          "turnsimTailSwingM": 0.4248,
+          "turnsimCompliant": false
+        },
+        "road_train_1875": {
+          "turnsimRInnerM": 6.9886,
+          "analyticalSteadyRInnerM": 6.9886,
+          "absDiffM": 5e-05,
+          "turnsimTailSwingM": 0.2207,
+          "turnsimCompliant": true
+        },
+        "ems_megatruck_2525": {
+          "turnsimRInnerM": 3.6172,
+          "analyticalSteadyRInnerM": 3.5904,
+          "absDiffM": 0.0268,
+          "turnsimTailSwingM": 0.4693,
+          "turnsimCompliant": false
+        }
+      }
+    }
+  },
+  "PI04_reverseMotion": {
+    "straightPerturbed5Deg_20m": {
+      "analyticalFinalArticDeg": 60.76743899363029,
+      "turnsimFinalArticDeg": 60.767438991931975,
+      "maxArticErrorVsAnalyticalClosedFormDeg": 1.69929137427971e-09,
+      "signedDistEndM": -20.00000000000015,
+      "invariants": {
+        "maxHitchRigidErrorM": 0.0,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 0.0,
+        "maxTrailerLateralSlipRatios": [
+          6.237345348450056e-06
+        ],
+        "maxTractorStepJumpM": 0.05000000000000071
+      }
+    },
+    "curvedReverseArc_R25_45": {
+      "tractorPosErrorVsDOP853_M": 2.3832327871173822e-14,
+      "trailerPosErrorVsDOP853_M": 5.966988870788322e-09,
+      "articulationErrorVsDOP853_Deg": 4.4400451315596e-08,
+      "invariants": {
+        "maxHitchRigidErrorM": 0.0,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.0787793739733835e-14,
+        "maxTrailerLateralSlipRatios": [
+          0.0038292216669604173
+        ],
+        "maxTractorStepJumpM": 0.10908299171684192
+      }
+    },
+    "reverseSplineGentleDockS": {
+      "summary": {
+        "totalStates": 967,
+        "totalDistanceM": 48.15,
+        "maxSteerAngleDeg": 39.5,
+        "maxArticulationAngleDeg": 19.04,
+        "anySteerExceeded": true,
+        "anyArticulationExceeded": false,
+        "discretization": {
+          "straightStepM": 0.05,
+          "arcStepDeg": 0.5,
+          "integrationMethod": "rk4",
+          "steeringReferencePoint": "rear_axle",
+          "estimatedChordalToleranceM": 0
+        }
+      },
+      "finalTrailerAxleToTargetErrorM": 0.3798325567966108,
+      "finalTrailerYErrorM": 0.3265988189646452,
+      "invariants": {
+        "maxHitchRigidErrorM": 5.551115123125783e-17,
+        "maxTrailerLinkRigidErrorsM": [
+          4.440892098500626e-15
+        ],
+        "maxTractorLateralSlipRatio": 8.854069502212505e-12,
+        "maxTrailerLateralSlipRatios": [
+          6.7360809264159315e-06
+        ],
+        "maxTractorStepJumpM": 0.04990009718798938
+      }
+    },
+    "reverseSplineFeasibleDockS": {
+      "summary": {
+        "totalStates": 621,
+        "totalDistanceM": 30.944,
+        "maxSteerAngleDeg": 39.5,
+        "maxArticulationAngleDeg": 37.87,
+        "anySteerExceeded": true,
+        "anyArticulationExceeded": false,
+        "discretization": {
+          "straightStepM": 0.05,
+          "arcStepDeg": 0.5,
+          "integrationMethod": "rk4",
+          "steeringReferencePoint": "rear_axle",
+          "estimatedChordalToleranceM": 0
+        }
+      },
+      "finalTrailerAxleToTargetErrorM": 3.1208877923336793,
+      "invariants": {
+        "maxHitchRigidErrorM": 8.881784197001252e-16,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 2.924049032287266e-11,
+        "maxTrailerLateralSlipRatios": [
+          5.597577345609035e-06
+        ],
+        "maxTractorStepJumpM": 0.05022609095780322
+      }
+    },
+    "reverseSplineImpossibleHairpin": {
+      "totalStates": 441,
+      "totalDistanceM": 22.638,
+      "maxSteerAngleDeg": 39.5,
+      "maxArticulationAngleDeg": 87.75,
+      "anySteerExceeded": true,
+      "anyArticulationExceeded": true,
+      "discretization": {
+        "straightStepM": 0.05,
+        "arcStepDeg": 0.5,
+        "integrationMethod": "rk4",
+        "steeringReferencePoint": "rear_axle",
+        "estimatedChordalToleranceM": 0
+      }
+    },
+    "reverseSplineMultibodyEMS": {
+      "summary": {
+        "totalStates": 621,
+        "totalDistanceM": 30.944,
+        "maxSteerAngleDeg": 39.99,
+        "maxArticulationAngleDeg": 154.91,
+        "anySteerExceeded": false,
+        "anyArticulationExceeded": true,
+        "discretization": {
+          "straightStepM": 0.05,
+          "arcStepDeg": 0.5,
+          "integrationMethod": "rk4",
+          "steeringReferencePoint": "rear_axle",
+          "estimatedChordalToleranceM": 0
+        }
+      },
+      "interferenceGlobalStatus": "COLLISION",
+      "kinematicInvalid": true
+    }
+  },
+  "PI05_reverseDirectionChange": {
+    "filletMode": {
+      "tractorEndPosErrorVsDOP853_M": 1.6330893877467935e-13,
+      "trailerEndPosErrorVsDOP853_M": 1.3281098128122538e-10,
+      "endTargetDistanceTo32_18_M": 0.13061273596472034,
+      "cuspTransitionStepJumpsM": [
+        0.049583372340995954,
+        0.0627550017944349
+      ],
+      "invariants": {
+        "maxHitchRigidErrorM": 0.0,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 5.185787822288169e-14,
+        "maxTrailerLateralSlipRatios": [
+          0.0027908311296131463
+        ],
+        "maxTractorStepJumpM": 0.08724623926474535
+      }
+    },
+    "splineMode": {
+      "summary": {
+        "totalStates": 1295,
+        "totalDistanceM": 66.624,
+        "maxSteerAngleDeg": 40,
+        "maxArticulationAngleDeg": 87.15,
+        "anySteerExceeded": true,
+        "anyArticulationExceeded": true,
+        "discretization": {
+          "straightStepM": 0.05,
+          "arcStepDeg": 0.5,
+          "integrationMethod": "rk4",
+          "steeringReferencePoint": "rear_axle",
+          "estimatedChordalToleranceM": 0
+        }
+      },
+      "cuspTransitionStepJumpsM": [
+        0.049518991251735554,
+        0.049853766175838275
+      ],
+      "invariants": {
+        "maxHitchRigidErrorM": 4.440892098500626e-16,
+        "maxTrailerLinkRigidErrorsM": [
+          2.6645352591003757e-15
+        ],
+        "maxTractorLateralSlipRatio": 3.0412704977811546e-06,
+        "maxTrailerLateralSlipRatios": [
+          0.003078297948703872
+        ],
+        "maxTractorStepJumpM": 0.06523736545413142
+      }
+    }
+  },
+  "PI06_tightSpaceAndSelfCollision": {
+    "loadingDockClearancesVsShapely": {
+      "obs_dock_wall": {
+        "turnsimMinDistM": 8.135,
+        "shapelyExactDistM": 8.1349,
+        "absErrorM": 0.00012,
+        "status": "NOT_EVALUABLE"
+      },
+      "obs_parked_truck_left": {
+        "turnsimMinDistM": 0,
+        "shapelyExactDistM": 0.0,
+        "absErrorM": 0.0,
+        "status": "COLLISION"
+      },
+      "obs_parked_truck_right": {
+        "turnsimMinDistM": 0,
+        "shapelyExactDistM": 0.0,
+        "absErrorM": 0.0,
+        "status": "COLLISION"
+      }
+    },
+    "selfCollisionShortVsStandardTractor": {
+      "shortTractor320": {
+        "maxArticDeg": 132.93,
+        "anyArticExceeded": true,
+        "globalStatus": "COLLISION",
+        "hasSelfCollision": true
+      },
+      "standardTractor380": {
+        "maxArticDeg": 132.93,
+        "anyArticExceeded": true,
+        "globalStatus": "COLLISION",
+        "hasSelfCollision": true
+      }
+    }
+  },
+  "PI07_obstaclesArcsAndCCD": {
+    "arcBoundaryCasesVsShapely": {
+      "wrapZero_350_to_10_vs_westBox": {
+        "turnsimDistM": 17.863266,
+        "shapelyDenseArcDistM": 17.863266,
+        "absErrorM": 0.0,
+        "spanDegCanonical": 20.0
+      },
+      "reversedSign_45_to_neg45_vs_westBox": {
+        "turnsimDistM": 16.247921,
+        "shapelyDenseArcDistM": 16.247921,
+        "absErrorM": 0.0,
+        "spanDegCanonical": 90.0
+      },
+      "concaveInnerVertex_neg30_to_30": {
+        "turnsimDistM": 0.283519,
+        "shapelyDenseArcDistM": 0.283519,
+        "absErrorM": 1e-07,
+        "spanDegCanonical": 60.0
+      },
+      "positiveDescending_120_to_30_vs_northBox": {
+        "turnsimDistM": 4.0,
+        "shapelyDenseArcDistM": 4.0,
+        "absErrorM": 0.0,
+        "spanDegCanonical": 270.0
+      }
+    },
+    "ccdTunnelingAndInnerSensitivity": {
+      "interStepTunnelingVan": {
+        "statesX": [
+          0,
+          10.5,
+          21
+        ],
+        "ccdEnabledStatus": "COLLISION",
+        "ccdEnabledMinDistM": 0,
+        "ccdDisabledStatus": "CLEAR",
+        "ccdDisabledMinDistM": 1.45
+      },
+      "innerConcaveBollard40mm": {
+        "rInnerExactM": 8.649383375329094,
+        "expectedClearanceM": 0.04,
+        "byArcStep": [
+          {
+            "arcStepDeg": 2,
+            "status": "CLEAR",
+            "minClearanceM": 0.047
+          },
+          {
+            "arcStepDeg": 1,
+            "status": "CLEAR",
+            "minClearanceM": 0.048
+          },
+          {
+            "arcStepDeg": 0.5,
+            "status": "CLEAR",
+            "minClearanceM": 0.055
+          },
+          {
+            "arcStepDeg": 0.25,
+            "status": "CLEAR",
+            "minClearanceM": 0.048
+          },
+          {
+            "arcStepDeg": 0.1,
+            "status": "CLEAR",
+            "minClearanceM": 0.056
+          }
+        ]
+      }
+    }
+  },
+  "PI08_convergenceAndOrder": {
+    "clothoidS_EMS": {
+      "errors": [
+        {
+          "ds": 0.4,
+          "tr2PosErrM": 2.210673137148721e-07
+        },
+        {
+          "ds": 0.2,
+          "tr2PosErrM": 1.3826565587479914e-08
+        },
+        {
+          "ds": 0.1,
+          "tr2PosErrM": 8.644695821165729e-10
+        },
+        {
+          "ds": 0.05,
+          "tr2PosErrM": 5.403457827926815e-11
+        },
+        {
+          "ds": 0.025,
+          "tr2PosErrM": 3.3898437992796983e-12
+        }
+      ],
+      "empiricalOrders": [
+        3.9989709770329886,
+        3.9994838354159534,
+        3.9998603710729874
+      ]
+    },
+    "straightPert20_EMS": {
+      "errors": [
+        {
+          "ds": 0.4,
+          "tr2PosErrM": 9.487003381491531e-08,
+          "step1Tr2SlipRatio": 0.00020742416925021375
+        },
+        {
+          "ds": 0.2,
+          "tr2PosErrM": 5.661155387818233e-09,
+          "step1Tr2SlipRatio": 5.313856839461864e-05
+        },
+        {
+          "ds": 0.1,
+          "tr2PosErrM": 3.456755084314894e-10,
+          "step1Tr2SlipRatio": 1.3450753396212119e-05
+        },
+        {
+          "ds": 0.05,
+          "tr2PosErrM": 2.1352373846823408e-11,
+          "step1Tr2SlipRatio": 3.383817627879155e-06
+        },
+        {
+          "ds": 0.025,
+          "tr2PosErrM": 1.3294830186568937e-12,
+          "step1Tr2SlipRatio": 8.486184618216582e-07
+        }
+      ],
+      "empiricalOrders": [
+        4.066784032873721,
+        4.03360622792915,
+        4.01695001509265
+      ]
+    },
+    "splineFrontAxleCircle_Rf13": {
+      "errors": [
+        {
+          "ds": 0.4,
+          "tractorPosErrM": 0.0010671441517593452
+        },
+        {
+          "ds": 0.2,
+          "tractorPosErrM": 0.0002666021482908184
+        },
+        {
+          "ds": 0.1,
+          "tractorPosErrM": 6.663970456633226e-05
+        },
+        {
+          "ds": 0.05,
+          "tractorPosErrM": 1.6659269281830572e-05
+        },
+        {
+          "ds": 0.025,
+          "tractorPosErrM": 4.154587824252813e-06
+        }
+      ],
+      "empiricalOrders": [
+        2.0009947602967912,
+        2.0002344958350435,
+        2.0000568830246688,
+        2.003547862046956
+      ],
+      "referenceRearRadiusEquivM": 12.432216214336043
+    }
+  },
+  "adversarialFindings": {
+    "N01_eu1230IgnoresMaxSteerLimit": {
+      "maxSteerAngleDeg": 18,
+      "steerAngleEquivRequiredDeg": 20.61,
+      "compliantReturned": true,
+      "euResult": {
+        "compliant": true,
+        "regulation": "Reglamento (UE) 1230/2012 / Reglamento (UE) 2021/535 Anexo XIII",
+        "vehicleId": "custom_restricted_steer_18deg",
+        "vehicleName": "DAF FT XF 480 (4x2) + Semirremolque Europeo 13,62 m",
+        "isBus": false,
+        "rOuterLimitM": 12.5,
+        "rOuterMeasuredM": 12.5,
+        "rOuterPass": true,
+        "rInnerLimitM": 5.3,
+        "rInnerMeasuredM": 5.3745,
+        "rInnerPass": true,
+        "tailSwingLimitM": 0.8,
+        "tailSwingMeasuredM": 0.4026,
+        "tailSwingPass": true,
+        "RrefM": 10.1057,
+        "steerAngleEquivDeg": 20.61,
+        "statesCount": 1906
+      }
+    },
+    "N02_saturatedSplineRecovery_rear_axle": {
+      "anySteerExceeded": true,
+      "interferenceStatus": "NOT_EVALUABLE",
+      "nominalStepM": 0.15,
+      "maxTractorStepJumpM": 1.7599,
+      "jumpStepIdx": 71
+    },
+    "N02_saturatedSplineRecovery_front_axle": {
+      "anySteerExceeded": true,
+      "interferenceStatus": "COLLISION",
+      "nominalStepM": 0.15,
+      "maxTractorStepJumpM": 6.9573,
+      "jumpStepIdx": 124
+    },
+    "N03_selfSteeringOBBAnd3DShift": {
+      "kingpinX": 0.54,
+      "declaredFrontOverhang": 1.6,
+      "expectedFrontX": 2.14,
+      "poly2DFrontX": 2.14,
+      "obbFrontX": 2.795,
+      "obbVsPoly2DShiftM": 0.655,
+      "poly2DLengthM": 13.43,
+      "obbLengthM": 13.43
+    },
+    "N04_rawStatesSelfCollisionBypass": {
+      "withVehicleStatus": "COLLISION",
+      "withVehicleHasSelfCol": true,
+      "rawStatesNoVehicleStatus": "NOT_EVALUABLE",
+      "rawStatesNoVehicleHasSelfCol": false
+    },
+    "N05_clothoidMissingHitchOffsetFallback": {
+      "step0_tr1_hitch": [
+        -9.75,
+        0
+      ],
+      "step1_tr1_hitch": [
+        -4.050000494203,
+        0.0003144253633917441
+      ],
+      "nominalStepM": 0.5,
+      "hitchJumpStep1M": 5.7
+    }
+  },
+  "bundleAndExportsVerification": {
+    "standaloneHtmlIdenticalHashes": true,
+    "inlineScriptBlocksSyntaxValid": 1,
+    "workerVmSuccess": true,
+    "dxfHasHeaderInsunits6": true,
+    "dxfHasAc1015Header": true,
+    "dxfHasSubclassMarkers100": false,
+    "dxfRoundTripEntitiesCount": 102,
+    "dxfHasReferenceAxesLayer": true,
+    "dxfWheelPolylineCountEMS": 10,
+    "dxfWheelKeysEMS": [
+      "tractor_front_left",
+      "tractor_front_right",
+      "tractor_rear_left",
+      "tractor_rear_right",
+      "trailer_tridem_left",
+      "trailer_tridem_right",
+      "secondary_left",
+      "secondary_right",
+      "trailer_2_left",
+      "trailer_2_right"
+    ],
+    "N06_duplicateSecondaryAndTrailer2WheelTrace": true,
+    "svgBoundaryRenderedAsPolylineOpen": true,
+    "rigidHtmlReportGeneratedCleanly": true,
+    "marginViolationComplianceIsFalse": true,
+    "markdownSplineHasRealLength": true,
+    "markdownClothoidHasNoNaN": true,
+    "enLocaleCleanOfSpanish": true
+  }
+}
