@@ -222,6 +222,7 @@ export class Viewer2D {
     this._flashRafId = null;
     this.isComputing = false;
     this.theme = "dark";
+    this.i18n = null;
 
     this.layers = {
       grid: true,
@@ -233,7 +234,7 @@ export class Viewer2D {
       wheelTraces: true,
       ghosts: true,
       obstacles: true,
-      dimensions: true,
+      dimensions: false,
       axlesAndPoints: true,
       pnoa: false,
       xyz: false
@@ -1147,6 +1148,15 @@ export class Viewer2D {
     this.render();
   }
 
+  setI18n(i18n) {
+    this.i18n = i18n || null;
+    this.render();
+  }
+
+  _t(key, fallback) {
+    return this.i18n ? this.i18n.t(key, fallback) : fallback;
+  }
+
   setTheme(theme) {
     this.theme = theme === "light" ? "light" : "dark";
     this.render();
@@ -1199,7 +1209,9 @@ export class Viewer2D {
     }
 
     // Puntos de paso y trazado interactivo de ruta (UX-04)
-    this._drawWaypoints(ctx);
+    if (this.waypointMode || this.layers.refTraces) {
+      this._drawWaypoints(ctx);
+    }
 
     const hasSimulation = Boolean(this.simResult && this.simResult.states && this.simResult.states.length > 0);
     if (!hasSimulation) {
@@ -1332,8 +1344,8 @@ export class Viewer2D {
     // 7. Acotaciones de anchura barrida y vectores de interferencia (H-26, C-16)
     if (this.layers.dimensions) {
       this._drawDimensions(ctx);
+      this._drawInterferenceVectors(ctx);
     }
-    this._drawInterferenceVectors(ctx);
 
     // 8. Vehículo articulado en el fotograma actual
     const activeState = this.simResult.states[this.currentStateIndex] || this.simResult.states[0];
@@ -1341,8 +1353,13 @@ export class Viewer2D {
       this._drawActiveVehicle(ctx, activeState);
     }
 
+    // 8.5 Resaltado en vivo de interferencias al pasar por el punto crítico
+    this._drawActivePlaybackInterferences(ctx);
+
     // 9. Puntos de paso y trazado interactivo de ruta (UX-04)
-    this._drawWaypoints(ctx);
+    if (this.waypointMode || this.layers.refTraces) {
+      this._drawWaypoints(ctx);
+    }
 
     // 10. Medición interactiva de distancias
     this._drawMeasurement(ctx);
@@ -1484,8 +1501,8 @@ export class Viewer2D {
   }
 
   _drawWebMercatorTileLayer(ctx, width, height, layerCfg, tileCache, buildUrlFn, attributionText, options = {}) {
-    const lat0 = layerCfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig.centerLat ?? 40.3872;
-    const lon0 = layerCfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig.centerLon ?? -3.8785;
+    const lat0 = layerCfg?.centerLat ?? this.pnoaConfig.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = layerCfg?.centerLon ?? this.pnoaConfig.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
     const anchorWx = layerCfg?.anchorWorldX ?? this.pnoaConfig.anchorWorldX ?? 0.0;
     const anchorWy = layerCfg?.anchorWorldY ?? this.pnoaConfig.anchorWorldY ?? 0.0;
 
@@ -1817,11 +1834,11 @@ export class Viewer2D {
 
       ctx.font = "bold 13.5px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = "#38bdf8";
-      ctx.fillText("⏳ Calculando trayectoria y envolventes de barrido...", cx, cy - 14);
+      ctx.fillText(this._t("v2d_calculating", "⏳ Calculando trayectoria y envolventes de barrido..."), cx, cy - 14);
 
       ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = "#94a3b8";
-      ctx.fillText("Integrando cinemática RK4 y discretización geométrica...", cx, cy + 14);
+      ctx.fillText(this._t("v2d_calculating_sub", "Integrando cinemática RK4 y discretización geométrica..."), cx, cy + 14);
       ctx.restore();
       return;
     }
@@ -1840,17 +1857,17 @@ export class Viewer2D {
 
     ctx.font = "bold 13.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#0369a1" : "#38bdf8";
-    ctx.fillText("Simulador de trayectorias de barrido TurnSim", cx, cy - 44);
+    ctx.fillText(this._t("v2d_empty_title", "Simulador de trayectorias de barrido TurnSim"), cx, cy - 44);
 
     ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#0f172a" : "#f8fafc";
-    ctx.fillText("¿Cómo empezar? Elige cualquiera de estas opciones:", cx, cy - 20);
+    ctx.fillText(this._t("v2d_empty_sub", "¿Cómo empezar? Elige cualquiera de estas opciones:"), cx, cy - 20);
 
     ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
-    ctx.fillText("1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha", cx, cy + 4);
-    ctx.fillText("2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo", cx, cy + 25);
-    ctx.fillText("3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria", cx, cy + 46);
+    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha"), cx, cy + 4);
+    ctx.fillText(this._t("v2d_empty_step2", "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo"), cx, cy + 25);
+    ctx.fillText(this._t("v2d_empty_step3", "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria"), cx, cy + 46);
 
     ctx.restore();
   }
@@ -1949,6 +1966,70 @@ export class Viewer2D {
     }
   }
 
+  _drawActivePlaybackInterferences(ctx) {
+    const reports = this.interferenceReport?.obstacleReports;
+    const nStates = this.simResult?.states?.length || 0;
+    if (!reports || reports.length === 0 || nStates < 2) return;
+
+    const win = Math.max(4, Math.round(nStates * 0.02));
+    for (const rep of reports) {
+      if (rep.status !== "COLLISION" && rep.status !== "RESTRICTED_INVASION" && rep.status !== "MARGIN_VIOLATION") {
+        continue;
+      }
+      if (!Number.isFinite(rep.stepIndex) || !rep.pointOnVehicle) continue;
+      const delta = Math.abs(this.currentStateIndex - rep.stepIndex);
+      if (delta > win) continue;
+
+      const isCollision = rep.status !== "MARGIN_VIOLATION";
+      const mainCol = isCollision ? "#ef4444" : "#f59e0b";
+      const haloFill = isCollision ? "rgba(239, 68, 68, 0.25)" : "rgba(245, 158, 11, 0.25)";
+      const [vx, vy] = this.worldToScreen(rep.pointOnVehicle[0], rep.pointOnVehicle[1]);
+      const closeness = 1 - delta / (win + 1);
+      const radius = 12 + closeness * 8;
+
+      ctx.save();
+      ctx.fillStyle = haloFill;
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(vx, vy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (rep.pointOnObstacle) {
+        const [ox, oy] = this.worldToScreen(rep.pointOnObstacle[0], rep.pointOnObstacle[1]);
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.lineTo(ox, oy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      const label = isCollision
+        ? `⚠ ${this._t("v2d_collision_short", "Colisión")} (${rep.part || rep.name})`
+        : `⚠ ${this._t("v2d_margin_short", "Margen")} ${rep.minDistanceM.toFixed(2).replace(".", ",")} m`;
+      ctx.font = "bold 11px 'Segoe UI', system-ui, sans-serif";
+      const tw = ctx.measureText(label).width + 14;
+      const lx = vx;
+      const ly = vy - radius - 14;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(lx - tw / 2, ly - 10, tw, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isCollision ? "#fca5a5" : "#fcd34d";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, lx, ly);
+      ctx.restore();
+    }
+  }
+
   _drawInterferenceVectors(ctx) {
     if (!this.interferenceReport || !this.interferenceReport.obstacleReports) return;
     for (const rep of this.interferenceReport.obstacleReports) {
@@ -1985,7 +2066,8 @@ export class Viewer2D {
 
         const mx = 0.5 * (vx + ox);
         const my = 0.5 * (vy + oy);
-        const label = `d_mín = ${rep.minDistanceM.toFixed(2)} m`;
+        const dminPrefix = this._t("v2d_dmin_prefix", "d_mín");
+        const label = `${dminPrefix} = ${rep.minDistanceM.toFixed(2)} m`;
         ctx.font = "bold 10.5px 'Segoe UI', system-ui, sans-serif";
         const tw = ctx.measureText(label).width + 10;
         ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
@@ -2523,9 +2605,9 @@ export class Viewer2D {
     ctx.textAlign = "center";
     ctx.fillText(`${targetMeters} m (1:${Math.round(96 / (this.scale * 0.0254))})`, bx + barPx / 2, by - 8);
 
-    // 2. Flecha Norte (+Y) arriba a la derecha
+    // 2. Flecha Norte (+Y) arriba a la derecha (debajo de .pane-toolbar)
     const nx = w - 36;
-    const ny = 42;
+    const ny = 72;
     ctx.fillStyle = hudBg;
     ctx.strokeStyle = hudBorder;
     ctx.beginPath();

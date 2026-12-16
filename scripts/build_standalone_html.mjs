@@ -111,7 +111,7 @@ const htmlDocument = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TurnSim (OSPA) — Simulador de Trayectorias de Barrido de Vehículos Pesados (Swept Path Analysis)</title>
+  <title>TurnSim (OSPA) — Simulador de trayectorias de barrido de vehículos pesados (Swept Path Analysis)</title>
   <meta name="description" content="Aplicación web técnica para el análisis cinemático y geométrico de trayectorias de barrido (Swept Path Analysis) de camiones articulados y vehículos pesados. Visualización 2D/3D, importación/exportación CAD DXF, detección de colisiones e informes PDF." />
   <meta name="keywords" content="swept path analysis, trayectoria de barrido, giro de camiones, vehículos articulados, tractriz, ingeniería civil, diseño viario, seguridad vial, logística industrial, CAD DXF, Directiva 96/53/CE" />
   <meta name="author" content="TurnSim / Open Swept Path Analyzer (OSPA)" />
@@ -126,7 +126,7 @@ const htmlDocument = `<!DOCTYPE html>
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
   <meta property="og:site_name" content="TurnSim / OSPA" />
-  <meta property="og:title" content="TurnSim (OSPA) — Simulador de Trayectorias de Barrido de Vehículos Pesados" />
+  <meta property="og:title" content="TurnSim (OSPA) — Simulador de trayectorias de barrido de vehículos pesados" />
   <meta property="og:description" content="Simulador cinemático y geométrico en navegador para maniobras de vehículos articulados con soporte CAD DXF, visor 2D/3D sincronizado y control de colisiones." />
 
   <!-- Twitter Cards -->
@@ -181,7 +181,7 @@ ${cssContent}
         <div class="brand-badge">T</div>
         <div class="brand-title">TurnSim</div>
         <div class="project-pill" title="Título del proyecto o expediente de simulación">
-          <input type="text" id="inp-project-name" value="Estudio de Seguridad Vial — Simulación de Barrido" class="project-name-input" />
+          <input type="text" id="inp-project-name" value="Estudio de seguridad vial: simulación de barrido" class="project-name-input" />
         </div>
       </div>
 
@@ -189,32 +189,32 @@ ${cssContent}
       <nav class="header-stepper">
         <div class="stepper-pill active" data-stage="1" id="step-node-1">
           <div class="step-dot">1</div>
-          <span>1. Escenario</span>
+          <span data-i18n="step_1">1. Escenario</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="2" id="step-node-2">
           <div class="step-dot">2</div>
-          <span>2. Vehículo</span>
+          <span data-i18n="step_2">2. Vehículo</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="3" id="step-node-3">
           <div class="step-dot">3</div>
-          <span>3. Maniobra</span>
+          <span data-i18n="step_3">3. Maniobra</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="4" id="step-node-4">
           <div class="step-dot">4</div>
-          <span>4. Simulación</span>
+          <span data-i18n="step_4">4. Simulación</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="5" id="step-node-5">
           <div class="step-dot">5</div>
-          <span>5. Análisis</span>
+          <span data-i18n="step_5">5. Análisis</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="6" id="step-node-6">
           <div class="step-dot">6</div>
-          <span>6. Exportar</span>
+          <span data-i18n="step_6">6. Exportar</span>
         </div>
       </nav>
 
@@ -267,31 +267,31 @@ ${cssContent}
           <!-- ETAPA 1: ESCENARIO Y MAPA BASE -->
           <div class="stage-section-block" id="stage-block-1">
             <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:10px;margin-bottom:10px;">
-              <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;">🛰️ Opción 1: Usar solo mapa base (sin plano CAD)</div>
-              <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;">
+              <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;" data-i18n="opt1_title">🛰️ Opción 1: Usar solo mapa base (sin plano CAD)</div>
+              <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;" data-i18n="opt1_desc">
                 Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:
               </div>
               <div style="display:flex;gap:6px;">
-                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Ortofoto PNOA</button>
-                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Servicio XYZ</button>
+                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_pnoa">🛰️ Ortofoto PNOA</button>
+                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
               </div>
             </div>
 
-            <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">📂 Opción 2: Cargar plano CAD o GIS (opcional)</div>
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;" data-i18n="opt2_title">📂 Opción 2: Cargar plano CAD o GIS (opcional)</div>
             <!-- Zona de Carga de archivo CAD DXF / GIS GeoJSON -->
             <div id="dxf-drop-zone" class="dxf-drop-zone" title="Arrastre aquí un archivo .dxf o uno o varios archivos .geojson, o haga clic para seleccionarlos">
-              <div class="dxf-drop-title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
-              <div class="dxf-drop-hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
+              <div class="dxf-drop-title" data-i18n="dxf_drop_title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
+              <div class="dxf-drop-hint" data-i18n="dxf_drop_hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
               <input type="file" id="inp-dxf-file" accept=".dxf,.geojson,.json" multiple style="display:none;" />
             </div>
 
             <div class="form-group" style="margin-top:10px;">
-              <label class="form-label" for="select-scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
+              <label class="form-label" for="select-scenario" data-i18n="lbl_scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
               <select id="select-scenario"></select>
             </div>
 
             <div class="nav-step-buttons">
-              <button type="button" class="btn btn-primary btn-sm btn-block btn-goto-stage" data-target="2">Avanzar a 2. Vehículo ▶</button>
+              <button type="button" class="btn btn-primary btn-sm btn-block btn-goto-stage" data-target="2" data-i18n="btn_next_vehicle">Avanzar a 2. Vehículo ▶</button>
             </div>
           </div>
 
@@ -299,20 +299,20 @@ ${cssContent}
           <div class="stage-section-block" id="stage-block-2" style="display:none;">
             <!-- SECCIÓN A: SELECCIÓN DE VEHÍCULO -->
             <details class="panel-section" open>
-              <summary><h2>A. Selección de vehículo de diseño</h2></summary>
+              <summary><h2 data-i18n="section_a_title">A. Selección de vehículo de diseño</h2></summary>
               <div class="section-body">
                 <div class="form-group">
-                  <label class="form-label" for="select-vehicle">Vehículo preconfigurado</label>
+                  <label class="form-label" for="select-vehicle" data-i18n="lbl_vehicle_preset">Vehículo preconfigurado</label>
                   <select id="select-vehicle"></select>
                 </div>
 
-                <div class="subtitle-divider" style="margin-top:10px;">Selección independiente y combinaciones</div>
+                <div class="subtitle-divider" style="margin-top:10px;" data-i18n="lbl_independent_select">Selección independiente y combinaciones</div>
                 <div class="form-group">
-                  <label class="form-label" for="select-tractor">Cabeza tractora (4x2)</label>
+                  <label class="form-label" for="select-tractor" data-i18n="lbl_tractor_select">Cabeza tractora (4x2)</label>
                   <select id="select-tractor"></select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="select-trailer">Semirremolque (3 ejes)</label>
+                  <label class="form-label" for="select-trailer" data-i18n="lbl_trailer_select">Semirremolque (3 ejes)</label>
                   <select id="select-trailer"></select>
                 </div>
 
@@ -326,78 +326,78 @@ ${cssContent}
 
             <!-- SECCIÓN B: PERSONALIZACIÓN GEOMÉTRICA -->
             <details class="panel-section">
-              <summary><h2>B. Personalización geométrica</h2></summary>
+              <summary><h2 data-i18n="section_b_title">B. Personalización geométrica</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Cabeza tractora (4x2)</div>
+                <div class="subtitle-divider" data-i18n="sub_tractor_params">Cabeza tractora (4x2)</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-tr-wb">Batalla L<sub>wb</sub> (m)</label>
+                    <label class="form-label" for="inp-tr-wb" data-i18n="lbl_tr_wb">Batalla L<sub>wb</sub> (m)</label>
                     <input type="number" id="inp-tr-wb" step="0.05" min="2.5" max="6.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-w">Anchura W (m)</label>
+                    <label class="form-label" for="inp-tr-w" data-i18n="lbl_tr_w">Anchura W (m)</label>
                     <input type="number" id="inp-tr-w" step="0.02" min="2.0" max="3.0" />
                   </div>
                 </div>
                 <div class="form-row-3">
                   <div>
-                    <label class="form-label" for="inp-tr-fo">Vol. del. (m)</label>
+                    <label class="form-label" for="inp-tr-fo" data-i18n="lbl_tr_fo">Vol. del. (m)</label>
                     <input type="number" id="inp-tr-fo" step="0.02" min="0.5" max="2.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-ro">Vol. tras. (m)</label>
+                    <label class="form-label" for="inp-tr-ro" data-i18n="lbl_tr_ro">Vol. tras. (m)</label>
                     <input type="number" id="inp-tr-ro" step="0.02" min="0.4" max="2.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-track">Vía ejes (m)</label>
+                    <label class="form-label" for="inp-tr-track" data-i18n="lbl_tr_track">Vía ejes (m)</label>
                     <input type="number" id="inp-tr-track" step="0.02" min="1.6" max="2.4" />
                   </div>
                 </div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-tr-hitch" title="Positivo = por delante del eje motriz trasero">Avance 5.ª rueda h (m)</label>
+                    <label class="form-label" for="inp-tr-hitch" title="Positivo = por delante del eje motriz trasero" data-i18n="lbl_tr_hitch">Avance 5.ª rueda h (m)</label>
                     <input type="number" id="inp-tr-hitch" step="0.02" min="-1.5" max="1.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-steer">Ángulo máx. dir. δ (°)</label>
+                    <label class="form-label" for="inp-tr-steer" data-i18n="lbl_tr_steer">Ángulo máx. dir. δ (°)</label>
                     <input type="number" id="inp-tr-steer" step="0.5" min="25" max="55" />
                   </div>
                 </div>
 
-                <div id="badge-rigid-vehicle" class="badge-rigid-pill" style="display:none;">Vehículo rígido sin semirremolque (Cuerpo único)</div>
+                <div id="badge-rigid-vehicle" class="badge-rigid-pill" style="display:none;" data-i18n="badge_rigid">Vehículo rígido sin semirremolque (Cuerpo único)</div>
                 <div id="group-trailer-params">
-                  <div class="subtitle-divider">Semirremolque (3 ejes trídem)</div>
+                  <div class="subtitle-divider" data-i18n="sub_trailer_params">Semirremolque (3 ejes trídem)</div>
                   <div class="form-row">
                     <div>
-                      <label class="form-label" for="inp-tl-wb">Kingpin a trídem L<sub>t</sub> (m)</label>
+                      <label class="form-label" for="inp-tl-wb" data-i18n="lbl_tl_wb">Kingpin a trídem L<sub>t</sub> (m)</label>
                       <input type="number" id="inp-tl-wb" step="0.05" min="4.5" max="11.0" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-w">Anchura W<sub>t</sub> (m)</label>
+                      <label class="form-label" for="inp-tl-w" data-i18n="lbl_tl_w">Anchura W<sub>t</sub> (m)</label>
                       <input type="number" id="inp-tl-w" step="0.02" min="2.0" max="3.0" />
                     </div>
                   </div>
                   <div class="form-row-3">
                     <div>
-                      <label class="form-label" for="inp-tl-fo">Vol. del. (m)</label>
+                      <label class="form-label" for="inp-tl-fo" data-i18n="lbl_tl_fo">Vol. del. (m)</label>
                       <input type="number" id="inp-tl-fo" step="0.05" min="0.5" max="2.5" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-ro">Vol. tras. (m)</label>
+                      <label class="form-label" for="inp-tl-ro" data-i18n="lbl_tl_ro">Vol. tras. (m)</label>
                       <input type="number" id="inp-tl-ro" step="0.05" min="0.5" max="4.5" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-spacing">Sep. ejes (m)</label>
+                      <label class="form-label" for="inp-tl-spacing" data-i18n="lbl_tl_spacing">Sep. ejes (m)</label>
                       <input type="number" id="inp-tl-spacing" step="0.02" min="1.0" max="2.0" />
                     </div>
                   </div>
                   <div class="form-row">
                     <div>
-                      <label class="form-label" for="inp-lim-artic">Límite tijera γ<sub>máx</sub> (°)</label>
+                      <label class="form-label" for="inp-lim-artic" data-i18n="lbl_lim_artic">Límite tijera γ<sub>máx</sub> (°)</label>
                       <input type="number" id="inp-lim-artic" step="1" min="45" max="110" />
                     </div>
                     <div style="display:flex;align-items:flex-end;">
-                      <button type="button" id="btn-reset-vehicle" class="btn btn-outline btn-block" style="margin:0;">Restaurar original</button>
+                      <button type="button" id="btn-reset-vehicle" class="btn btn-outline btn-block" style="margin:0;" data-i18n="btn_reset_vehicle">Restaurar original</button>
                     </div>
                   </div>
                 </div>
@@ -405,8 +405,8 @@ ${cssContent}
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="1">◀ Escenario</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="3">3. Maniobra ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="1" data-i18n="btn_prev_scenario">◀ Escenario</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="3" data-i18n="btn_next_maneuver">3. Maniobra ▶</button>
             </div>
           </div>
 
@@ -414,43 +414,43 @@ ${cssContent}
           <div class="stage-section-block" id="stage-block-3" style="display:none;">
             <!-- SECCIÓN C: CONFIGURACIÓN DE LA MANIOBRA -->
             <details class="panel-section" open>
-              <summary><h2>C. Configuración de la maniobra</h2></summary>
+              <summary><h2 data-i18n="section_c_title">C. Configuración de la maniobra</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Posición y orientación inicial</div>
+                <div class="subtitle-divider" data-i18n="sub_initial_pose">Posición y orientación inicial</div>
                 <div class="form-row-3">
                   <div>
-                    <label class="form-label" for="inp-pose-x">X<sub>0</sub> (m)</label>
+                    <label class="form-label" for="inp-pose-x" data-i18n="lbl_pose_x">X<sub>0</sub> (m)</label>
                     <input type="number" id="inp-pose-x" step="0.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-pose-y">Y<sub>0</sub> (m)</label>
+                    <label class="form-label" for="inp-pose-y" data-i18n="lbl_pose_y">Y<sub>0</sub> (m)</label>
                     <input type="number" id="inp-pose-y" step="0.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-pose-heading">Azimut θ<sub>0</sub> (°)</label>
+                    <label class="form-label" for="inp-pose-heading" data-i18n="lbl_pose_heading">Azimut θ<sub>0</sub> (°)</label>
                     <input type="number" id="inp-pose-heading" step="5" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="inp-pose-artic">Articulación inicial tractora-remolque γ<sub>0</sub> (°)</label>
+                  <label class="form-label" for="inp-pose-artic" data-i18n="lbl_pose_artic">Articulación inicial tractora-remolque γ<sub>0</sub> (°)</label>
                   <input type="number" id="inp-pose-artic" step="2" min="-75" max="75" value="0" />
                 </div>
 
-                <div class="subtitle-divider">Trazado interactivo y tramos de maniobra</div>
+                <div class="subtitle-divider" data-i18n="sub_interactive_trace">Trazado interactivo y tramos de maniobra</div>
                 <div class="form-row" style="margin-bottom:8px;">
-                  <button type="button" id="btn-draw-waypoints-sidebar" class="btn btn-primary btn-sm" style="flex:1;" title="Activar trazado / edición interactiva en el visor 2D (clic en plano para añadir o arrastrar puntos)">✏️ Trazar ruta 2D</button>
+                  <button type="button" id="btn-draw-waypoints-sidebar" class="btn btn-primary btn-sm" style="flex:1;" title="Activar trazado / edición interactiva en el visor 2D (clic en plano para añadir o arrastrar puntos)" data-i18n="btn_draw_waypoints_sidebar">✏️ Trazar ruta 2D</button>
                   <button type="button" id="btn-clear-path-sidebar" class="btn btn-outline btn-sm" style="color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
                 </div>
                 <div id="segments-list" class="segment-list"></div>
                 <div class="form-row">
-                  <button type="button" id="btn-add-straight" class="btn btn-outline btn-sm">+ Añadir recta</button>
-                  <button type="button" id="btn-add-arc" class="btn btn-outline btn-sm">+ Añadir curva</button>
+                  <button type="button" id="btn-add-straight" class="btn btn-outline btn-sm" data-i18n="btn_add_straight">+ Añadir recta</button>
+                  <button type="button" id="btn-add-arc" class="btn btn-outline btn-sm" data-i18n="btn_add_arc">+ Añadir curva</button>
                 </div>
 
                 <details style="margin-top:8px;background:var(--bg-input);padding:6px 8px;border-radius:5px;border:1px solid var(--border-color);">
-                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent-cyan);">Generar por puntos de paso (Waypoints X, Y)</summary>
+                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent-cyan);" data-i18n="lbl_waypoints_collapsible">Generar por puntos de paso (Waypoints X, Y)</summary>
                   <div style="margin-top:6px;">
-                    <label class="form-label" for="inp-waypoints-text">Lista de coordenadas X, Y [D|R] (una por línea)</label>
+                    <label class="form-label" for="inp-waypoints-text" data-i18n="lbl_waypoints_text">Lista de coordenadas X, Y [D|R] (una por línea)</label>
                     <textarea id="inp-waypoints-text" rows="3" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;font-family:monospace;font-size:11px;padding:5px;">0, 0
 20, 0
 20, 20</textarea>
@@ -460,36 +460,36 @@ ${cssContent}
                     </div>
                     <div class="form-row-3" style="margin-top:5px;">
                       <div>
-                        <label class="form-label" for="sel-waypoints-mode">Método trazado</label>
+                        <label class="form-label" for="sel-waypoints-mode" data-i18n="lbl_waypoints_method">Método trazado</label>
                         <select id="sel-waypoints-mode">
                           <option value="spline" selected>⚡ Spline CAD (Continuo)</option>
                           <option value="fillet">📐 Polilínea + Arcos R</option>
                         </select>
                       </div>
                       <div id="col-waypoints-radius" style="display:none;">
-                        <label class="form-label" for="inp-waypoints-radius">Radio acuerdo (m)</label>
+                        <label class="form-label" for="inp-waypoints-radius" data-i18n="lbl_waypoints_radius">Radio acuerdo (m)</label>
                         <input type="number" id="inp-waypoints-radius" value="12.5" step="0.5" min="5" />
                       </div>
                       <div>
-                        <label class="form-label" for="sel-waypoints-dir">Sentido</label>
+                        <label class="form-label" for="sel-waypoints-dir" data-i18n="lbl_waypoints_dir">Sentido</label>
                         <select id="sel-waypoints-dir">
-                          <option value="1">Avance</option>
-                          <option value="-1">Marcha atrás</option>
+                          <option value="1" data-i18n="opt_dir_forward">Avance</option>
+                          <option value="-1" data-i18n="opt_dir_reverse">Marcha atrás</option>
                         </select>
                       </div>
                     </div>
-                    <button type="button" id="btn-apply-waypoints" class="btn btn-primary btn-sm btn-block">Generar tramos desde puntos</button>
+                    <button type="button" id="btn-apply-waypoints" class="btn btn-primary btn-sm btn-block" data-i18n="btn_apply_waypoints">Generar tramos desde puntos</button>
                   </div>
                 </details>
 
-                <div class="subtitle-divider">Paso de integración numérica</div>
+                <div class="subtitle-divider" data-i18n="sub_integration_step">Paso de integración numérica</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-step-straight">Paso recta Δs (m)</label>
+                    <label class="form-label" for="inp-step-straight" data-i18n="lbl_step_straight">Paso recta Δs (m)</label>
                     <input type="number" id="inp-step-straight" value="0.15" step="0.05" min="0.05" max="0.50" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-step-arc">Paso curva Δθ (°)</label>
+                    <label class="form-label" for="inp-step-arc" data-i18n="lbl_step_arc">Paso curva Δθ (°)</label>
                     <input type="number" id="inp-step-arc" value="1.0" step="0.25" min="0.25" max="3.0" />
                   </div>
                 </div>
@@ -497,8 +497,8 @@ ${cssContent}
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="2">◀ Vehículo</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4">4. Simulación ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="2" data-i18n="btn_prev_vehicle">◀ Vehículo</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4" data-i18n="btn_next_sim">4. Simulación ▶</button>
             </div>
           </div>
 
@@ -508,35 +508,35 @@ ${cssContent}
             <details class="panel-section" open>
               <summary><h2>D. Capas técnicas visibles</h2></summary>
               <div class="section-body">
-                <label class="form-label">Modo de visualización principal</label>
+                <label class="form-label" data-i18n="lbl_view_mode">Modo de visualización principal</label>
                 <div class="view-mode-tabs">
-                  <button type="button" class="view-mode-btn active" data-mode="2d">Planta 2D</button>
-                  <button type="button" class="view-mode-btn" data-mode="3d">Visor 3D</button>
-                  <button type="button" class="view-mode-btn" data-mode="split">Dividida 2D+3D</button>
+                  <button type="button" class="view-mode-btn active" data-mode="2d" data-i18n="btn_view_2d">Planta 2D</button>
+                  <button type="button" class="view-mode-btn" data-mode="3d" data-i18n="btn_view_3d">Visor 3D</button>
+                  <button type="button" class="view-mode-btn" data-mode="split" data-i18n="btn_view_split">Dividida 2D+3D</button>
                 </div>
 
-                <div class="subtitle-divider">Capas técnicas visibles</div>
+                <div class="subtitle-divider" data-i18n="sub_visible_layers">Capas técnicas visibles</div>
                 <div class="layers-grid">
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-envelope" checked /> Envolvente física</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-margin" checked /> Margen seguridad</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-wheels" checked /> Huellas de ruedas</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-refs" checked /> Trazas ejes ref.</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-ghosts" checked /> Siluetas paso</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-obstacles" checked /> Obstáculos viarios</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-ref-axes" checked /> Ejes viales de referencia</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-cad-bg" checked /> Plano fondo CAD</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-dims" checked /> Cotas y holguras</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> Ruedas y kingpin</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> Cuadrícula métrica</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> 🛰️ Ortofoto PNOA (IGN)</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> 🛰️ Servicio XYZ</label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-envelope" checked /> <span data-i18n="chk_envelope">Envolvente física</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-margin" checked /> <span data-i18n="chk_margin">Margen seguridad</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-wheels" checked /> <span data-i18n="chk_wheels">Huellas de ruedas</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-refs" checked /> <span data-i18n="chk_refs">Trazas ejes ref.</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-ghosts" checked /> <span data-i18n="chk_ghosts">Siluetas paso</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-obstacles" checked /> <span data-i18n="chk_obstacles">Obstáculos viarios</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-ref-axes" checked /> <span data-i18n="chk_ref_axes">Ejes viales de referencia</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-cad-bg" checked /> <span data-i18n="chk_cad_bg">Plano fondo CAD</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-dims" /> <span data-i18n="chk_dims">Cotas y holguras</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> <span data-i18n="chk_axles">Ruedas y kingpin</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> <span data-i18n="chk_grid">Cuadrícula métrica</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
                 </div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="3">◀ Maniobra</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="5">5. Análisis ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="3" data-i18n="btn_prev_maneuver">◀ Maniobra</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="5" data-i18n="btn_next_analysis">5. Análisis ▶</button>
             </div>
           </div>
 
@@ -544,28 +544,28 @@ ${cssContent}
           <div class="stage-section-block" id="stage-block-5" style="display:none;">
             <!-- SECCIÓN D2: MARGEN Y OBSTÁCULOS -->
             <details class="panel-section" open>
-              <summary><h2>E. Margen y obstáculos viarios</h2></summary>
+              <summary><h2 data-i18n="section_d_title">E. Margen y obstáculos viarios</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Margen de seguridad y obstáculos</div>
+                <div class="subtitle-divider" data-i18n="sub_safety_and_obs">Margen de seguridad y obstáculos</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-safety-margin">Margen lateral d<sub>seg</sub> (m)</label>
+                    <label class="form-label" for="inp-safety-margin" data-i18n="lbl_safety_margin">Margen lateral d<sub>seg</sub> (m)</label>
                     <input type="number" id="inp-safety-margin" value="0.30" step="0.05" min="0.0" max="2.0" />
                   </div>
                   <div style="display:flex;align-items:flex-end;">
-                    <button type="button" id="btn-add-obstacle" class="btn btn-outline btn-block" style="margin:0;">+ Añadir obstáculo</button>
+                    <button type="button" id="btn-add-obstacle" class="btn btn-outline btn-block" style="margin:0;" data-i18n="btn_add_obstacle">+ Añadir obstáculo</button>
                   </div>
                 </div>
-                <div style="font-size:10.5px;color:#94a3b8;margin-bottom:5px;">
-                  💡 En la vista 2D puede mover un obstáculo manteniendo pulsado <strong>Shift + arrastrar</strong>.
+                <div style="font-size:10.5px;color:#94a3b8;margin-bottom:5px;" data-i18n="obs_hint">
+                  💡 En la vista 2D puede mover un obstáculo manteniendo pulsado Shift + arrastrar.
                 </div>
                 <div id="obstacles-list" class="obstacle-list"></div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="4">◀ Simulación</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="6">6. Exportar ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="4" data-i18n="btn_prev_sim">◀ Simulación</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="6" data-i18n="btn_next_export">6. Exportar ▶</button>
             </div>
           </div>
 
@@ -573,7 +573,7 @@ ${cssContent}
           <div class="stage-section-block" id="stage-block-6" style="display:none;">
             <!-- SECCIÓN E: INFORMES Y EXPORTACIÓN -->
             <details class="panel-section" open>
-              <summary><h2>F. Informes técnicos y exportación CAD</h2></summary>
+              <summary><h2 data-i18n="section_e_title">F. Informes técnicos y exportación CAD</h2></summary>
               <div class="section-body">
                 <div class="subsection-title" style="margin-top:0;" data-i18n="diligence_section_title">Diligencia técnica del proyecto</div>
                 <div class="form-group">
@@ -595,27 +595,27 @@ ${cssContent}
                   <input type="text" id="inp-diligence-organization" placeholder="Empresa, consultora u organismo" />
                 </div>
 
-                <button type="button" id="btn-export-report-pdf" class="btn btn-primary btn-block">
-                  📄 1. Generar Informe Técnico PDF Estructurado
+                <button type="button" id="btn-export-report-pdf" class="btn btn-primary btn-block" data-i18n="btn_export_pdf">
+                  📄 1. Generar informe técnico PDF estructurado
                 </button>
-                <button type="button" id="btn-export-snapshot" class="btn btn-outline btn-block">
-                  🖼️ 2. Exportación Gráfica del Visor (PDF / PNG)
+                <button type="button" id="btn-export-snapshot" class="btn btn-outline btn-block" data-i18n="btn_export_snapshot">
+                  🖼️ 2. Exportación gráfica del visor (PDF / PNG)
                 </button>
                 <div class="form-row" style="margin-top:4px;">
-                  <button type="button" id="btn-export-dxf" class="btn btn-outline btn-sm">📐 Descargar DXF (CAD)</button>
-                  <button type="button" id="btn-export-svg" class="btn btn-outline btn-sm">📏 Descargar SVG Escala</button>
+                  <button type="button" id="btn-export-dxf" class="btn btn-outline btn-sm" data-i18n="btn_export_dxf">📐 Descargar DXF (CAD)</button>
+                  <button type="button" id="btn-export-svg" class="btn btn-outline btn-sm" data-i18n="btn_export_svg">📏 Descargar SVG a escala</button>
                 </div>
                 <div class="form-row" style="margin-top:6px;">
-                  <button type="button" id="btn-export-session" class="btn btn-outline btn-sm">💾 Guardar proyecto</button>
-                  <button type="button" id="btn-import-session" class="btn btn-outline btn-sm">📂 Cargar proyecto</button>
+                  <button type="button" id="btn-export-session" class="btn btn-outline btn-sm" data-i18n="btn_export_session">💾 Guardar proyecto</button>
+                  <button type="button" id="btn-import-session" class="btn btn-outline btn-sm" data-i18n="btn_import_session">📂 Cargar proyecto</button>
                   <input type="file" id="inp-session-file" accept=".json,.turnsim.json" style="display:none;" />
                 </div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="5">◀ Análisis</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4">✓ Volver al Visor</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="5" data-i18n="btn_prev_analysis">◀ Análisis</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4" data-i18n="btn_back_viewer">✓ Volver al visor</button>
             </div>
           </div>
         </div>
@@ -626,9 +626,9 @@ ${cssContent}
         <!-- HUD SUPERIOR FLOTANTE DE VISTAS (EN CABECERA DEL VISOR) -->
         <div class="floating-view-hud">
           <div class="view-mode-tabs">
-            <button type="button" class="view-mode-btn active" data-mode="2d">Planta 2D</button>
-            <button type="button" class="view-mode-btn" data-mode="3d">Visor 3D</button>
-            <button type="button" class="view-mode-btn" data-mode="split">Dividida 2D+3D</button>
+            <button type="button" class="view-mode-btn active" data-mode="2d" data-i18n="btn_view_2d">Planta 2D</button>
+            <button type="button" class="view-mode-btn" data-mode="3d" data-i18n="btn_view_3d">Visor 3D</button>
+            <button type="button" class="view-mode-btn" data-mode="split" data-i18n="btn_view_split">Dividida 2D+3D</button>
           </div>
         </div>
 
@@ -642,23 +642,23 @@ ${cssContent}
 
           <!-- Panel 2D (Planta técnica principal) -->
           <div id="pane-2d" class="viewport-pane">
-            <div class="pane-badge">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>
+            <div class="pane-badge" data-i18n="badge_pane_2d">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>
             <div class="pane-toolbar">
-              <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)">✏️ Trazar/Editar ruta</button>
+              <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)" data-i18n="btn_draw_route">✏️ Trazar/Editar ruta</button>
               <button type="button" id="btn-toggle-draw-dir" class="btn btn-sm btn-outline" style="display:none;background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Alternar sentido de trazado desde el último vértice (Atajo: tecla R)">▶ Avance (D)</button>
               <button type="button" id="btn-toggle-spline-mode" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);font-size:11px;color:#38bdf8;border-color:#0284c7;" title="Alternar entre Spline CAD continua (sin quiebros en vértices) y Polilínea tradicional con acuerdos fijos">⚡ Spline CAD</button>
               <button type="button" id="btn-clear-path" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
-              <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)">📏 Medir distancia</button>
+              <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
               <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
               <span id="measure-result-pill" class="badge" style="display:none;background:rgba(14,165,233,0.18);color:#38bdf8;border:1px solid #0284c7;font-family:monospace;font-size:11px;padding:3px 9px;border-radius:4px;align-self:center;"></span>
-              <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);">⊡ Encuadrar 2D</button>
+              <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
             </div>
 
             <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
             <div class="basemap-dock" aria-label="Control de mapas base">
-              <span class="basemap-dock-label">Mapas base</span>
+              <span class="basemap-dock-label" data-i18n="lbl_basemaps_dock">Mapas base</span>
               <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
-                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor">🛰️ PNOA</button>
+                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
                 <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
               </div>
               <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
@@ -677,19 +677,19 @@ ${cssContent}
 
           <!-- Panel 3D (Three.js complementario) -->
           <div id="pane-3d" class="viewport-pane">
-            <div class="pane-badge">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
+            <div class="pane-badge" data-i18n="badge_pane_3d">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
             <div class="pane-toolbar" style="right:14px;">
-              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación">🎥 Seguir vehículo</button>
-              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D">📐 Isométrica</button>
-              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D">🛰️ Cenital</button>
-              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);">⊡ Encuadrar 3D</button>
+              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación" data-i18n="btn_follow_3d">🎥 Seguir vehículo</button>
+              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
+              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
+              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>
           </div>
 
           <!-- Leyenda interactiva superpuesta en el visor -->
           <details class="viewport-legend">
-            <summary>📋 Leyenda de líneas y barrido</summary>
+            <summary data-i18n="legend_title">📋 Leyenda de líneas y barrido</summary>
             <div class="legend-body">
               <div class="legend-section-title">Áreas y contornos de barrido</div>
               <div class="legend-item">
@@ -767,8 +767,8 @@ ${cssContent}
 
         <!-- CÁPSULA FLOTANTE DE SIMULACIÓN Y TELEMETRÍA (BARRA INFERIOR) -->
         <footer class="bottom-timeline-bar simulation-capsule">
-          <button type="button" id="btn-play-toggle" class="btn btn-primary btn-sm btn-play-capsule">▶ Reproducir</button>
-          <button type="button" id="btn-play-reset" class="btn btn-outline btn-sm">⏮ Inicio</button>
+          <button type="button" id="btn-play-toggle" class="btn btn-primary btn-sm btn-play-capsule" data-i18n="btn_play">▶ Reproducir</button>
+          <button type="button" id="btn-play-reset" class="btn btn-outline btn-sm" data-i18n="btn_reset_timeline">⏮ Inicio</button>
           <button type="button" id="btn-toggle-curves" class="btn btn-outline btn-sm" title="Mostrar u ocultar curvas de telemetría a lo largo del recorrido (PK)" data-i18n="btn_toggle_curves">📈 Curvas de telemetría</button>
           <select id="sel-play-speed" style="width:74px;" title="Velocidad de reproducción">
             <option value="0.5">0.5x</option>
@@ -776,10 +776,14 @@ ${cssContent}
             <option value="2">2.0x</option>
             <option value="4">4.0x</option>
           </select>
-          <input type="range" id="slider-timeline" class="timeline-slider capsule-track" min="0" max="100" value="0" />
+          <div class="capsule-slider-wrap">
+            <input type="range" id="slider-timeline" class="timeline-slider capsule-track" min="0" max="100" value="0" />
+            <div id="timeline-interference-markers" class="timeline-interference-markers" aria-label="Marcadores de interferencias"></div>
+          </div>
           <div id="timeline-readout" class="timeline-readout-capsule">
             PK 0.00 m
           </div>
+          <span id="timeline-live-alert" class="timeline-live-alert" style="display:none;"></span>
 
           <!-- Microindicadores de telemetría en vivo -->
           <div class="capsule-kpis">
@@ -994,7 +998,7 @@ ${cssContent}
       </ul>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">3. Envolventes de barrido (Swept Path Envelopes) y margen de seguridad</h3>
-      <p>La envolvente física de barrido representa la proyección horizontal del área total barrida por las carrocerías de la cabeza tractora y el semirremolque durante la maniobra. Adicionalmente, TurnSim calcula un <em>margen de seguridad</em> paramétrico (por defecto 0,30 m), generando un pasillo de gálibo holgado recomendado en el diseño de accesos viarios, plataformas logísticas y curvas cerradas.</p>
+      <p>La envolvente física de barrido representa la proyección horizontal del área total barrida por las carrocerías de la cabeza tractora y el semirremolque durante la maniobra. Adicionalmente, TurnSim calcula un margen de seguridad paramétrico (por defecto 0,30 m), generando un pasillo de gálibo holgado recomendado en el diseño de accesos viarios, plataformas logísticas y curvas cerradas.</p>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">4. Especificación técnica y catálogo de capas CAD DXF</h3>
       <p>El importador CAD reconoce entidades en archivos DXF (versiones R12 a R2018) y clasifica automáticamente las capas:</p>

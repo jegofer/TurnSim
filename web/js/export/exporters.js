@@ -15,6 +15,25 @@ function escapeHTML(str) {
     .replace(/'/g, "&#39;");
 }
 
+function fmtNumEs(val, decimals = 2, lang = "es") {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "—";
+  const str = decimals === null ? String(num) : num.toFixed(decimals);
+  return lang === "en" ? str : str.replace(".", ",");
+}
+
+function translateReportStatus(status, fallbackLabel, lang = "es") {
+  if (lang !== "en") return fallbackLabel || status || "—";
+  const enMap = {
+    CLEAR: "CLEAR (SAFE CLEARANCE)",
+    MARGIN_VIOLATION: "WARNING: SAFETY MARGIN VIOLATION",
+    RESTRICTED_INVASION: "INVASION: RESTRICTED / PEDESTRIAN AREA",
+    COLLISION: "GEOMETRIC COLLISION DETECTED",
+    NOT_EVALUABLE: "NOT EVALUABLE (KINEMATIC LIMIT EXCEEDED)"
+  };
+  return enMap[status] || fallbackLabel || status || "—";
+}
+
 /**
  * Calcula la caja envolvente (bounding box) estricta de la trayectoria de barrido
  * (envolvente, contornos, poligonales de vehículos y trazas) con un margen en metros.
@@ -747,9 +766,11 @@ export function openStructuredTechnicalReport({
   layerVisibility,
   cadBackgroundEntities = [],
   referenceAxes = [],
-  diligence = {}
+  diligence = {},
+  lang = "es"
 }) {
-  const nowStr = new Date().toLocaleString("es-ES", {
+  const isEn = lang === "en";
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES", {
     dateStyle: "long",
     timeStyle: "short"
   });
@@ -775,25 +796,27 @@ export function openStructuredTechnicalReport({
 
   const segmentsRows = (maneuver.segments || [])
     .map((seg, idx) => {
-      const dirLabel = seg.direction === -1 ? "Marcha atrás (Retroceso)" : "Avance (Directo)";
+      const dirLabel = seg.direction === -1
+        ? (isEn ? "Reverse" : "Marcha atrás (Retroceso)")
+        : (isEn ? "Forward (Direct)" : "Avance (Directo)");
       if (seg.type === "straight") {
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Recta</td>
+          <td>${isEn ? "Straight" : "Recta"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${Number(seg.length).toFixed(2)} m</td>
-          <td>&kappa; = 0,000 m<sup>-1</sup> (&delta; = 0,0°)</td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(seg.length, 2, lang)} m</td>
+          <td>&kappa; = ${fmtNumEs(0, 3, lang)} m<sup>-1</sup> (&delta; = ${fmtNumEs(0, 1, lang)}°)</td>
         </tr>`;
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
-        const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)} m` : "—";
+        const rMinStr = Number.isFinite(seg.minRadius) ? `${fmtNumEs(seg.minRadius, 2, lang)} m` : "—";
         const splLen = Number(seg.length ?? seg.totalLength ?? 0);
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Spline CAD continua (PCHIP)</td>
+          <td>${isEn ? "Continuous CAD spline (PCHIP)" : "Spline CAD continua (PCHIP)"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${splLen.toFixed(2)} m (${nPts} waypoints)</td>
-          <td>R<sub>mín</sub> = ${rMinStr}</td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(splLen, 2, lang)} m (${nPts} waypoints)</td>
+          <td>R<sub>${isEn ? "min" : "mín"}</sub> = ${rMinStr}</td>
         </tr>`;
       } else if (seg.type === "clothoid") {
         const lenC = Number(seg.length || 0);
@@ -801,22 +824,22 @@ export function openStructuredTechnicalReport({
         const k1 = Number(seg.kEnd || 0);
         const dK = Math.abs(k1 - k0);
         const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
-        const aStr = Number.isFinite(paramA) ? ` &bull; A = ${paramA.toFixed(2)} m` : "";
+        const aStr = Number.isFinite(paramA) ? ` &bull; A = ${fmtNumEs(paramA, 2, lang)} m` : "";
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Clotoide (Transición Euler)</td>
+          <td>${isEn ? "Clothoid (Euler transition)" : "Clotoide (Transición Euler)"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${lenC.toFixed(2)} m${aStr}</td>
-          <td>&kappa;<sub>0</sub> = ${k0.toFixed(4)} &rarr; &kappa;<sub>1</sub> = ${k1.toFixed(4)} m<sup>-1</sup></td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(lenC, 2, lang)} m${aStr}</td>
+          <td>&kappa;<sub>0</sub> = ${fmtNumEs(k0, 4, lang)} &rarr; &kappa;<sub>1</sub> = ${fmtNumEs(k1, 4, lang)} m<sup>-1</sup></td>
         </tr>`;
       } else {
-        const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
+        const turnDir = seg.angle >= 0 ? (isEn ? "Left (+)" : "Izquierda (+)") : (isEn ? "Right (-)" : "Derecha (-)");
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Curva circular (${turnDir})</td>
+          <td>${isEn ? "Circular curve" : "Curva circular"} (${turnDir})</td>
           <td>${dirLabel}</td>
-          <td>Radio R<sub>ref</sub> = ${Number(seg.radius).toFixed(2)} m &bull; Ángulo &Delta;&theta; = ${Number(seg.angle).toFixed(1)}°</td>
-          <td>&kappa; = ${(1 / seg.radius).toFixed(4)} m<sup>-1</sup></td>
+          <td>${isEn ? "Radius" : "Radio"} R<sub>ref</sub> = ${fmtNumEs(seg.radius, 2, lang)} m &bull; ${isEn ? "Angle" : "Ángulo"} &Delta;&theta; = ${fmtNumEs(seg.angle, 1, lang)}°</td>
+          <td>&kappa; = ${fmtNumEs(1 / seg.radius, 4, lang)} m<sup>-1</sup></td>
         </tr>`;
       }
     })
@@ -828,21 +851,48 @@ export function openStructuredTechnicalReport({
           .map(
             (r) => `<tr>
               <td><strong>${escapeHTML(r.name)}</strong><br><small>${escapeHTML(r.type)}</small></td>
-              <td><span class="status-pill status-${escapeHTML(r.status)}">${escapeHTML(r.statusLabel)}</span></td>
-              <td>${r.minDistanceM !== null ? `${r.minDistanceM.toFixed(3)} m` : "N/E"}</td>
-              <td>PK ${r.distAlongPathM.toFixed(2)} m (${escapeHTML(r.part || "—")})</td>
+              <td><span class="status-pill status-${escapeHTML(r.status)}">${escapeHTML(translateReportStatus(r.status, r.statusLabel, lang))}</span></td>
+              <td>${r.minDistanceM !== null ? `${fmtNumEs(r.minDistanceM, 3, lang)} m` : "N/E"}</td>
+              <td>PK ${fmtNumEs(r.distAlongPathM, 2, lang)} m (${escapeHTML(r.part || "—")})</td>
             </tr>`
           )
           .join("")
-      : `<tr><td colspan="4">No se han definido obstáculos activos en este escenario.</td></tr>`;
+      : `<tr><td colspan="4">${isEn ? "No active obstacles defined in this scenario." : "No se han definido obstáculos activos en este escenario."}</td></tr>`;
 
   const safeProjectName = escapeHTML(projectName);
   const safeScenarioName = escapeHTML(scenarioName);
-  const dots = "...................................................";
-  const safeAuthor = escapeHTML((diligence?.author || "").trim()) || dots;
-  const safeCollegiate = escapeHTML((diligence?.collegiate || "").trim()) || dots;
-  const safeOrganization = escapeHTML((diligence?.organization || "").trim()) || dots;
-  const safeDiligenceDate = escapeHTML((diligence?.date || "").trim());
+  const rawAuthor = (diligence?.author || "").trim();
+  const rawCollegiate = (diligence?.collegiate || "").trim();
+  const rawOrganization = (diligence?.organization || "").trim();
+  const rawDiligenceDate = (diligence?.date || "").trim();
+  const safeAuthor = escapeHTML(rawAuthor);
+  const safeCollegiate = escapeHTML(rawCollegiate);
+  const safeOrganization = escapeHTML(rawOrganization);
+  const safeDiligenceDate = escapeHTML(rawDiligenceDate);
+
+  const diligenceLinesHtml = [
+    safeAuthor ? `<strong>${isEn ? "Study author:" : "Autor del estudio:"}</strong> ${safeAuthor}` : "",
+    safeCollegiate ? `<strong>${isEn ? "Registration no.:" : "Colegiado n.º:"}</strong> ${safeCollegiate}` : "",
+    safeOrganization ? `<strong>${isEn ? "Organization / consultancy:" : "Organismo o consultora:"}</strong> ${safeOrganization}` : ""
+  ].filter(Boolean);
+  const hasDiligenceTech = diligenceLinesHtml.length > 0;
+  const hasSignatureBlock = Boolean(safeDiligenceDate || safeAuthor);
+  const diligenceSectionHtml = (hasDiligenceTech || hasSignatureBlock)
+    ? `<div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
+    ${hasDiligenceTech
+      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
+      <strong>${isEn ? "Project technical sign-off:" : "Diligencia técnica del proyecto:"}</strong><br>
+      ${diligenceLinesHtml.join("<br>\n      ")}
+    </div>`
+      : "<div></div>"}
+    ${hasSignatureBlock
+      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
+      <strong>${isEn ? "Conformity date and signature:" : "Firma y fecha de conformidad:"}</strong>${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : "<br>"}<br><br>
+      ${safeAuthor ? `<span>${isEn ? "Signed:" : "Fdo.:"} ${safeAuthor}</span>` : ""}
+    </div>`
+      : "<div></div>"}
+  </div>`
+    : "";
 
   const mdContent = generateMarkdownTechnicalReport({
     projectName,
@@ -852,16 +902,17 @@ export function openStructuredTechnicalReport({
     simResult,
     interferenceReport,
     obstacles,
-    diligence
+    diligence,
+    lang
   });
 
   const reportHtml = `<!DOCTYPE html>
-<html lang="es">
+<html lang="${isEn ? "en" : "es"}">
 <head>
   <meta charset="UTF-8">
-  <title>Informe Técnico de Simulación de Barrido - ${safeProjectName}</title>
+  <title>${isEn ? "Swept Path Simulation Technical Report" : "Informe Técnico de Simulación de Barrido"} - ${safeProjectName}</title>
   <style>
-    @page { size: A4 portrait; margin: 14mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -1008,216 +1059,253 @@ export function openStructuredTechnicalReport({
       page-break-inside: avoid;
       margin-top: 10px;
     }
+    .print-page-frame {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0;
+      font-size: inherit;
+    }
+    .print-page-frame > thead > tr > td,
+    .print-page-frame > tbody > tr > td,
+    .print-page-frame > tfoot > tr > td {
+      border: none;
+      padding: 0;
+      vertical-align: top;
+    }
+    .print-header-space,
+    .print-footer-space {
+      display: none;
+    }
     @media print {
       .no-print-bar { display: none !important; }
-      body { padding: 0; }
+      body { padding: 0 14mm; }
+      .print-header-space { display: block; height: 14mm; }
+      .print-footer-space { display: block; height: 14mm; }
+      h2 { break-after: avoid; page-break-after: avoid; }
     }
   </style>
 </head>
 <body>
   <div class="no-print-bar">
-    <div><strong>Vista previa de Informe Técnico Estructurado (PDF)</strong> — Verifique el documento y pulse «Imprimir / Guardar como PDF».</div>
+    <div><strong>${isEn ? "Structured Technical Report Preview (PDF)" : "Vista previa del informe técnico estructurado (PDF)"}</strong> — ${isEn ? "Review the document and click «Print / Save as PDF»." : "Verifique el documento y pulse «Imprimir / Guardar como PDF»."}</div>
     <div>
-      <button onclick="window.print()">Imprimir / Guardar PDF</button>
-      <button onclick="downloadMdReport()" style="background:#059669;">Descargar Markdown (.md)</button>
-      <button onclick="window.close()" style="background:#475569;">Cerrar ventana</button>
+      <button onclick="window.print()">${isEn ? "Print / Save PDF" : "Imprimir / Guardar PDF"}</button>
+      <button onclick="downloadMdReport()" style="background:#059669;">${isEn ? "Download Markdown (.md)" : "Descargar Markdown (.md)"}</button>
+      <button onclick="closeReportPreview()" style="background:#475569;">${isEn ? "Close window" : "Cerrar ventana"}</button>
     </div>
   </div>
 
+  <table class="print-page-frame">
+    <thead><tr><td><div class="print-header-space"></div></td></tr></thead>
+    <tfoot><tr><td><div class="print-footer-space"></div></td></tr></tfoot>
+    <tbody><tr><td>
+
   <header>
     <div>
-      <h1>INFORME TÉCNICO DE SIMULACIÓN DE TRAYECTORIA DE BARRIDO</h1>
-      <div><strong>Proyecto:</strong> ${safeProjectName} &bull; <strong>Escenario:</strong> ${safeScenarioName}</div>
+      <h1>${isEn ? "SWEPT PATH SIMULATION TECHNICAL REPORT" : "INFORME TÉCNICO DE SIMULACIÓN DE TRAYECTORIA DE BARRIDO"}</h1>
+      <div><strong>${isEn ? "Project:" : "Proyecto:"}</strong> ${safeProjectName} &bull; <strong>${isEn ? "Scenario:" : "Escenario:"}</strong> ${safeScenarioName}</div>
     </div>
     <div style="text-align:right; font-size:11px;">
-      <div><strong>Fecha:</strong> ${nowStr}</div>
-      <div><strong>Motor cinemático:</strong> Tractriz diferencial RK4</div>
+      <div><strong>${isEn ? "Date:" : "Fecha:"}</strong> ${nowStr}</div>
+      <div><strong>${isEn ? "Kinematic engine:" : "Motor cinemático:"}</strong> ${isEn ? "RK4 differential tractrix" : "Tractriz diferencial RK4"}</div>
+      <div><strong>${isEn ? "Generated with:" : "Generado con:"}</strong> TurnSim (OSPA)</div>
     </div>
   </header>
 
-  <h2>1. Vehículo de diseño y trazabilidad de parámetros</h2>
+  <h2>${isEn ? "1. Design vehicle and parameter traceability" : "1. Vehículo de diseño y trazabilidad de parámetros"}</h2>
   <p style="margin:4px 0 8px 0;">
-    <strong>Conjunto seleccionado:</strong> ${vehicle.name} (${vehicle.modelVariant || ""})
+    <strong>${isEn ? "Selected combination:" : "Conjunto seleccionado:"}</strong> ${vehicle.name} (${vehicle.modelVariant || ""})
     &nbsp;<span class="badge-verified">${vehicle.verificationBadge}</span>
   </p>
   <div class="grid-2">
     <table>
-      <thead><tr><th colspan="2">Cabeza tractora (${vehicle.manufacturer})</th></tr></thead>
+      <thead><tr><th colspan="2">${isEn ? "Tractor unit" : "Cabeza tractora"} (${vehicle.manufacturer})</th></tr></thead>
       <tbody>
-        <tr><td>Distancia entre ejes (Batalla L<sub>wb</sub>)</td><td>${vehicle.tractor.wheelbase.toFixed(3)} m</td></tr>
-        <tr><td>Voladizo delantero (L<sub>fo</sub>) / trasero (L<sub>ro</sub>)</td><td>${vehicle.tractor.frontOverhang.toFixed(3)} m / ${vehicle.tractor.rearOverhang.toFixed(3)} m</td></tr>
-        <tr><td>Longitud tractora sola / Anchura (W)</td><td>${metrics.tractorLength.toFixed(3)} m / ${vehicle.tractor.width.toFixed(3)} m</td></tr>
-        <tr><td>Avance quinta rueda (h delante eje motriz)</td><td>${vehicle.tractor.hitchOffset >= 0 ? "+" : ""}${vehicle.tractor.hitchOffset.toFixed(3)} m</td></tr>
-        <tr><td>Radio mín. eje ref. (R<sub>ref</sub>) / Rueda (R<sub>rueda,ext</sub>) / Pared (R<sub>barrido,ext</sub>)</td><td>${metrics.minRefRadius.toFixed(2)} m / ${metrics.minKerbTurningRadius.toFixed(2)} m / ${metrics.minWallTurningRadius.toFixed(2)} m</td></tr>
+        <tr><td>${isEn ? "Wheelbase (L<sub>wb</sub>)" : "Distancia entre ejes (Batalla L<sub>wb</sub>)"}</td><td>${fmtNumEs(vehicle.tractor.wheelbase, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Front (L<sub>fo</sub>) / rear (L<sub>ro</sub>) overhang" : "Voladizo delantero (L<sub>fo</sub>) / trasero (L<sub>ro</sub>)"}</td><td>${fmtNumEs(vehicle.tractor.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle.tractor.rearOverhang, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Tractor length / Width (W)" : "Longitud tractora sola / Anchura (W)"}</td><td>${fmtNumEs(metrics.tractorLength, 3, lang)} m / ${fmtNumEs(vehicle.tractor.width, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Fifth wheel offset (h ahead of drive axle)" : "Avance quinta rueda (h delante eje motriz)"}</td><td>${vehicle.tractor.hitchOffset >= 0 ? "+" : ""}${fmtNumEs(vehicle.tractor.hitchOffset, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Min. ref. / kerb / wall radius (R<sub>ref</sub> / R<sub>kerb</sub> / R<sub>wall</sub>)" : "Radio mín. eje ref. (R<sub>ref</sub>) / Rueda (R<sub>rueda,ext</sub>) / Pared (R<sub>barrido,ext</sub>)"}</td><td>${fmtNumEs(metrics.minRefRadius, 2, lang)} m / ${fmtNumEs(metrics.minKerbTurningRadius, 2, lang)} m / ${fmtNumEs(metrics.minWallTurningRadius, 2, lang)} m</td></tr>
       </tbody>
     </table>
     <table>
-      <thead><tr><th colspan="2">${vehicle?.trailer ? "Semirremolque / Remolques y conjunto acoplado" : "Configuración del conjunto (Vehículo rígido)"}</th></tr></thead>
+      <thead><tr><th colspan="2">${vehicle?.trailer ? (isEn ? "Semi-trailer / Trailers and coupled unit" : "Semirremolque / Remolques y conjunto acoplado") : (isEn ? "Vehicle configuration (Rigid unit)" : "Configuración del conjunto (Vehículo rígido)")}</th></tr></thead>
       <tbody>
         ${vehicle?.trailer ? `
           ${(Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0 ? vehicle.trailers : [vehicle.trailer]).map((trDef, idx, arr) => `
-            <tr><td>${arr.length > 1 ? `Cuerpo remolcado ${idx + 1} — Batalla (L<sub>t,${idx + 1}</sub>)` : "Distancia kingpin a centro trídem (L<sub>t</sub>)"}</td><td>${Number(trDef.wheelbase || 0).toFixed(3)} m (${trDef.axleCount || 1} ejes${trDef.axleSpacing ? `, sep. ${trDef.axleSpacing.toFixed(2)} m` : ""})</td></tr>
-            <tr><td>${arr.length > 1 ? `Cuerpo ${idx + 1} — ` : ""}Voladizo delantero / trasero</td><td>${Number(trDef.frontOverhang || 0).toFixed(3)} m / ${Number(trDef.rearOverhang || 0).toFixed(3)} m</td></tr>
+            <tr><td>${arr.length > 1 ? `${isEn ? "Towed unit" : "Cuerpo remolcado"} ${idx + 1} — ${isEn ? "Wheelbase" : "Batalla"} (L<sub>t,${idx + 1}</sub>)` : (isEn ? "Kingpin to bogie center (L<sub>t</sub>)" : "Distancia kingpin a centro trídem (L<sub>t</sub>)")}</td><td>${fmtNumEs(trDef.wheelbase || 0, 3, lang)} m (${trDef.axleCount || 1} ${isEn ? "axles" : "ejes"}${trDef.axleSpacing ? `, ${isEn ? "sp." : "sep."} ${fmtNumEs(trDef.axleSpacing, 2, lang)} m` : ""})</td></tr>
+            <tr><td>${arr.length > 1 ? `${isEn ? "Unit" : "Cuerpo"} ${idx + 1} — ` : ""}${isEn ? "Front / rear overhang" : "Voladizo delantero / trasero"}</td><td>${fmtNumEs(trDef.frontOverhang || 0, 3, lang)} m / ${fmtNumEs(trDef.rearOverhang || 0, 3, lang)} m</td></tr>
           `).join("")}
-          <tr><td>Longitud remolque(s) / Anchura (W<sub>t</sub>)</td><td>${metrics.trailerLength.toFixed(3)} m / ${vehicle.trailer.width.toFixed(3)} m</td></tr>
-          <tr><td><strong>Longitud total del conjunto acoplado (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
-          <tr><td>Distancia kingpin a trasera / Radio barrido frontal</td><td>${metrics.kingpinToRear.toFixed(3)} m / ${metrics.frontSwingRadius.toFixed(3)} m</td></tr>
+          <tr><td>${isEn ? "Trailer(s) length / Width (W<sub>t</sub>)" : "Longitud remolque(s) / Anchura (W<sub>t</sub>)"}</td><td>${fmtNumEs(metrics.trailerLength, 3, lang)} m / ${fmtNumEs(vehicle.trailer.width, 3, lang)} m</td></tr>
+          <tr><td><strong>${isEn ? "Total coupled length (L<sub>total</sub>)" : "Longitud total del conjunto acoplado (L<sub>total</sub>)"}</strong></td><td><strong>${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m</strong></td></tr>
+          <tr><td>${isEn ? "Kingpin to rear / Front swing radius" : "Distancia kingpin a trasera / Radio barrido frontal"}</td><td>${fmtNumEs(metrics.kingpinToRear, 3, lang)} m / ${fmtNumEs(metrics.frontSwingRadius, 3, lang)} m</td></tr>
         ` : `
-          <tr><td>Tipo de carrocería</td><td>Vehículo rígido de cuerpo único (sin remolque articulado)</td></tr>
-          <tr><td><strong>Longitud total del vehículo (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
+          <tr><td>${isEn ? "Body type" : "Tipo de carrocería"}</td><td>${isEn ? "Single-body rigid vehicle (no articulated trailer)" : "Vehículo rígido de cuerpo único (sin remolque articulado)"}</td></tr>
+          <tr><td><strong>${isEn ? "Total vehicle length (L<sub>total</sub>)" : "Longitud total del vehículo (L<sub>total</sub>)"}</strong></td><td><strong>${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m</strong></td></tr>
         `}
       </tbody>
     </table>
   </div>
   <div style="font-size:10.5px; color:#334155; margin-bottom:8px;">
-    <strong>Fuentes técnicas y nivel de confianza:</strong> ${(vehicle.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : "Catálogo interno")}.
+    <strong>${isEn ? "Technical sources and confidence level:" : "Fuentes técnicas y nivel de confianza:"}</strong> ${(vehicle.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : (isEn ? "Internal catalog" : "Catálogo interno"))}.
     <em>${(vehicle.traceability && vehicle.traceability.confidence) || ""}</em>
   </div>
 
-  <h2>2. Definición de la maniobra y parámetros numéricos de cálculo</h2>
+  <h2>${isEn ? "2. Maneuver definition and numerical calculation parameters" : "2. Definición de la maniobra y parámetros numéricos de cálculo"}</h2>
   <table>
     <thead>
-      <tr><th>Tramo</th><th>Tipo de alineación</th><th>Sentido de marcha</th><th>Geometría del tramo</th><th>Curvatura de referencia</th></tr>
+      <tr><th>${isEn ? "Segment" : "Tramo"}</th><th>${isEn ? "Alignment type" : "Tipo de alineación"}</th><th>${isEn ? "Direction" : "Sentido de marcha"}</th><th>${isEn ? "Segment geometry" : "Geometría del tramo"}</th><th>${isEn ? "Reference curvature" : "Curvatura de referencia"}</th></tr>
     </thead>
     <tbody>${segmentsRows}</tbody>
   </table>
   <table>
     <thead>
       <tr>
-        <th>Posición inicial (X<sub>0</sub>, Y<sub>0</sub>, &theta;<sub>0</sub>)</th>
-        <th>Recorrido total eje ref.</th>
-        <th>Discretización (&Delta;s / &Delta;&theta;)</th>
-        <th>Error cordal estimado</th>
-        <th>Ángulo dirección máx. (&delta;<sub>máx</sub>)</th>
-        <th>Ángulo articulación máx. (&gamma;<sub>máx</sub>)</th>
-        <th>Anchura máx. barrida</th>
+        <th>${isEn ? "Initial pose" : "Posición inicial"} (X<sub>0</sub>, Y<sub>0</sub>, &theta;<sub>0</sub>)</th>
+        <th>${isEn ? "Total ref. axle path" : "Recorrido total eje ref."}</th>
+        <th>${isEn ? "Discretization" : "Discretización"} (&Delta;s / &Delta;&theta;)</th>
+        <th>${isEn ? "Est. chordal error" : "Error cordal estimado"}</th>
+        <th>${isEn ? "Max. steering" : "Ángulo dirección máx."} (&delta;<sub>${isEn ? "max" : "máx"}</sub>)</th>
+        <th>${isEn ? "Max. articulation" : "Ángulo articulación máx."} (&gamma;<sub>${isEn ? "max" : "máx"}</sub>)</th>
+        <th>${isEn ? "Max. swept width" : "Anchura máx. barrida"}</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>(${Number(maneuver.startPose?.x || 0).toFixed(2)} m, ${Number(maneuver.startPose?.y || 0).toFixed(2)} m, ${Number(maneuver.startPose?.headingDeg || 0).toFixed(1)}°)</td>
-        <td>${simResult.summary.totalDistanceM.toFixed(2)} m (${simResult.summary.totalStates} estados)</td>
-        <td>${simResult.summary.discretization.straightStepM} m / ${simResult.summary.discretization.arcStepDeg}° (${simResult.summary.discretization.integrationMethod.toUpperCase()})</td>
-        <td>&le; ${(simResult.summary.discretization.estimatedChordalToleranceM * 1000).toFixed(2)} mm</td>
-        <td>${simResult.summary.maxSteerAngleDeg.toFixed(1)}° (lím. ${vehicle.tractor.maxSteerAngleDeg}°)</td>
-        <td>${simResult.summary.maxArticulationAngleDeg.toFixed(1)}° (lím. ${vehicle.limits?.maxArticulationAngleDeg || 85}°)</td>
-        <td><strong>${simResult.summary.maxSweptWidthM.toFixed(2)} m</strong></td>
+        <td>(${fmtNumEs(maneuver.startPose?.x || 0, 2, lang)} m; ${fmtNumEs(maneuver.startPose?.y || 0, 2, lang)} m; ${fmtNumEs(maneuver.startPose?.headingDeg || 0, 1, lang)}°)</td>
+        <td>${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m (${simResult.summary.totalStates} ${isEn ? "states" : "estados"})</td>
+        <td>${fmtNumEs(simResult.summary.discretization.straightStepM, null, lang)} m / ${fmtNumEs(simResult.summary.discretization.arcStepDeg, null, lang)}° (${simResult.summary.discretization.integrationMethod.toUpperCase()})</td>
+        <td>&le; ${fmtNumEs(simResult.summary.discretization.estimatedChordalToleranceM * 1000, 2, lang)} mm</td>
+        <td>${fmtNumEs(simResult.summary.maxSteerAngleDeg, 1, lang)}° (${isEn ? "lim." : "lím."} ${fmtNumEs(vehicle.tractor.maxSteerAngleDeg, null, lang)}°)</td>
+        <td>${fmtNumEs(simResult.summary.maxArticulationAngleDeg, 1, lang)}° (${isEn ? "lim." : "lím."} ${fmtNumEs(vehicle.limits?.maxArticulationAngleDeg || 85, null, lang)}°)</td>
+        <td><strong>${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m</strong></td>
       </tr>
     </tbody>
   </table>
 
-  <h2>3. Planta técnica de la trayectoria, huellas de ruedas y envolvente de barrido</h2>
+  <h2>${isEn ? "3. Technical plan of trajectory, wheel tracks and swept envelope" : "3. Planta técnica de la trayectoria, huellas de ruedas y envolvente de barrido"}</h2>
   <div class="diagram-wrapper">
-    <div class="diagram-overview-inset" title="Plano general de situación (referencia completa)">
-      <div class="overview-label">Situación general</div>
+    <div class="diagram-overview-inset" title="${isEn ? "General location plan (full reference)" : "Plano general de situación (referencia completa)"}">
+      <div class="overview-label">${isEn ? "General plan" : "Situación general"}</div>
       ${overviewSvgDiagram}
     </div>
     <div class="diagram-box">${svgDiagram}</div>
   </div>
   <div style="font-size:10px; color:#475569; display:flex; justify-content:space-between;">
-    <span><strong>Leyenda:</strong> Contorno rojo = Envolvente física barrida &bull; Banda amarilla = Margen de seguridad (${(interferenceReport?.safetyMarginM ?? 0.30).toFixed(2)} m) &bull; Azul = Eje directriz &bull; Verde = Eje motriz ref. &bull; Naranja = Quinta rueda &bull; Morado = Centro trídem semirremolque &bull; Gris discontinuo = Huellas de ruedas.</span>
-    <span>Unidades: metros (SI)</span>
+    <span><strong>${isEn ? "Legend:" : "Leyenda:"}</strong> ${isEn ? `Red outline = Physical swept envelope &bull; Yellow band = Safety margin (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Blue = Front steer axle &bull; Green = Tractor ref. drive axle &bull; Orange = Fifth wheel &bull; Purple = Semi-trailer bogie center &bull; Dashed gray = Wheel tracks.` : `Contorno rojo = Envolvente física barrida &bull; Banda amarilla = Margen de seguridad (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Azul = Eje directriz &bull; Verde = Eje motriz ref. &bull; Naranja = Quinta rueda &bull; Morado = Centro trídem semirremolque &bull; Gris discontinuo = Huellas de ruedas.`}</span>
+    <span>${isEn ? "Units: meters (SI)" : "Unidades: metros (SI)"}</span>
   </div>
 
-  <h2>4. Comprobación de obstáculos, distancias mínimas y dictamen de interferencias</h2>
+  <h2>${isEn ? "4. Obstacle check, minimum clearances and interference verdict" : "4. Comprobación de obstáculos, distancias mínimas y dictamen de interferencias"}</h2>
   <p style="margin:4px 0 6px 0;">
-    <strong>Resultado global de la comprobación:</strong>
+    <strong>${isEn ? "Overall check result:" : "Resultado global de la comprobación:"}</strong>
     <span class="status-pill status-${interferenceReport ? interferenceReport.globalStatus : "CLEAR"}">
-      ${interferenceReport ? interferenceReport.globalStatusLabel : "SIN OBSTÁCULOS DEFINIDOS"}
+      ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "NO OBSTACLES DEFINED" : "SIN OBSTÁCULOS DEFINIDOS")}
     </span>
-    ${interferenceReport && interferenceReport.minClearanceM !== null ? `&nbsp;&bull;&nbsp; <strong>Holgura mínima registrada:</strong> ${interferenceReport.minClearanceM.toFixed(3)} m (Margen configurado: ${interferenceReport.safetyMarginM.toFixed(2)} m)` : ""}
+    ${interferenceReport && interferenceReport.minClearanceM !== null ? `&nbsp;&bull;&nbsp; <strong>${isEn ? "Minimum clearance recorded:" : "Holgura mínima registrada:"}</strong> ${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m (${isEn ? "Configured margin:" : "Margen configurado:"} ${fmtNumEs(interferenceReport.safetyMarginM, 2, lang)} m)` : ""}
   </p>
   <table>
     <thead>
-      <tr><th>Obstáculo / Elemento viario</th><th>Estado de comprobación</th><th>Distancia mínima libre</th><th>Punto crítico de la maniobra</th></tr>
+      <tr><th>${isEn ? "Obstacle / Road element" : "Obstáculo / Elemento viario"}</th><th>${isEn ? "Check status" : "Estado de comprobación"}</th><th>${isEn ? "Minimum clearance" : "Distancia mínima libre"}</th><th>${isEn ? "Critical maneuver point" : "Punto crítico de la maniobra"}</th></tr>
     </thead>
     <tbody>${obstaclesRows}</tbody>
   </table>
 
-  <h2>5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)</h2>
+  <h2>${isEn ? "5. Regulatory compliance justification and verdict (Norma 3.1-IC, Guía de nudos viarios & EU regulations)" : "5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)"}</h2>
   <table>
     <thead>
       <tr>
-        <th>Criterio de evaluación normativa</th>
-        <th>Referencia oficial</th>
-        <th>Valor prescrito o límite</th>
-        <th>Valor obtenido en simulación</th>
-        <th>Dictamen técnico</th>
+        <th>${isEn ? "Regulatory criterion" : "Criterio de evaluación normativa"}</th>
+        <th>${isEn ? "Official reference" : "Referencia oficial"}</th>
+        <th>${isEn ? "Prescribed limit" : "Valor prescrito o límite"}</th>
+        <th>${isEn ? "Simulated value" : "Valor obtenido en simulación"}</th>
+        <th>${isEn ? "Technical verdict" : "Dictamen técnico"}</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td><strong>Vehículo de diseño patrón</strong></td>
+        <td><strong>${isEn ? "Design vehicle pattern" : "Vehículo de diseño patrón"}</strong></td>
         <td>Norma 3.1-IC (Tabla A3.1)</td>
-        <td>Preset reglamentario</td>
+        <td>${isEn ? "Regulatory preset" : "Preset reglamentario"}</td>
         <td>${escapeHTML(compliance.patternCode)}</td>
-        <td><span class="status-pill status-${compliance.isStandardSpain ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.isStandardSpain ? "PATRÓN OFICIAL" : "EQUIVALENTE"}</span></td>
+        <td><span class="status-pill status-${compliance.isStandardSpain ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.isStandardSpain ? (isEn ? "OFFICIAL PATTERN" : "PATRÓN OFICIAL") : (isEn ? "EQUIVALENT" : "EQUIVALENTE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Longitud total del conjunto</strong></td>
+        <td><strong>${isEn ? "Total coupled length" : "Longitud total del conjunto"}</strong></td>
         <td>RD 2822/1998 Anexo IX</td>
-        <td>L &le; ${compliance.maxPermissibleLength.toFixed(2)} m</td>
-        <td>L = ${compliance.totalLength.toFixed(2)} m</td>
-        <td><span class="status-pill status-${compliance.lengthCompliant ? "CLEAR" : "COLLISION"}">${compliance.lengthCompliant ? "CONFORME" : "EXCEDE LÍMITE"}</span></td>
+        <td>L &le; ${fmtNumEs(compliance.maxPermissibleLength, 2, lang)} m</td>
+        <td>L = ${fmtNumEs(compliance.totalLength, 2, lang)} m</td>
+        <td><span class="status-pill status-${compliance.lengthCompliant ? "CLEAR" : "COLLISION"}">${compliance.lengthCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Anchura máxima de carrocería</strong></td>
+        <td><strong>${isEn ? "Maximum body width" : "Anchura máxima de carrocería"}</strong></td>
         <td>RD 2822/1998 Anexo IX</td>
-        <td>W &le; ${compliance.maxPermissibleWidth.toFixed(2)} m</td>
-        <td>W = ${compliance.maxWidth.toFixed(2)} m</td>
-        <td><span class="status-pill status-${compliance.widthCompliant ? "CLEAR" : "COLLISION"}">${compliance.widthCompliant ? "CONFORME" : "EXCEDE LÍMITE"}</span></td>
+        <td>W &le; ${fmtNumEs(compliance.maxPermissibleWidth, 2, lang)} m</td>
+        <td>W = ${fmtNumEs(compliance.maxWidth, 2, lang)} m</td>
+        <td><span class="status-pill status-${compliance.widthCompliant ? "CLEAR" : "COLLISION"}">${compliance.widthCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Radio de giro mín. en eje director delantero</strong></td>
+        <td><strong>${isEn ? "Min. front steer axle radius" : "Radio de giro mín. en eje director delantero"}</strong></td>
         <td>Guía Nudos Viarios (Tabla 2.3-D)</td>
-        <td>R<sub>f,min</sub> &ge; ${compliance.minNormRf.toFixed(2)} m</td>
-        <td>${compliance.hasArcs ? `R<sub>f,mín</sub> = ${compliance.minRfObserved.toFixed(2)} m` : "Alineación recta"}</td>
-        <td><span class="status-pill status-${compliance.radiusCompliant ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.radiusCompliant ? "CONFORME" : "GIRO CERRADO"}</span></td>
+        <td>R<sub>f,${isEn ? "min" : "mín"}</sub> &ge; ${fmtNumEs(compliance.minNormRf, 2, lang)} m</td>
+        <td>${compliance.hasArcs ? `R<sub>f,${isEn ? "min" : "mín"}</sub> = ${fmtNumEs(compliance.minRfObserved, 2, lang)} m` : (isEn ? "Straight alignment" : "Alineación recta")}</td>
+        <td><span class="status-pill status-${compliance.radiusCompliant ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.radiusCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "TIGHT TURN" : "GIRO CERRADO")}</span></td>
       </tr>
       <tr>
-        <td><strong>Resguardo y holgura mínima a obstáculos</strong></td>
+        <td><strong>${isEn ? "Obstacle clearance and safety margin" : "Resguardo y holgura mínima a obstáculos"}</strong></td>
         <td>Instrucción de Carreteras</td>
-        <td>Margen libre &ge; ${(interferenceReport?.safetyMarginM ?? 0.30).toFixed(2)} m</td>
-        <td>d<sub>min</sub> = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${interferenceReport.minClearanceM.toFixed(3)} m` : "Sin obstáculos"}</td>
-        <td><span class="status-pill status-${compliance.clearanceStatus}">${interferenceReport ? interferenceReport.globalStatusLabel : "CONFORME"}</span></td>
+        <td>${isEn ? "Clearance" : "Margen libre"} &ge; ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m</td>
+        <td>d<sub>${isEn ? "min" : "mín"}</sub> = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : (isEn ? "No obstacles" : "Sin obstáculos")}</td>
+        <td><span class="status-pill status-${compliance.clearanceStatus}">${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "COMPLIANT" : "CONFORME")}</span></td>
       </tr>
     </tbody>
   </table>
 
   <div style="margin-top:12px; padding:10px 14px; border:1px solid #0284c7; background:#f0f9ff; border-radius:4px; page-break-inside:avoid;">
-    <div style="font-weight:700; color:#0369a1; font-size:12px; margin-bottom:4px;">Dictamen global del ingeniero proyectista:</div>
+    <div style="font-weight:700; color:#0369a1; font-size:12px; margin-bottom:4px;">${isEn ? "Project engineer overall verdict:" : "Dictamen global del ingeniero proyectista:"}</div>
     <div style="font-size:11px; color:#0f172a;">
       ${compliance.globalCompliant
-        ? "Se certifica que la maniobra analizada RESULTA GEOMÉTRICAMENTE VIABLE Y CONFORME a las especificaciones de diseño geométrico de la Norma 3.1-IC de Trazado de Carreteras y de la Guía de Nudos Viarios (OC 32/2012) del Ministerio de Transportes, respetando los gálibos legales y las holguras de resguardo viario exigibles."
-        : "La maniobra analizada presenta OBSERVACIONES O RESTRICCIONES en radios de curvatura o distancias de seguridad respecto a los márgenes normativos recomendados. Se aconseja revisar los sobreanchos y radios de acuerdo con el pliego técnico."
+        ? (isEn
+            ? "It is certified that the analyzed maneuver is GEOMETRICALLY FEASIBLE AND COMPLIANT with the geometric design specifications of Norma 3.1-IC and Guía de Nudos Viarios (OC 32/2012), respecting legal swept paths and required roadside clearances."
+            : "Se certifica que la maniobra analizada RESULTA GEOMÉTRICAMENTE VIABLE Y CONFORME a las especificaciones de diseño geométrico de la Norma 3.1-IC de Trazado de Carreteras y de la Guía de Nudos Viarios (OC 32/2012) del Ministerio de Transportes, respetando los gálibos legales y las holguras de resguardo viario exigibles.")
+        : (isEn
+            ? "The analyzed maneuver presents OBSERVATIONS OR RESTRICTIONS regarding curve radii or safety clearances compared to recommended regulatory margins. Reviewing lane widenings and radii is advised."
+            : "La maniobra analizada presenta OBSERVACIONES O RESTRICCIONES en radios de curvatura o distancias de seguridad respecto a los márgenes normativos recomendados. Se aconseja revisar los sobreanchos y radios de acuerdo con el pliego técnico.")
       }
     </div>
   </div>
 
-  <div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
-      <strong>Diligencia técnica del proyecto:</strong><br>
-      <strong>Autor del estudio:</strong> ${safeAuthor}<br>
-      <strong>Colegiado n.º:</strong> ${safeCollegiate}<br>
-      <strong>Organismo o consultora:</strong> ${safeOrganization}
-    </div>
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
-      <strong>Firma y fecha de conformidad:</strong>${safeDiligenceDate ? `<br><span style="color:#334155;">Fecha: ${safeDiligenceDate}</span>` : "<br>"}<br><br>
-      <span>Fdo.: ${safeAuthor !== dots ? safeAuthor : "....................................................................."}</span>
-    </div>
-  </div>
+  ${diligenceSectionHtml}
 
   <div class="warning-box">
-    <strong>Advertencias técnicas, hipótesis y limitaciones del modelo (Apartado 12):</strong>
+    <strong>${isEn ? "Technical warnings, assumptions and model limitations (Section 12):" : "Advertencias técnicas, hipótesis y limitaciones del modelo (Apartado 12):"}</strong>
     <ul style="margin:4px 0 0 18px; padding:0;">
-      <li>Este informe documenta una <strong>comprobación geométrica y cinemática a baja velocidad (v &le; 15 km/h)</strong> bajo hipótesis de rodadura sin deslizamiento lateral (modelo de bicicleta extendido + tractriz diferencial RK4).</li>
-      <li>No se modelan efectos dinámicos, fuerzas centrífugas, peraltes, deformación de neumáticos, balanceo de suspensión, adherencia ni gálibos aéreos tridimensionales.</li>
-      <li>${vehicle.verified ? "Los parámetros del chasis proceden de fichas técnicas de fabricante; la posición exacta de la quinta rueda y el ángulo límite de dirección deben verificarse con la flota específica." : "ATENCIÓN: Se ha utilizado un perfil de vehículo PROVISIONAL o personalizado; este resultado NO es válido para certificar una maniobra real."}</li>
-      <li>Esta simulación es una herramienta de apoyo al diseño viario y no sustituye la supervisión facultativa ni las comprobaciones in situ.</li>
+      <li>${isEn ? "This report documents a low-speed geometric and kinematic check (v &le; 15 km/h) under zero-sideslip rolling assumptions (extended bicycle model + RK4 differential tractrix)." : "Este informe documenta una comprobación geométrica y cinemática a baja velocidad (v &le; 15 km/h) bajo hipótesis de rodadura sin deslizamiento lateral (modelo de bicicleta extendido + tractriz diferencial RK4)."}</li>
+      <li>${isEn ? "Dynamic effects, centrifugal forces, superelevation, tire deflection, suspension roll, road friction and 3D overhead clearances are not modeled." : "No se modelan efectos dinámicos, fuerzas centrífugas, peraltes, deformación de neumáticos, balanceo de suspensión, adherencia ni gálibos aéreos tridimensionales."}</li>
+      <li>${vehicle.verified
+        ? (isEn ? "Chassis parameters come from manufacturer datasheets; exact fifth-wheel position and steering lock limits must be verified on the specific fleet." : "Los parámetros del chasis proceden de fichas técnicas de fabricante; la posición exacta de la quinta rueda y el ángulo límite de dirección deben verificarse con la flota específica.")
+        : (isEn ? "WARNING: A PROVISIONAL or custom vehicle profile was used; this result is NOT valid to certify a real maneuver." : "ATENCIÓN: Se ha utilizado un perfil de vehículo PROVISIONAL o personalizado; este resultado NO es válido para certificar una maniobra real.")}</li>
+      <li>${isEn ? "This simulation is a road design support tool and does not replace professional engineering supervision or on-site checks." : "Esta simulación es una herramienta de apoyo al diseño viario y no sustituye la supervisión facultativa ni las comprobaciones in situ."}</li>
     </ul>
   </div>
 
+  <div style="margin-top:12px; padding-top:6px; border-top:1px solid #cbd5e1; font-size:10px; color:#475569; text-align:right;">
+    ${isEn ? "Document generated with <strong>TurnSim</strong> &mdash; Open Swept Path Analyzer (OSPA)" : "Documento generado con <strong>TurnSim</strong> &mdash; Open Swept Path Analyzer (OSPA)"}
+  </div>
+    </td></tr></tbody>
+  </table>
+
   \x3Cscript>
+    function closeReportPreview() {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "turnsim-close-report" }, "*");
+        return;
+      }
+      window.close();
+      if (window.history && window.history.length > 1) {
+        window.history.back();
+      }
+    }
     function downloadMdReport() {
       const mdText = ${JSON.stringify(mdContent)};
       const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8" });
@@ -1232,7 +1320,49 @@ export function openStructuredTechnicalReport({
 </body>
 </html>`;
 
-  if (typeof window !== "undefined" && typeof window.open === "function") {
+  if (typeof document !== "undefined" && document.body) {
+    const existing = document.getElementById("turnsim-report-preview-overlay");
+    if (existing) existing.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "turnsim-report-preview-overlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:10000;background:#0f172a;display:flex;flex-direction:column;";
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "turnsim-report-preview-iframe";
+    iframe.title = "Vista previa del informe técnico estructurado";
+    iframe.style.cssText = "width:100%;height:100%;border:none;flex:1;background:#ffffff;";
+    iframe.srcdoc = reportHtml;
+    overlay.appendChild(iframe);
+
+    const closeOverlay = () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("keydown", onKeyDown);
+      overlay.remove();
+    };
+    const onMessage = (e) => {
+      if (e && e.data && e.data.type === "turnsim-close-report") {
+        closeOverlay();
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        closeOverlay();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("keydown", onKeyDown);
+    iframe.addEventListener("load", () => {
+      try {
+        iframe.contentWindow?.addEventListener("keydown", onKeyDown);
+      } catch (_) {
+        // Ignorar si el navegador restringe el acceso al iframe
+      }
+    });
+
+    document.body.appendChild(overlay);
+  } else if (typeof window !== "undefined" && typeof window.open === "function") {
     const win = window.open("", "_blank");
     if (win) {
       win.document.open();
@@ -1261,9 +1391,11 @@ export function generateMarkdownTechnicalReport({
   simResult,
   interferenceReport,
   obstacles = [],
-  diligence = {}
+  diligence = {},
+  lang = "es"
 }) {
-  const nowStr = new Date().toLocaleString("es-ES", {
+  const isEn = lang === "en";
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES", {
     dateStyle: "long",
     timeStyle: "short"
   });
@@ -1272,25 +1404,27 @@ export function generateMarkdownTechnicalReport({
 
   const segmentsMd = (maneuver?.segments || [])
     .map((seg, idx) => {
-      const dirLabel = seg.direction === -1 ? "Marcha atrás (Retroceso)" : "Avance (Directo)";
+      const dirLabel = seg.direction === -1
+        ? (isEn ? "Reverse" : "Marcha atrás (Retroceso)")
+        : (isEn ? "Forward (Direct)" : "Avance (Directo)");
       if (seg.type === "straight") {
-        return `| ${idx + 1} | Recta | ${dirLabel} | Longitud $L = ${Number(seg.length).toFixed(2)}\\text{ m}$ | $\\kappa = 0,000\\text{ m}^{-1}$ ($\\delta = 0,0^\\circ$) |`;
+        return `| ${idx + 1} | ${isEn ? "Straight" : "Recta"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(seg.length, 2, lang)}\\text{ m}$ | $\\kappa = ${fmtNumEs(0, 3, lang)}\\text{ m}^{-1}$ ($\\delta = ${fmtNumEs(0, 1, lang)}^\\circ$) |`;
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
-        const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)}\\text{ m}` : "—";
+        const rMinStr = Number.isFinite(seg.minRadius) ? `${fmtNumEs(seg.minRadius, 2, lang)}\\text{ m}` : "—";
         const splLen = Number(seg.length ?? seg.totalLength ?? 0);
-        return `| ${idx + 1} | Spline CAD continua (PCHIP) | ${dirLabel} | Longitud $L = ${splLen.toFixed(2)}\\text{ m}$ (${nPts} waypoints) | $R_{mín} = ${rMinStr}$ |`;
+        return `| ${idx + 1} | ${isEn ? "Continuous CAD spline (PCHIP)" : "Spline CAD continua (PCHIP)"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(splLen, 2, lang)}\\text{ m}$ (${nPts} waypoints) | $R_{${isEn ? "min" : "mín"}} = ${rMinStr}$ |`;
       } else if (seg.type === "clothoid") {
         const lenC = Number(seg.length || 0);
         const k0 = Number(seg.kStart || 0);
         const k1 = Number(seg.kEnd || 0);
         const dK = Math.abs(k1 - k0);
         const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
-        const aStr = Number.isFinite(paramA) ? `, A = ${paramA.toFixed(2)}\\text{ m}` : "";
-        return `| ${idx + 1} | Clotoide (Transición Euler) | ${dirLabel} | Longitud $L = ${lenC.toFixed(2)}\\text{ m}${aStr}$ | $\\kappa_0 = ${k0.toFixed(4)} \\to \\kappa_1 = ${k1.toFixed(4)}\\text{ m}^{-1}$ |`;
+        const aStr = Number.isFinite(paramA) ? `, A = ${fmtNumEs(paramA, 2, lang)}\\text{ m}` : "";
+        return `| ${idx + 1} | ${isEn ? "Clothoid (Euler transition)" : "Clotoide (Transición Euler)"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(lenC, 2, lang)}\\text{ m}${aStr}$ | $\\kappa_0 = ${fmtNumEs(k0, 4, lang)} \\to \\kappa_1 = ${fmtNumEs(k1, 4, lang)}\\text{ m}^{-1}$ |`;
       } else {
-        const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
-        return `| ${idx + 1} | Curva circular (${turnDir}) | ${dirLabel} | Radio $R_{ref} = ${Number(seg.radius).toFixed(2)}\\text{ m}$, Ángulo $\\Delta\\theta = ${Number(seg.angle).toFixed(1)}^\\circ$ | $\\kappa = ${(1 / seg.radius).toFixed(4)}\\text{ m}^{-1}$ |`;
+        const turnDir = seg.angle >= 0 ? (isEn ? "Left (+)" : "Izquierda (+)") : (isEn ? "Right (-)" : "Derecha (-)");
+        return `| ${idx + 1} | ${isEn ? "Circular curve" : "Curva circular"} (${turnDir}) | ${dirLabel} | ${isEn ? "Radius" : "Radio"} $R_{ref} = ${fmtNumEs(seg.radius, 2, lang)}\\text{ m}$, ${isEn ? "Angle" : "Ángulo"} $\\Delta\\theta = ${fmtNumEs(seg.angle, 1, lang)}^\\circ$ | $\\kappa = ${fmtNumEs(1 / seg.radius, 4, lang)}\\text{ m}^{-1}$ |`;
       }
     })
     .join("\n");
@@ -1300,17 +1434,114 @@ export function generateMarkdownTechnicalReport({
       ? interferenceReport.obstacleReports
           .map(
             (r) =>
-              `| **${r.name}** (${r.type}) | **${r.statusLabel}** | ${r.minDistanceM !== null ? `${r.minDistanceM.toFixed(3)} m` : "N/E"} | PK ${r.distAlongPathM.toFixed(2)} m (${r.part || "—"}) |`
+              `| **${r.name}** (${r.type}) | **${translateReportStatus(r.status, r.statusLabel, lang)}** | ${r.minDistanceM !== null ? `${fmtNumEs(r.minDistanceM, 3, lang)} m` : "N/E"} | PK ${fmtNumEs(r.distAlongPathM, 2, lang)} m (${r.part || "—"}) |`
           )
           .join("\n")
-      : "| *Sin obstáculos activos* | CLEAR | — | — |";
+      : `| *${isEn ? "No active obstacles" : "Sin obstáculos activos"}* | CLEAR | — | — |`;
+
+  if (isEn) {
+    return `# Technical Justification Memorandum — Swept Path Analysis
+
+**Project:** ${projectName}  
+**Scenario:** ${scenarioName}  
+**Calculation date:** ${nowStr}  
+**Kinematic engine:** 4th-order Runge-Kutta (RK4) differential tractrix with continuous swept envelope integration (ClipperLib)  
+
+---
+
+## 1. Design vehicle and geometric traceability
+
+- **Designation:** ${vehicle?.name || "Vehicle"} (${vehicle?.modelVariant || ""})
+- **Technical accreditation:** ${vehicle?.verificationBadge || "User configuration"}
+- **Documentary sources:** ${(vehicle?.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : "Official catalog")}
+
+### 1.1. Tractor unit or rigid vehicle
+| Geometric parameter | Symbol | Value |
+|---|:---:|---:|
+| Wheelbase | $L_{wb}$ | ${fmtNumEs(vehicle?.tractor?.wheelbase, 3, lang)} m |
+| Front / rear overhang | $L_{fo}$ / $L_{ro}$ | ${fmtNumEs(vehicle?.tractor?.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle?.tractor?.rearOverhang, 3, lang)} m |
+| Tractor length | $L_{tractor}$ | ${fmtNumEs(metrics.tractorLength, 3, lang)} m |
+| Body width | $W$ | ${fmtNumEs(vehicle?.tractor?.width, 3, lang)} m |
+| Fifth wheel offset ahead of drive axle | $h$ | ${vehicle?.tractor?.hitchOffset !== undefined ? (vehicle.tractor.hitchOffset >= 0 ? "+" : "") + fmtNumEs(vehicle.tractor.hitchOffset, 3, lang) : "—"} m |
+| Min. steer / kerb / wall turning radius | $R_{ref}$ / $R_{kerb}$ / $R_{wall}$ | ${fmtNumEs(metrics.minRefRadius, 2, lang)} m / ${fmtNumEs(metrics.minKerbTurningRadius, 2, lang)} m / ${fmtNumEs(metrics.minWallTurningRadius, 2, lang)} m |
+
+### 1.2. Semi-trailer and coupled unit
+${vehicle?.trailer ? `| Coupling parameter | Symbol | Value |
+|---|:---:|---:|
+| Kingpin to bogie center | $L_t$ | ${fmtNumEs(vehicle.trailer.wheelbase, 3, lang)} m (${vehicle.trailer.axleCount || 3} axles) |
+| Front / rear overhang | $L_{t,fo}$ / $L_{t,ro}$ | ${fmtNumEs(vehicle.trailer.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle.trailer.rearOverhang, 3, lang)} m |
+| Trailer length / width | $L_{trailer}$ / $W_t$ | ${fmtNumEs(metrics.trailerLength, 3, lang)} m / ${fmtNumEs(vehicle.trailer.width, 3, lang)} m |
+| **Total coupled length** | **$L_{total}$** | **${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m** |
+| Front corner swing radius | $R_{front,swing}$ | ${fmtNumEs(metrics.frontSwingRadius, 3, lang)} m |` : "*Single-body rigid vehicle without articulated trailer.*"}
+
+---
+
+## 2. Geometric definition of the maneuver
+
+| Segment | Alignment type | Direction | Geometry | Curvature $\\kappa$ |
+|:---:|---|---|---|---|
+${segmentsMd}
+
+### 2.1. Numerical and kinematic parameters
+- **Initial pose:** $(X_0 = ${fmtNumEs(maneuver?.startPose?.x || 0, 2, lang)}\\text{ m}, Y_0 = ${fmtNumEs(maneuver?.startPose?.y || 0, 2, lang)}\\text{ m}, \\theta_0 = ${fmtNumEs(maneuver?.startPose?.headingDeg || 0, 1, lang)}^\\circ)$
+- **Total traveled length:** ${fmtNumEs(simResult?.summary?.totalDistanceM ?? 0, 2, lang)} m (${simResult?.summary?.totalStates || 0} integrated states)
+- **Discretization:** $\\Delta s = ${fmtNumEs(simResult?.summary?.discretization?.straightStepM ?? 0.05, null, lang)}\\text{ m}$, $\\Delta\\theta = ${fmtNumEs(simResult?.summary?.discretization?.arcStepDeg ?? 0.5, null, lang)}^\\circ$ (Method: ${(simResult?.summary?.discretization?.integrationMethod || "rk4").toUpperCase()})
+- **Estimated chordal tolerance:** $\\le ${fmtNumEs((simResult?.summary?.discretization?.estimatedChordalToleranceM || 0.001) * 1000, 2, lang)}\\text{ mm}$
+- **Maximum steering angle reached:** $\\delta_{max} = ${fmtNumEs(simResult?.summary?.maxSteerAngleDeg ?? 0, 1, lang)}^\\circ$ (mechanical limit: ${vehicle?.tractor?.maxSteerAngleDeg || 45}^\\circ)
+- **Maximum articulation angle reached:** $\\gamma_{max} = ${fmtNumEs(simResult?.summary?.maxArticulationAngleDeg ?? 0, 1, lang)}^\\circ$ (allowable limit: ${vehicle?.limits?.maxArticulationAngleDeg || 85}^\\circ)
+- **Maximum dynamic swept width:** **${fmtNumEs(simResult?.summary?.maxSweptWidthM, 2, lang)} m**
+
+---
+
+## 3. Road elements, safety margins and clearances check
+
+- **Overall clearance verdict:** **${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : "NO OBSTACLES"}**
+- **Configured safety margin:** ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m
+- **Minimum recorded clearance to obstacles:** ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : "No active obstacles"}
+
+| Road element or obstacle | Status | Minimum clearance | Critical PK |
+|---|:---:|:---:|:---:|
+${obstaclesMd}
+
+---
+
+## 4. Spanish and European regulatory compliance summary
+
+| Evaluation criterion | Reference standard | Prescribed limit | Simulated value | Verdict |
+|---|---|---|---|---|
+| **Design vehicle pattern** | Norma 3.1-IC (Tabla A3.1) | Regulatory F, C, T or A | ${compliance.patternCode} | **${compliance.isStandardSpain ? "OFFICIAL PATTERN" : "EQUIVALENT"}** |
+| **Total coupled length** | RD 2822/1998 Anexo IX | $L \\le ${fmtNumEs(compliance.maxPermissibleLength, 2, lang)}\\text{ m}$ | $L = ${fmtNumEs(compliance.totalLength, 2, lang)}\\text{ m}$ | **${compliance.lengthCompliant ? "COMPLIANT" : "EXCEEDS LIMIT"}** |
+| **Maximum exterior width** | RD 2822/1998 Anexo IX | $W \\le ${fmtNumEs(compliance.maxPermissibleWidth, 2, lang)}\\text{ m}$ | $W = ${fmtNumEs(compliance.maxWidth, 2, lang)}\\text{ m}$ | **${compliance.widthCompliant ? "COMPLIANT" : "EXCEEDS LIMIT"}** |
+| **Min. front steer axle radius** | Guía Nudos Viarios (Tabla 2.3-D) | $R_{f,min} \\ge ${fmtNumEs(compliance.minNormRf, 2, lang)}\\text{ m}$ | ${compliance.hasArcs ? `R_{f,min} = ${fmtNumEs(compliance.minRfObserved, 2, lang)} m` : "Straight alignment"} | **${compliance.radiusCompliant ? "COMPLIANT" : "TIGHT TURN"}** |
+| **Roadside element clearance** | Instrucción de Carreteras | Free clearance $\\ge ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)}\\text{ m}$ | $d_{min} = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : "N/A"}$ | **${compliance.clearanceCompliant ? "COMPLIANT" : "REVIEW MARGIN"}** |
+
+### 4.1. Final geometric feasibility verdict
+${compliance.globalCompliant
+  ? "> **FAVORABLE VERDICT:** The tested maneuver is **GEOMETRICALLY FEASIBLE AND COMPLIANT** with the technical parameters and recommendations of **Norma 3.1-IC** and **Guía de Nudos Viarios (OC 32/2012)**, respecting legal swept envelopes and required roadside clearances."
+  : "> **CONDITIONAL / UNFAVORABLE VERDICT:** The analyzed maneuver presents safety margin encroachments or turning radii below official technical recommendations. Increasing curve radii or carriageway widening is recommended."
+}
+
+---
+
+## 5. Project technical sign-off
+
+- **Study author:** ${(diligence?.author || "").trim() || "..................................................."}
+- **Registration no.:** ${(diligence?.collegiate || "").trim() || "..................................................."}
+- **Organization / consultancy:** ${(diligence?.organization || "").trim() || "..................................................."}
+- **Date and signature:** ${(diligence?.date || "").trim() || "..................................................."}
+
+---
+*Document automatically generated by TurnSim / Open Swept Path Analyzer (OSPA).*  
+*Calculation assumptions: low-speed rolling kinematics ($v \\le 15\\text{ km/h}$) without lateral sideslip (Ackermann + RK4 differential tractrix).*
+`;
+  }
 
   return `# Memoria técnica de justificación de trayectoria de barrido (Swept Path Analysis)
 
 **Proyecto:** ${projectName}  
 **Escenario:** ${scenarioName}  
 **Fecha de cálculo:** ${nowStr}  
-**Motor cinemático:** Tractriz diferencial Runge-Kutta 4º orden (RK4) con integración continua de envolvente (ClipperLib)  
+**Motor cinemático:** Tractriz diferencial Runge-Kutta 4.º orden (RK4) con integración continua de envolvente (ClipperLib)  
 
 ---
 
@@ -1419,24 +1650,28 @@ export function exportGraphicViewSnapshot({
   vehicle,
   scenarioName,
   simResult,
-  interferenceReport
+  interferenceReport,
+  lang = "es"
 }) {
+  const isEn = lang === "en";
   if (!canvasElement) return;
   let dataUrl = "";
   try {
     dataUrl = canvasElement.toDataURL("image/png");
   } catch (err) {
     throw new Error(
-      "No se pudo capturar el lienzo porque el servidor de ortoimagen XYZ externo no habilita cabeceras CORS (canvas tainted). Desactive temporalmente la capa XYZ o habilite Access-Control-Allow-Origin en el servidor."
+      isEn
+        ? "Could not capture canvas because the external XYZ orthophoto server does not enable CORS headers (tainted canvas). Temporarily disable the XYZ layer or enable Access-Control-Allow-Origin."
+        : "No se pudo capturar el lienzo porque el servidor de ortoimagen XYZ externo no habilita cabeceras CORS (canvas tainted). Desactive temporalmente la capa XYZ o habilite Access-Control-Allow-Origin en el servidor."
     );
   }
-  const nowStr = new Date().toLocaleString("es-ES");
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES");
 
   const html = `<!DOCTYPE html>
-<html lang="es">
+<html lang="${isEn ? "en" : "es"}">
 <head>
   <meta charset="UTF-8">
-  <title>Exportación Gráfica del Visor (${viewModeLabel})</title>
+  <title>${isEn ? "Graphic Viewport Export" : "Exportación Gráfica del Visor"} (${viewModeLabel})</title>
   <style>
     @page { size: A4 landscape; margin: 10mm; }
     body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 14px; color: #0f172a; }
@@ -1451,28 +1686,28 @@ export function exportGraphicViewSnapshot({
 </head>
 <body>
   <div class="toolbar">
-    <div><strong>Exportación gráfica del visor (${viewModeLabel})</strong></div>
+    <div><strong>${isEn ? "Graphic Viewport Export" : "Exportación gráfica del visor"} (${viewModeLabel})</strong></div>
     <div>
-      <button onclick="window.print()">Imprimir / Guardar PDF gráfico</button>
-      <a href="${dataUrl}" download="captura_visor_${viewModeLabel.toLowerCase()}.png" style="color:#38bdf8; margin-left:14px; text-decoration:none; font-weight:600;">Descargar PNG</a>
+      <button onclick="window.print()">${isEn ? "Print / Save Graphic PDF" : "Imprimir / Guardar PDF gráfico"}</button>
+      <a href="${dataUrl}" download="captura_visor_${viewModeLabel.toLowerCase()}.png" style="color:#38bdf8; margin-left:14px; text-decoration:none; font-weight:600;">${isEn ? "Download PNG" : "Descargar PNG"}</a>
     </div>
   </div>
   <div class="frame">
-    <div class="img-wrap"><img src="${dataUrl}" alt="Vista del simulador" /></div>
+    <div class="img-wrap"><img src="${dataUrl}" alt="${isEn ? "Simulator view" : "Vista del simulador"}" /></div>
     <div class="title-block">
-      <div><strong>Vehículo:</strong> ${vehicle.name}<br><strong>Escenario:</strong> ${scenarioName}</div>
-      <div><strong>Anchura máx. barrida:</strong> ${simResult.summary.maxSweptWidthM.toFixed(2)} m &bull; <strong>Recorrido:</strong> ${simResult.summary.totalDistanceM.toFixed(2)} m<br><strong>Estado interferencias:</strong> ${interferenceReport ? interferenceReport.globalStatusLabel : "Verificado"}</div>
-      <div style="text-align:right;"><strong>Vista:</strong> ${viewModeLabel}<br><strong>Fecha:</strong> ${nowStr}</div>
+      <div><strong>${isEn ? "Vehicle:" : "Vehículo:"}</strong> ${vehicle.name}<br><strong>${isEn ? "Scenario:" : "Escenario:"}</strong> ${scenarioName}</div>
+      <div><strong>${isEn ? "Max. swept width:" : "Anchura máx. barrida:"}</strong> ${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m &bull; <strong>${isEn ? "Distance:" : "Recorrido:"}</strong> ${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m<br><strong>${isEn ? "Interference status:" : "Estado interferencias:"}</strong> ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "Verified" : "Verificado")}</div>
+      <div style="text-align:right;"><strong>${isEn ? "View:" : "Vista:"}</strong> ${viewModeLabel}<br><strong>${isEn ? "Date:" : "Fecha:"}</strong> ${nowStr}</div>
     </div>
     <div style="margin-top:8px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:10px;color:#334155;">
-      <strong>Leyenda de líneas de barrido:</strong>
-      <span style="color:#dc2626;font-weight:700;">■ Rojo continuo:</span> Envolvente física de barrido &bull;
-      <span style="color:#ca8a04;font-weight:700;">▨ Amarillo discontinuo:</span> Margen de seguridad &bull;
-      <span style="color:#0284c7;font-weight:700;">━ Azul cian:</span> Eje directriz delantero &bull;
-      <span style="color:#16a34a;font-weight:700;">┅ Verde discontinuo:</span> Eje motriz ref. tractora &bull;
-      <span style="color:#d97706;font-weight:700;">━ Ámbar:</span> Quinta rueda (kingpin) &bull;
-      <span style="color:#9333ea;font-weight:700;">━ Morado:</span> Centro trídem semirremolque &bull;
-      <span style="color:#64748b;font-weight:700;">┈ Gris/Violeta punteado:</span> Huellas de neumáticos.
+      <strong>${isEn ? "Swept line legend:" : "Leyenda de líneas de barrido:"}</strong>
+      <span style="color:#dc2626;font-weight:700;">■ ${isEn ? "Solid red:" : "Rojo continuo:"}</span> ${isEn ? "Physical swept envelope" : "Envolvente física de barrido"} &bull;
+      <span style="color:#ca8a04;font-weight:700;">▨ ${isEn ? "Dashed yellow:" : "Amarillo discontinuo:"}</span> ${isEn ? "Safety margin" : "Margen de seguridad"} &bull;
+      <span style="color:#0284c7;font-weight:700;">━ ${isEn ? "Cyan blue:" : "Azul cian:"}</span> ${isEn ? "Front steer axle" : "Eje directriz delantero"} &bull;
+      <span style="color:#16a34a;font-weight:700;">┅ ${isEn ? "Dashed green:" : "Verde discontinuo:"}</span> ${isEn ? "Tractor ref. drive axle" : "Eje motriz ref. tractora"} &bull;
+      <span style="color:#d97706;font-weight:700;">━ ${isEn ? "Amber:" : "Ámbar:"}</span> ${isEn ? "Fifth wheel (kingpin)" : "Quinta rueda (kingpin)"} &bull;
+      <span style="color:#9333ea;font-weight:700;">━ ${isEn ? "Purple:" : "Morado:"}</span> ${isEn ? "Semi-trailer bogie center" : "Centro trídem semirremolque"} &bull;
+      <span style="color:#64748b;font-weight:700;">┈ ${isEn ? "Dotted gray/violet:" : "Gris/Violeta punteado:"}</span> ${isEn ? "Wheel tracks." : "Huellas de neumáticos."}
     </div>
   </div>
 </body>

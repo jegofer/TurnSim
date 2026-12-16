@@ -153,6 +153,7 @@ export class SweptPathApp {
     const canvas2D = document.getElementById("canvas-2d");
     const container3D = document.getElementById("container-3d");
     this.viewer2D = new Viewer2D(canvas2D);
+    this.viewer2D.setI18n(this.i18n);
     this.viewer3D = new Viewer3D(container3D);
 
     // Callback cuando el usuario arrastra un obstáculo con Shift+Click en el visor 2D
@@ -292,9 +293,13 @@ export class SweptPathApp {
       selectedTractorKey: this.selectedTractorKey,
       selectedTrailerKey: this.selectedTrailerKey,
       selectedScenarioId: this.selectedScenarioId,
+      trajectoryMode: this.trajectoryMode,
+      waypoints: JSON.parse(JSON.stringify(this.viewer2D?.waypoints || [])),
       maneuver: JSON.parse(JSON.stringify(this.maneuver)),
       obstacles: JSON.parse(JSON.stringify(this.obstacles)),
       referenceAxes: JSON.parse(JSON.stringify(this.referenceAxes || [])),
+      cadBackgroundEntities: JSON.parse(JSON.stringify(this.cadBackgroundEntities || [])),
+      activeGeoOrigin: this.activeGeoOrigin ? JSON.parse(JSON.stringify(this.activeGeoOrigin)) : null,
       safetyMarginM: this.safetyMarginM,
       discretization: JSON.parse(JSON.stringify(this.discretization)),
       pnoaConfig: this.viewer2D?.pnoaConfig ? JSON.parse(JSON.stringify({ ...this.viewer2D.pnoaConfig, enabled: Boolean(this.viewer2D.layers?.pnoa && this.viewer2D.pnoaConfig.enabled) })) : null,
@@ -304,15 +309,34 @@ export class SweptPathApp {
 
   restoreSnapshot(s) {
     if (!s) return;
-    this.vehicle = JSON.parse(JSON.stringify(s.vehicle));
+    if (s.vehicle) this.vehicle = JSON.parse(JSON.stringify(s.vehicle));
     this.selectedVehicleId = s.selectedVehicleId || "custom";
     this.selectedTractorKey = s.selectedTractorKey || (s.vehicle?.tractorKey || "spain_tractor_t");
     this.selectedTrailerKey = s.selectedTrailerKey || (s.vehicle?.trailerKey || "spain_semitrailer_t");
     this.selectedScenarioId = s.selectedScenarioId || this.selectedScenarioId;
-    this.maneuver = JSON.parse(JSON.stringify(s.maneuver));
-    this.obstacles = JSON.parse(JSON.stringify(s.obstacles));
+    if (s.trajectoryMode) {
+      this.trajectoryMode = s.trajectoryMode;
+      if (this.viewer2D && typeof this.viewer2D.setTrajectoryMode === "function") {
+        this.viewer2D.setTrajectoryMode(this.trajectoryMode);
+      }
+      const btnSpline = document.getElementById("btn-toggle-spline-mode");
+      if (btnSpline) {
+        btnSpline.textContent = this.trajectoryMode === "spline" ? "⚡ Spline CAD" : "📐 Polilínea";
+      }
+    }
+    if (s.maneuver) this.maneuver = JSON.parse(JSON.stringify(s.maneuver));
+    if (Array.isArray(s.obstacles)) this.obstacles = JSON.parse(JSON.stringify(s.obstacles));
     if (Array.isArray(s.referenceAxes)) {
       this.referenceAxes = JSON.parse(JSON.stringify(s.referenceAxes));
+    }
+    if (Array.isArray(s.cadBackgroundEntities)) {
+      this.cadBackgroundEntities = JSON.parse(JSON.stringify(s.cadBackgroundEntities));
+    }
+    if (s.activeGeoOrigin) {
+      this.activeGeoOrigin = JSON.parse(JSON.stringify(s.activeGeoOrigin));
+    }
+    if (Array.isArray(s.waypoints) && this.viewer2D) {
+      this.viewer2D.waypoints = JSON.parse(JSON.stringify(s.waypoints));
     }
     this.safetyMarginM = typeof s.safetyMarginM === "number" ? s.safetyMarginM : 0.30;
     if (s.discretization) {
@@ -332,6 +356,9 @@ export class SweptPathApp {
       const btnToggleXyz = document.getElementById("btn-toggle-xyz");
       if (btnToggleXyz) btnToggleXyz.classList.toggle("active", Boolean(s.xyzConfig.enabled));
     }
+    if (this.viewer3D && (s.pnoaConfig || s.xyzConfig)) {
+      this.viewer3D.setBasemapConfig({ pnoaConfig: s.pnoaConfig, xyzConfig: s.xyzConfig });
+    }
 
     const vehSel = document.getElementById("select-vehicle");
     if (vehSel) vehSel.value = this.selectedVehicleId;
@@ -346,8 +373,10 @@ export class SweptPathApp {
 
     this._populateVehicleInputs();
     this._populateManeuverInputs();
+    this._renderSegmentsListUI();
     this._renderObstaclesListUI();
-    this.recomputeAll(false);
+    this._updateCadBackgroundLayerUI();
+    this.recomputeAll(true);
   }
 
   undo() {
@@ -521,11 +550,31 @@ export class SweptPathApp {
     this._autosaveTimer = setTimeout(() => {
       try {
         if (typeof localStorage === "undefined") return;
+        const hasAnyContent =
+          (this.maneuver?.segments?.length > 0) ||
+          (this.obstacles?.length > 0) ||
+          (this.referenceAxes?.length > 0) ||
+          (this.cadBackgroundEntities?.length > 0) ||
+          (this.viewer2D?.waypoints?.length > 0) ||
+          Boolean(this.viewer2D?.layers?.pnoa && this.viewer2D?.pnoaConfig?.enabled) ||
+          Boolean(this.viewer2D?.layers?.xyz && this.viewer2D?.xyzConfig?.enabled);
+        if (!hasAnyContent) return;
+
+        const snapshot = this.getSnapshot();
         const autosaveData = {
           timestamp: new Date().toISOString(),
-          snapshot: this.getSnapshot()
+          snapshot
         };
-        localStorage.setItem("turnsim_session_autosave", JSON.stringify(autosaveData));
+        try {
+          localStorage.setItem("turnsim_session_autosave", JSON.stringify(autosaveData));
+        } catch (_) {
+          // Si excede la cuota de localStorage por un fondo CAD muy pesado, reintentar sin cadBackgroundEntities
+          const slim = { ...snapshot, cadBackgroundEntities: [] };
+          localStorage.setItem(
+            "turnsim_session_autosave",
+            JSON.stringify({ timestamp: autosaveData.timestamp, snapshot: slim })
+          );
+        }
       } catch (_) {}
     }, 1500);
   }
@@ -1327,6 +1376,7 @@ export class SweptPathApp {
         this.obstacles = [];
         this.referenceAxes = [];
         this.cadBackgroundEntities = [];
+        this._updateCadBackgroundLayerUI();
         this.activeGeoOrigin = null;
         this._populateManeuverInputs();
         this._renderSegmentsListUI();
@@ -1341,6 +1391,7 @@ export class SweptPathApp {
       this.obstacles = JSON.parse(JSON.stringify(sc.obstacles));
       this.referenceAxes = [];
       this.cadBackgroundEntities = [];
+      this._updateCadBackgroundLayerUI();
       this.activeGeoOrigin = null;
       document.getElementById("inp-safety-margin").value = this.safetyMarginM;
       this._populateManeuverInputs();
@@ -1600,8 +1651,11 @@ export class SweptPathApp {
         this._updateStageTitlesUI();
         this._updateVehicleSummaryAndValidationUI();
         this._updateTopTelemetryBar();
+        this._updatePlayButtonUI();
+        this._syncFrameToViewers(Math.floor(this.currentFrameFloat || 0));
         this._renderSegmentsListUI();
         this._renderObstaclesListUI();
+        this.viewer2D.render();
       });
     }
     this.i18n.updateDOM();
@@ -1844,6 +1898,8 @@ export class SweptPathApp {
       });
     }
 
+    this._updateCadBackgroundLayerUI();
+
     // Configuración y gestión de capa PNOA (IGN)
     this._setupPnoaUI();
     this._setupXyzUI();
@@ -1912,13 +1968,14 @@ export class SweptPathApp {
 
     // 6. Botones de exportación e informes (Sección E)
     document.getElementById("btn-export-report-pdf").addEventListener("click", () => {
+      const lang = this.i18n?.currentLang || "es";
       const projectName =
         document.getElementById("inp-project-name").value.trim() ||
-        "Estudio de Seguridad Vial — Simulación de Barrido";
+        (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
       const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
       openStructuredTechnicalReport({
         projectName,
-        scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+        scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
         vehicle: this.vehicle,
         maneuver: this.maneuver,
         simResult: this.simResult,
@@ -1927,45 +1984,50 @@ export class SweptPathApp {
         layerVisibility: this.viewer2D.layers,
         cadBackgroundEntities: this.cadBackgroundEntities,
         referenceAxes: this.referenceAxes,
-        diligence: this._getDiligenceData()
+        diligence: this._getDiligenceData(),
+        lang
       });
     });
 
     document.getElementById("btn-export-snapshot").addEventListener("click", () => {
+      const lang = this.i18n?.currentLang || "es";
       const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
       let canvasEl = document.getElementById("canvas-2d");
-      let label = "Planta Técnica 2D";
+      let label = lang === "en" ? "2D Technical Plan" : "Planta técnica 2D";
       if (this.viewMode === "3d" && this.viewer3D.available && this.viewer3D.renderer) {
         this.viewer3D.renderer.render(this.viewer3D.scene, this.viewer3D.camera);
         canvasEl = this.viewer3D.renderer.domElement;
-        label = "Perspectiva 3D (Three.js)";
+        label = lang === "en" ? "3D Perspective (Three.js)" : "Perspectiva 3D (Three.js)";
       }
       exportGraphicViewSnapshot({
         canvasElement: canvasEl,
         viewModeLabel: label,
         vehicle: this.vehicle,
-        scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+        scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
         simResult: this.simResult,
-        interferenceReport: this.interferenceReport
+        interferenceReport: this.interferenceReport,
+        lang
       });
     });
 
     const btnExportReportMd = document.getElementById("btn-export-report-md");
     if (btnExportReportMd) {
       btnExportReportMd.addEventListener("click", () => {
+        const lang = this.i18n?.currentLang || "es";
         const projectName =
           document.getElementById("inp-project-name").value.trim() ||
-          "Estudio de Seguridad Vial — Simulación de Barrido";
+          (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
         const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
         downloadMarkdownTechnicalReport({
           projectName,
-          scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+          scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
           vehicle: this.vehicle,
           maneuver: this.maneuver,
           simResult: this.simResult,
           interferenceReport: this.interferenceReport,
           obstacles: this.obstacles,
-          diligence: this._getDiligenceData()
+          diligence: this._getDiligenceData(),
+          lang
         });
       });
     }
@@ -2285,17 +2347,16 @@ export class SweptPathApp {
       this.viewer2D.setMinVehicleTurnRadius(metrics.minRefRadius || metrics.minKerbTurningRadius || 6.8);
     }
 
-    const badgeText = v.verificationBadge || (v.verified ? "Perfil verificado (Ficha fabricante)" : "Perfil provisional");
     const badgeEl = document.getElementById("vehicle-verification-badge");
     if (this.isCustomModified) {
       badgeEl.className = "badge badge-provisional";
-      badgeEl.textContent = "Perfil modificado manualmente por el usuario";
+      badgeEl.textContent = this.i18n.t("badge_custom_modified", "Perfil modificado manualmente por el usuario");
     } else if (v.verified) {
       badgeEl.className = "badge badge-verified";
-      badgeEl.textContent = `✓ ${badgeText}`;
+      badgeEl.textContent = `✓ ${this.i18n.t("badge_verified_full", v.verificationBadge || "Perfil verificado (Ficha fabricante)")}`;
     } else {
       badgeEl.className = "badge badge-provisional";
-      badgeEl.textContent = `⚠ ${badgeText}`;
+      badgeEl.textContent = `⚠ ${this.i18n.t("badge_provisional_full", v.verificationBadge || "Perfil provisional")}`;
     }
 
     const mfrLabel = v.manufacturer || "Estándar europeo / Normativa UE";
@@ -2345,7 +2406,7 @@ export class SweptPathApp {
     container.innerHTML = "";
 
     if (!this.maneuver.segments || this.maneuver.segments.length === 0) {
-      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">No hay tramos configurados. Trace una ruta con ✏️ Trazar/Editar ruta o añada un tramo manual.</div>`;
+      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">${this.i18n.t("seg_empty")}</div>`;
       return;
     }
 
@@ -2383,13 +2444,13 @@ export class SweptPathApp {
       const isSpline = seg.type === "spline";
       const header = document.createElement("div");
       header.className = "segment-item-header";
-      let segTitle = "Curva circular";
-      if (isStraight) segTitle = "Tramo recto";
-      else if (isSpline) segTitle = `Spline CAD continua (${seg.waypoints?.length || 0} pts)`;
+      let segTitle = this.i18n.t("seg_arc", "Curva circular");
+      if (isStraight) segTitle = this.i18n.t("seg_straight", "Tramo recto");
+      else if (isSpline) segTitle = `${this.i18n.t("seg_spline", "Spline CAD continua")} (${seg.waypoints?.length || 0} pts)`;
 
       header.innerHTML = `
         <span>#${idx + 1} · ${segTitle}</span>
-        <button type="button" class="btn btn-danger btn-sm" title="Eliminar tramo">✕</button>
+        <button type="button" class="btn btn-danger btn-sm" title="${this.i18n.t("seg_delete_title", "Eliminar tramo")}">✕</button>
       `;
 
       header.querySelector("button").addEventListener("click", () => {
@@ -2519,7 +2580,7 @@ export class SweptPathApp {
     container.innerHTML = "";
 
     if (!this.obstacles || this.obstacles.length === 0) {
-      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">Sin obstáculos activos. Se pueden importar desde archivo DXF o añadir manualmente.</div>`;
+      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">${this.i18n.t("obs_empty")}</div>`;
       return;
     }
 
@@ -2538,8 +2599,8 @@ export class SweptPathApp {
 
       const canJump = rep && rep.stepIndex !== undefined;
       const jumpLabel = rep?.distAlongPathM !== undefined
-        ? `📍 Ir al PK (${rep.distAlongPathM.toFixed(1)}m)`
-        : "📍 Ir al PK";
+        ? `${this.i18n.t("obs_jump_pk", "📍 Ir al PK")} (${rep.distAlongPathM.toFixed(1)}m)`
+        : this.i18n.t("obs_jump_pk", "📍 Ir al PK");
       const jumpBtnHtml = canJump
         ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:var(--bg-overlay);color:var(--accent-cyan);border-color:var(--accent-primary);font-weight:600;" title="Saltar al punto de mayor aproximación a este obstáculo (${rep.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista">${jumpLabel}</button>`
         : "";
@@ -2950,6 +3011,18 @@ export class SweptPathApp {
     );
   }
 
+  _translateStatus(status, fallbackLabel) {
+    const map = {
+      CLEAR: "status_clear",
+      MARGIN_VIOLATION: "status_margin_violation",
+      RESTRICTED_INVASION: "status_restricted_invasion",
+      COLLISION: "status_collision",
+      NOT_EVALUABLE: "status_not_evaluable"
+    };
+    const key = map[status];
+    return key ? this.i18n.t(key, fallbackLabel) : (fallbackLabel || status || "");
+  }
+
   _updateTopTelemetryBar() {
     const sweptEl = document.getElementById("kpi-swept-width");
     const distEl = document.getElementById("kpi-total-dist");
@@ -2963,18 +3036,20 @@ export class SweptPathApp {
       if (sweptEl) sweptEl.textContent = "—";
       if (distEl) distEl.textContent = "—";
       if (steerEl) steerEl.textContent = `0.0° / ${this.vehicle?.tractor?.maxSteerAngleDeg || 38}°`;
-      if (articEl) articEl.textContent = this.vehicle?.hasTrailer ? "0.0°" : "N/A (Rígido)";
+      if (articEl) articEl.textContent = this.vehicle?.hasTrailer ? "0.0°" : this.i18n.t("lbl_rigid_na", "N/A (Rígido)");
       if (clearanceEl) clearanceEl.textContent = "—";
       if (statusBadge) {
         statusBadge.className = "status-banner-pill status-CLEAR";
-        statusBadge.textContent = "LISTO (SIN SIMULACIÓN ACTIVA)";
+        statusBadge.textContent = this.i18n.t("status_ready_no_sim", "LISTO (SIN SIMULACIÓN ACTIVA)");
         statusBadge.style.cursor = "default";
         statusBadge.onclick = null;
       }
       if (btnJump) {
-        btnJump.textContent = "📍 Ir al PK crítico";
+        btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 Ir al PK crítico");
         btnJump.title = "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
       }
+      this._updateTimelineInterferenceTrack();
+      this._updateTimelineLiveAlert(0);
       return;
     }
 
@@ -3007,7 +3082,7 @@ export class SweptPathApp {
 
     if (statusBadge && rep) {
       statusBadge.className = `status-banner-pill status-${rep.globalStatus}`;
-      statusBadge.textContent = rep.globalStatusLabel;
+      statusBadge.textContent = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
       if (rep.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined && rep.globalStatus !== "CLEAR") {
         statusBadge.style.cursor = "pointer";
         statusBadge.title = `Haga clic para saltar al punto crítico en PK ${rep.criticalInteraction.distAlongPathM?.toFixed(2) ?? 0} m`;
@@ -3032,11 +3107,14 @@ export class SweptPathApp {
     } else if (statusBadge && !rep) {
       statusBadge.className = "status-banner-pill status-CLEAR";
       statusBadge.textContent = (!this.maneuver || !this.maneuver.segments || this.maneuver.segments.length === 0)
-        ? "LISTO (VEHÍCULO EN REPOSO)"
-        : "SIN INTERFERENCIAS DETECTADAS";
+        ? this.i18n.t("status_ready_idle", "LISTO (VEHÍCULO EN REPOSO)")
+        : this.i18n.t("status_no_interferences", "SIN INTERFERENCIAS DETECTADAS");
       statusBadge.style.cursor = "default";
       statusBadge.onclick = null;
     }
+
+    this._updateTimelineInterferenceTrack();
+    this._updateTimelineLiveAlert(Math.floor(this.currentFrameFloat || 0));
   }
 
   _syncFrameToViewers(frameIdx) {
@@ -3051,11 +3129,13 @@ export class SweptPathApp {
 
     const labelEl = document.getElementById("timeline-readout");
     if (st && labelEl) {
-      const dirBadge = st.direction === -1 ? "ATRÁS" : "AVANCE";
+      const dirBadge = st.direction === -1
+        ? this.i18n.t("lbl_reverse_short", "ATRÁS")
+        : this.i18n.t("lbl_forward_short", "AVANCE");
       const steerVal = Number(st.steerAngleDeg ?? 0).toFixed(1);
       const isRigidVeh = !this.vehicle?.hasTrailer;
       const articText = isRigidVeh
-        ? "γ=N/A (Rígido)"
+        ? `γ=${this.i18n.t("lbl_rigid_na", "N/A (Rígido)")}`
         : `γ=${Number(st.articulationAngleDeg ?? st.articulationDeg ?? 0).toFixed(1)}°`;
       labelEl.textContent = `PK ${st.dist.toFixed(2)} m / ${this.simResult.summary.totalDistanceM.toFixed(2)} m (${dirBadge}) · δ=${steerVal}° · ${articText}`;
     }
@@ -3063,11 +3143,124 @@ export class SweptPathApp {
     if (this.isCurvesPanelOpen) {
       this._updatePKCursor(clamped);
     }
+    this._updateTimelineLiveAlert(clamped);
+  }
+
+  _updateTimelineInterferenceTrack() {
+    const slider = document.getElementById("slider-timeline");
+    const markersEl = document.getElementById("timeline-interference-markers");
+    if (!slider || !markersEl) return;
+
+    markersEl.innerHTML = "";
+    const nStates = this.simResult?.states?.length || 0;
+    const reports = this.interferenceReport?.obstacleReports || [];
+    const activeIncidents = reports.filter(
+      (r) =>
+        (r.status === "COLLISION" || r.status === "RESTRICTED_INVASION" || r.status === "MARGIN_VIOLATION") &&
+        Number.isFinite(r.stepIndex)
+    );
+
+    if (nStates < 2 || activeIncidents.length === 0) {
+      slider.style.background = "#10b981";
+      return;
+    }
+
+    const maxIdx = nStates - 1;
+    const halfWin = Math.max(2, Math.round(nStates * 0.015));
+    const severity = new Uint8Array(nStates); // 0=ok, 1=margin, 2=collision
+
+    for (const rep of activeIncidents) {
+      const sev = rep.status === "MARGIN_VIOLATION" ? 1 : 2;
+      const from = Math.max(0, rep.stepIndex - halfWin);
+      const to = Math.min(maxIdx, rep.stepIndex + halfWin);
+      for (let i = from; i <= to; i++) {
+        if (sev > severity[i]) severity[i] = sev;
+      }
+
+      const pct = Math.max(0, Math.min(100, (rep.stepIndex / maxIdx) * 100));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `timeline-marker-btn ${sev === 2 ? "is-collision" : "is-margin"}`;
+      btn.style.left = `${pct.toFixed(2)}%`;
+      const distTxt = rep.minDistanceM !== null ? ` (${rep.minDistanceM.toFixed(2).replace(".", ",")} m)` : "";
+      const pkTxt = Number.isFinite(rep.distAlongPathM) ? `PK ${rep.distAlongPathM.toFixed(1).replace(".", ",")} m` : "";
+      btn.title = `${rep.statusLabel}: ${rep.name}${distTxt}${pkTxt ? ` — ${pkTxt}` : ""}. Clic para ir a este punto.`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.currentFrameFloat = rep.stepIndex;
+        this._syncFrameToViewers(rep.stepIndex);
+        if (rep.pointOnVehicle && this.viewer2D) {
+          this.viewer2D.triggerFlashCircle(
+            rep.pointOnVehicle[0],
+            rep.pointOnVehicle[1],
+            sev === 2 ? "#ef4444" : "#f59e0b"
+          );
+        }
+      });
+      markersEl.appendChild(btn);
+    }
+
+    const colorFor = (sev) => (sev === 2 ? "#ef4444" : sev === 1 ? "#f59e0b" : "#10b981");
+    const stops = [];
+    let runStart = 0;
+    for (let i = 1; i <= nStates; i++) {
+      if (i === nStates || severity[i] !== severity[runStart]) {
+        const p0 = ((runStart / maxIdx) * 100).toFixed(2);
+        const p1 = (((i - 1) / maxIdx) * 100).toFixed(2);
+        const col = colorFor(severity[runStart]);
+        stops.push(`${col} ${p0}%`, `${col} ${p1}%`);
+        runStart = i;
+      }
+    }
+    slider.style.background = `linear-gradient(to right, ${stops.join(", ")})`;
+  }
+
+  _updateTimelineLiveAlert(frameIdx) {
+    const alertEl = document.getElementById("timeline-live-alert");
+    if (!alertEl) return;
+    const nStates = this.simResult?.states?.length || 0;
+    const reports = this.interferenceReport?.obstacleReports || [];
+    if (nStates < 2 || reports.length === 0) {
+      alertEl.style.display = "none";
+      return;
+    }
+
+    const win = Math.max(4, Math.round(nStates * 0.02));
+    let best = null;
+    let bestScore = -1;
+    for (const rep of reports) {
+      if (rep.status !== "COLLISION" && rep.status !== "RESTRICTED_INVASION" && rep.status !== "MARGIN_VIOLATION") {
+        continue;
+      }
+      if (!Number.isFinite(rep.stepIndex)) continue;
+      const dist = Math.abs(frameIdx - rep.stepIndex);
+      if (dist > win) continue;
+      const sevWeight = rep.status === "MARGIN_VIOLATION" ? 1000 : 2000;
+      const score = sevWeight - dist;
+      if (score > bestScore) {
+        bestScore = score;
+        best = rep;
+      }
+    }
+
+    if (!best) {
+      alertEl.style.display = "none";
+      return;
+    }
+
+    const isCollision = best.status !== "MARGIN_VIOLATION";
+    alertEl.className = `timeline-live-alert ${isCollision ? "is-collision" : "is-margin"}`;
+    const shortName = String(best.name || "Obstáculo").slice(0, 22);
+    alertEl.textContent = isCollision
+      ? `⚠ ${this.i18n.t("alert_collision_short", "Colisión")}: ${shortName}`
+      : `⚠ ${this.i18n.t("alert_margin_short", "Margen")} ${best.minDistanceM.toFixed(2).replace(".", ",")} m: ${shortName}`;
+    alertEl.title = `${best.statusLabel} — ${best.name}`;
+    alertEl.style.display = "inline-block";
   }
 
   _updatePlayButtonUI() {
     const btn = document.getElementById("btn-play-toggle");
-    btn.textContent = this.isPlaying ? "⏸ Pausar" : "▶ Reproducir";
+    btn.textContent = this.isPlaying ? this.i18n.t("btn_pause") : this.i18n.t("btn_play");
     if (this.isPlaying) {
       this._startAnimationLoop();
     } else if (this._animRafId !== null) {
@@ -3166,6 +3359,19 @@ export class SweptPathApp {
     } catch (err) {
       console.error("Error al procesar archivo(s) GeoJSON:", err);
       this.showToast(`Error al procesar GeoJSON: ${err.message}`, "danger");
+    }
+  }
+
+  _updateCadBackgroundLayerUI() {
+    const chk = document.getElementById("chk-layer-cad-bg");
+    if (!chk) return;
+    const hasCadBg = Array.isArray(this.cadBackgroundEntities) && this.cadBackgroundEntities.length > 0;
+    chk.disabled = !hasCadBg;
+    const label = chk.closest("label.layer-check");
+    if (label) {
+      label.style.opacity = hasCadBg ? "" : "0.45";
+      label.style.cursor = hasCadBg ? "" : "not-allowed";
+      label.title = hasCadBg ? "" : "No hay plano de fondo CAD cargado en el mapa";
     }
   }
 
@@ -3346,6 +3552,7 @@ export class SweptPathApp {
     }
 
     this._renderObstaclesListUI();
+    this._updateCadBackgroundLayerUI();
 
     if (!appendMode) {
       if (scenario.maneuver && scenario.maneuver.segments && scenario.maneuver.segments.length > 0) {
@@ -3776,6 +3983,7 @@ export class SweptPathApp {
         this.referenceAxes = scenario.referenceAxes || [];
         this.cadBackgroundEntities = scenario.backgroundEntities || [];
         this._renderObstaclesListUI();
+        this._updateCadBackgroundLayerUI();
 
         // Alineación PNOA si el DXF viene en UTM y el usuario la activó
         let pnoaAligned = false;

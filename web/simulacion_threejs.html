@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TurnSim (OSPA) — Simulador de Trayectorias de Barrido de Vehículos Pesados (Swept Path Analysis)</title>
+  <title>TurnSim (OSPA) — Simulador de trayectorias de barrido de vehículos pesados (Swept Path Analysis)</title>
   <meta name="description" content="Aplicación web técnica para el análisis cinemático y geométrico de trayectorias de barrido (Swept Path Analysis) de camiones articulados y vehículos pesados. Visualización 2D/3D, importación/exportación CAD DXF, detección de colisiones e informes PDF." />
   <meta name="keywords" content="swept path analysis, trayectoria de barrido, giro de camiones, vehículos articulados, tractriz, ingeniería civil, diseño viario, seguridad vial, logística industrial, CAD DXF, Directiva 96/53/CE" />
   <meta name="author" content="TurnSim / Open Swept Path Analyzer (OSPA)" />
@@ -18,7 +18,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
   <meta property="og:site_name" content="TurnSim / OSPA" />
-  <meta property="og:title" content="TurnSim (OSPA) — Simulador de Trayectorias de Barrido de Vehículos Pesados" />
+  <meta property="og:title" content="TurnSim (OSPA) — Simulador de trayectorias de barrido de vehículos pesados" />
   <meta property="og:description" content="Simulador cinemático y geométrico en navegador para maniobras de vehículos articulados con soporte CAD DXF, visor 2D/3D sincronizado y control de colisiones." />
 
   <!-- Twitter Cards -->
@@ -1386,7 +1386,8 @@ details.viewport-legend:not([open]) > summary::after {
 /* Barra flotante de recuperación de guardado automático (UX-07) */
 .autosave-banner {
   position: absolute;
-  bottom: 68px;
+  top: 62px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   background: var(--bg-overlay-strong);
@@ -1406,7 +1407,7 @@ details.viewport-legend:not([open]) > summary::after {
 @keyframes autosaveFadeIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 10px);
+    transform: translate(-50%, -10px);
   }
   to {
     opacity: 1;
@@ -1422,7 +1423,7 @@ details.viewport-legend:not([open]) > summary::after {
 /* Panel de Curvas de Telemetría a lo largo del recorrido PK (UX-09) */
 .panel-pk-curves {
   position: absolute;
-  bottom: 68px;
+  bottom: 88px;
   left: 12px;
   right: 12px;
   height: 155px;
@@ -1851,25 +1852,25 @@ details.viewport-legend:not([open]) > summary::after {
 /* Cápsula flotante de simulación y telemetría */
 .bottom-timeline-bar.simulation-capsule {
   position: absolute;
-  bottom: 12px;
+  bottom: 34px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(1160px, calc(100% - 32px));
-  min-height: 46px;
+  width: min(1180px, calc(100% - 32px));
+  min-height: 44px;
   height: auto;
   background: var(--bg-overlay);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  padding: 6px 14px;
+  padding: 5px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 10px;
+  gap: 6px 8px;
   box-shadow: var(--shadow-panel);
-  z-index: 30;
+  z-index: 35;
 }
 
 .bottom-timeline-bar.simulation-capsule .btn,
@@ -1878,10 +1879,88 @@ details.viewport-legend:not([open]) > summary::after {
   flex-shrink: 0;
 }
 
+.capsule-slider-wrap {
+  position: relative;
+  flex: 1 1 130px;
+  min-width: 90px;
+  display: flex;
+  align-items: center;
+}
+
 .capsule-track {
-  flex: 1 1 110px;
-  min-width: 80px;
-  background: linear-gradient(to right, #10b981 0%, #10b981 35%, #f59e0b 35%, #f59e0b 55%, #0284c7 55%, #0284c7 100%) !important;
+  width: 100%;
+  margin: 0;
+  background: #10b981;
+}
+
+.timeline-interference-markers {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 50%;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.timeline-marker-btn {
+  position: absolute;
+  top: -11px;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.85);
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease;
+}
+
+.timeline-marker-btn:hover {
+  transform: translateX(-50%) scale(1.25);
+}
+
+.timeline-marker-btn.is-collision {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
+}
+
+.timeline-marker-btn.is-margin {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
+}
+
+.timeline-live-alert {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.timeline-live-alert.is-collision {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border: 1px solid #ef4444;
+}
+
+.timeline-live-alert.is-margin {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border: 1px solid #f59e0b;
+}
+
+body[data-theme="light"] .timeline-live-alert.is-collision {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+body[data-theme="light"] .timeline-live-alert.is-margin {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
 }
 
 .timeline-readout-capsule {
@@ -2036,11 +2115,11 @@ body[data-theme="light"] input:disabled {
 
 @media (max-height: 900px) {
   .bottom-timeline-bar.simulation-capsule {
-    bottom: 6px;
+    bottom: 30px;
     min-height: 40px;
     height: auto;
     padding: 4px 10px;
-    gap: 6px 8px;
+    gap: 5px 7px;
   }
   .floating-curves-panel {
     bottom: 56px;
@@ -2064,7 +2143,7 @@ body[data-theme="light"] input:disabled {
         <div class="brand-badge">T</div>
         <div class="brand-title">TurnSim</div>
         <div class="project-pill" title="Título del proyecto o expediente de simulación">
-          <input type="text" id="inp-project-name" value="Estudio de Seguridad Vial — Simulación de Barrido" class="project-name-input" />
+          <input type="text" id="inp-project-name" value="Estudio de seguridad vial: simulación de barrido" class="project-name-input" />
         </div>
       </div>
 
@@ -2072,32 +2151,32 @@ body[data-theme="light"] input:disabled {
       <nav class="header-stepper">
         <div class="stepper-pill active" data-stage="1" id="step-node-1">
           <div class="step-dot">1</div>
-          <span>1. Escenario</span>
+          <span data-i18n="step_1">1. Escenario</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="2" id="step-node-2">
           <div class="step-dot">2</div>
-          <span>2. Vehículo</span>
+          <span data-i18n="step_2">2. Vehículo</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="3" id="step-node-3">
           <div class="step-dot">3</div>
-          <span>3. Maniobra</span>
+          <span data-i18n="step_3">3. Maniobra</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="4" id="step-node-4">
           <div class="step-dot">4</div>
-          <span>4. Simulación</span>
+          <span data-i18n="step_4">4. Simulación</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="5" id="step-node-5">
           <div class="step-dot">5</div>
-          <span>5. Análisis</span>
+          <span data-i18n="step_5">5. Análisis</span>
         </div>
         <span class="stepper-sep">▶</span>
         <div class="stepper-pill" data-stage="6" id="step-node-6">
           <div class="step-dot">6</div>
-          <span>6. Exportar</span>
+          <span data-i18n="step_6">6. Exportar</span>
         </div>
       </nav>
 
@@ -2150,31 +2229,31 @@ body[data-theme="light"] input:disabled {
           <!-- ETAPA 1: ESCENARIO Y MAPA BASE -->
           <div class="stage-section-block" id="stage-block-1">
             <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:6px;padding:10px;margin-bottom:10px;">
-              <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;">🛰️ Opción 1: Usar solo mapa base (sin plano CAD)</div>
-              <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;">
+              <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;" data-i18n="opt1_title">🛰️ Opción 1: Usar solo mapa base (sin plano CAD)</div>
+              <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;" data-i18n="opt1_desc">
                 Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:
               </div>
               <div style="display:flex;gap:6px;">
-                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Ortofoto PNOA</button>
-                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;">🛰️ Servicio XYZ</button>
+                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_pnoa">🛰️ Ortofoto PNOA</button>
+                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
               </div>
             </div>
 
-            <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">📂 Opción 2: Cargar plano CAD o GIS (opcional)</div>
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;" data-i18n="opt2_title">📂 Opción 2: Cargar plano CAD o GIS (opcional)</div>
             <!-- Zona de Carga de archivo CAD DXF / GIS GeoJSON -->
             <div id="dxf-drop-zone" class="dxf-drop-zone" title="Arrastre aquí un archivo .dxf o uno o varios archivos .geojson, o haga clic para seleccionarlos">
-              <div class="dxf-drop-title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
-              <div class="dxf-drop-hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
+              <div class="dxf-drop-title" data-i18n="dxf_drop_title">📂 Cargar plano CAD o GIS (.DXF, .GeoJSON)</div>
+              <div class="dxf-drop-hint" data-i18n="dxf_drop_hint">Arrastre un DXF multicapa o 1 o varios GeoJSON (ejes + obstáculos), o haga clic para examinar</div>
               <input type="file" id="inp-dxf-file" accept=".dxf,.geojson,.json" multiple style="display:none;" />
             </div>
 
             <div class="form-group" style="margin-top:10px;">
-              <label class="form-label" for="select-scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
+              <label class="form-label" for="select-scenario" data-i18n="lbl_scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
               <select id="select-scenario"></select>
             </div>
 
             <div class="nav-step-buttons">
-              <button type="button" class="btn btn-primary btn-sm btn-block btn-goto-stage" data-target="2">Avanzar a 2. Vehículo ▶</button>
+              <button type="button" class="btn btn-primary btn-sm btn-block btn-goto-stage" data-target="2" data-i18n="btn_next_vehicle">Avanzar a 2. Vehículo ▶</button>
             </div>
           </div>
 
@@ -2182,20 +2261,20 @@ body[data-theme="light"] input:disabled {
           <div class="stage-section-block" id="stage-block-2" style="display:none;">
             <!-- SECCIÓN A: SELECCIÓN DE VEHÍCULO -->
             <details class="panel-section" open>
-              <summary><h2>A. Selección de vehículo de diseño</h2></summary>
+              <summary><h2 data-i18n="section_a_title">A. Selección de vehículo de diseño</h2></summary>
               <div class="section-body">
                 <div class="form-group">
-                  <label class="form-label" for="select-vehicle">Vehículo preconfigurado</label>
+                  <label class="form-label" for="select-vehicle" data-i18n="lbl_vehicle_preset">Vehículo preconfigurado</label>
                   <select id="select-vehicle"></select>
                 </div>
 
-                <div class="subtitle-divider" style="margin-top:10px;">Selección independiente y combinaciones</div>
+                <div class="subtitle-divider" style="margin-top:10px;" data-i18n="lbl_independent_select">Selección independiente y combinaciones</div>
                 <div class="form-group">
-                  <label class="form-label" for="select-tractor">Cabeza tractora (4x2)</label>
+                  <label class="form-label" for="select-tractor" data-i18n="lbl_tractor_select">Cabeza tractora (4x2)</label>
                   <select id="select-tractor"></select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="select-trailer">Semirremolque (3 ejes)</label>
+                  <label class="form-label" for="select-trailer" data-i18n="lbl_trailer_select">Semirremolque (3 ejes)</label>
                   <select id="select-trailer"></select>
                 </div>
 
@@ -2209,78 +2288,78 @@ body[data-theme="light"] input:disabled {
 
             <!-- SECCIÓN B: PERSONALIZACIÓN GEOMÉTRICA -->
             <details class="panel-section">
-              <summary><h2>B. Personalización geométrica</h2></summary>
+              <summary><h2 data-i18n="section_b_title">B. Personalización geométrica</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Cabeza tractora (4x2)</div>
+                <div class="subtitle-divider" data-i18n="sub_tractor_params">Cabeza tractora (4x2)</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-tr-wb">Batalla L<sub>wb</sub> (m)</label>
+                    <label class="form-label" for="inp-tr-wb" data-i18n="lbl_tr_wb">Batalla L<sub>wb</sub> (m)</label>
                     <input type="number" id="inp-tr-wb" step="0.05" min="2.5" max="6.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-w">Anchura W (m)</label>
+                    <label class="form-label" for="inp-tr-w" data-i18n="lbl_tr_w">Anchura W (m)</label>
                     <input type="number" id="inp-tr-w" step="0.02" min="2.0" max="3.0" />
                   </div>
                 </div>
                 <div class="form-row-3">
                   <div>
-                    <label class="form-label" for="inp-tr-fo">Vol. del. (m)</label>
+                    <label class="form-label" for="inp-tr-fo" data-i18n="lbl_tr_fo">Vol. del. (m)</label>
                     <input type="number" id="inp-tr-fo" step="0.02" min="0.5" max="2.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-ro">Vol. tras. (m)</label>
+                    <label class="form-label" for="inp-tr-ro" data-i18n="lbl_tr_ro">Vol. tras. (m)</label>
                     <input type="number" id="inp-tr-ro" step="0.02" min="0.4" max="2.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-track">Vía ejes (m)</label>
+                    <label class="form-label" for="inp-tr-track" data-i18n="lbl_tr_track">Vía ejes (m)</label>
                     <input type="number" id="inp-tr-track" step="0.02" min="1.6" max="2.4" />
                   </div>
                 </div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-tr-hitch" title="Positivo = por delante del eje motriz trasero">Avance 5.ª rueda h (m)</label>
+                    <label class="form-label" for="inp-tr-hitch" title="Positivo = por delante del eje motriz trasero" data-i18n="lbl_tr_hitch">Avance 5.ª rueda h (m)</label>
                     <input type="number" id="inp-tr-hitch" step="0.02" min="-1.5" max="1.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-tr-steer">Ángulo máx. dir. δ (°)</label>
+                    <label class="form-label" for="inp-tr-steer" data-i18n="lbl_tr_steer">Ángulo máx. dir. δ (°)</label>
                     <input type="number" id="inp-tr-steer" step="0.5" min="25" max="55" />
                   </div>
                 </div>
 
-                <div id="badge-rigid-vehicle" class="badge-rigid-pill" style="display:none;">Vehículo rígido sin semirremolque (Cuerpo único)</div>
+                <div id="badge-rigid-vehicle" class="badge-rigid-pill" style="display:none;" data-i18n="badge_rigid">Vehículo rígido sin semirremolque (Cuerpo único)</div>
                 <div id="group-trailer-params">
-                  <div class="subtitle-divider">Semirremolque (3 ejes trídem)</div>
+                  <div class="subtitle-divider" data-i18n="sub_trailer_params">Semirremolque (3 ejes trídem)</div>
                   <div class="form-row">
                     <div>
-                      <label class="form-label" for="inp-tl-wb">Kingpin a trídem L<sub>t</sub> (m)</label>
+                      <label class="form-label" for="inp-tl-wb" data-i18n="lbl_tl_wb">Kingpin a trídem L<sub>t</sub> (m)</label>
                       <input type="number" id="inp-tl-wb" step="0.05" min="4.5" max="11.0" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-w">Anchura W<sub>t</sub> (m)</label>
+                      <label class="form-label" for="inp-tl-w" data-i18n="lbl_tl_w">Anchura W<sub>t</sub> (m)</label>
                       <input type="number" id="inp-tl-w" step="0.02" min="2.0" max="3.0" />
                     </div>
                   </div>
                   <div class="form-row-3">
                     <div>
-                      <label class="form-label" for="inp-tl-fo">Vol. del. (m)</label>
+                      <label class="form-label" for="inp-tl-fo" data-i18n="lbl_tl_fo">Vol. del. (m)</label>
                       <input type="number" id="inp-tl-fo" step="0.05" min="0.5" max="2.5" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-ro">Vol. tras. (m)</label>
+                      <label class="form-label" for="inp-tl-ro" data-i18n="lbl_tl_ro">Vol. tras. (m)</label>
                       <input type="number" id="inp-tl-ro" step="0.05" min="0.5" max="4.5" />
                     </div>
                     <div>
-                      <label class="form-label" for="inp-tl-spacing">Sep. ejes (m)</label>
+                      <label class="form-label" for="inp-tl-spacing" data-i18n="lbl_tl_spacing">Sep. ejes (m)</label>
                       <input type="number" id="inp-tl-spacing" step="0.02" min="1.0" max="2.0" />
                     </div>
                   </div>
                   <div class="form-row">
                     <div>
-                      <label class="form-label" for="inp-lim-artic">Límite tijera γ<sub>máx</sub> (°)</label>
+                      <label class="form-label" for="inp-lim-artic" data-i18n="lbl_lim_artic">Límite tijera γ<sub>máx</sub> (°)</label>
                       <input type="number" id="inp-lim-artic" step="1" min="45" max="110" />
                     </div>
                     <div style="display:flex;align-items:flex-end;">
-                      <button type="button" id="btn-reset-vehicle" class="btn btn-outline btn-block" style="margin:0;">Restaurar original</button>
+                      <button type="button" id="btn-reset-vehicle" class="btn btn-outline btn-block" style="margin:0;" data-i18n="btn_reset_vehicle">Restaurar original</button>
                     </div>
                   </div>
                 </div>
@@ -2288,8 +2367,8 @@ body[data-theme="light"] input:disabled {
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="1">◀ Escenario</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="3">3. Maniobra ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="1" data-i18n="btn_prev_scenario">◀ Escenario</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="3" data-i18n="btn_next_maneuver">3. Maniobra ▶</button>
             </div>
           </div>
 
@@ -2297,43 +2376,43 @@ body[data-theme="light"] input:disabled {
           <div class="stage-section-block" id="stage-block-3" style="display:none;">
             <!-- SECCIÓN C: CONFIGURACIÓN DE LA MANIOBRA -->
             <details class="panel-section" open>
-              <summary><h2>C. Configuración de la maniobra</h2></summary>
+              <summary><h2 data-i18n="section_c_title">C. Configuración de la maniobra</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Posición y orientación inicial</div>
+                <div class="subtitle-divider" data-i18n="sub_initial_pose">Posición y orientación inicial</div>
                 <div class="form-row-3">
                   <div>
-                    <label class="form-label" for="inp-pose-x">X<sub>0</sub> (m)</label>
+                    <label class="form-label" for="inp-pose-x" data-i18n="lbl_pose_x">X<sub>0</sub> (m)</label>
                     <input type="number" id="inp-pose-x" step="0.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-pose-y">Y<sub>0</sub> (m)</label>
+                    <label class="form-label" for="inp-pose-y" data-i18n="lbl_pose_y">Y<sub>0</sub> (m)</label>
                     <input type="number" id="inp-pose-y" step="0.5" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-pose-heading">Azimut θ<sub>0</sub> (°)</label>
+                    <label class="form-label" for="inp-pose-heading" data-i18n="lbl_pose_heading">Azimut θ<sub>0</sub> (°)</label>
                     <input type="number" id="inp-pose-heading" step="5" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="inp-pose-artic">Articulación inicial tractora-remolque γ<sub>0</sub> (°)</label>
+                  <label class="form-label" for="inp-pose-artic" data-i18n="lbl_pose_artic">Articulación inicial tractora-remolque γ<sub>0</sub> (°)</label>
                   <input type="number" id="inp-pose-artic" step="2" min="-75" max="75" value="0" />
                 </div>
 
-                <div class="subtitle-divider">Trazado interactivo y tramos de maniobra</div>
+                <div class="subtitle-divider" data-i18n="sub_interactive_trace">Trazado interactivo y tramos de maniobra</div>
                 <div class="form-row" style="margin-bottom:8px;">
-                  <button type="button" id="btn-draw-waypoints-sidebar" class="btn btn-primary btn-sm" style="flex:1;" title="Activar trazado / edición interactiva en el visor 2D (clic en plano para añadir o arrastrar puntos)">✏️ Trazar ruta 2D</button>
+                  <button type="button" id="btn-draw-waypoints-sidebar" class="btn btn-primary btn-sm" style="flex:1;" title="Activar trazado / edición interactiva en el visor 2D (clic en plano para añadir o arrastrar puntos)" data-i18n="btn_draw_waypoints_sidebar">✏️ Trazar ruta 2D</button>
                   <button type="button" id="btn-clear-path-sidebar" class="btn btn-outline btn-sm" style="color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
                 </div>
                 <div id="segments-list" class="segment-list"></div>
                 <div class="form-row">
-                  <button type="button" id="btn-add-straight" class="btn btn-outline btn-sm">+ Añadir recta</button>
-                  <button type="button" id="btn-add-arc" class="btn btn-outline btn-sm">+ Añadir curva</button>
+                  <button type="button" id="btn-add-straight" class="btn btn-outline btn-sm" data-i18n="btn_add_straight">+ Añadir recta</button>
+                  <button type="button" id="btn-add-arc" class="btn btn-outline btn-sm" data-i18n="btn_add_arc">+ Añadir curva</button>
                 </div>
 
                 <details style="margin-top:8px;background:var(--bg-input);padding:6px 8px;border-radius:5px;border:1px solid var(--border-color);">
-                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent-cyan);">Generar por puntos de paso (Waypoints X, Y)</summary>
+                  <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent-cyan);" data-i18n="lbl_waypoints_collapsible">Generar por puntos de paso (Waypoints X, Y)</summary>
                   <div style="margin-top:6px;">
-                    <label class="form-label" for="inp-waypoints-text">Lista de coordenadas X, Y [D|R] (una por línea)</label>
+                    <label class="form-label" for="inp-waypoints-text" data-i18n="lbl_waypoints_text">Lista de coordenadas X, Y [D|R] (una por línea)</label>
                     <textarea id="inp-waypoints-text" rows="3" style="width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-color);border-radius:4px;font-family:monospace;font-size:11px;padding:5px;">0, 0
 20, 0
 20, 20</textarea>
@@ -2343,36 +2422,36 @@ body[data-theme="light"] input:disabled {
                     </div>
                     <div class="form-row-3" style="margin-top:5px;">
                       <div>
-                        <label class="form-label" for="sel-waypoints-mode">Método trazado</label>
+                        <label class="form-label" for="sel-waypoints-mode" data-i18n="lbl_waypoints_method">Método trazado</label>
                         <select id="sel-waypoints-mode">
                           <option value="spline" selected>⚡ Spline CAD (Continuo)</option>
                           <option value="fillet">📐 Polilínea + Arcos R</option>
                         </select>
                       </div>
                       <div id="col-waypoints-radius" style="display:none;">
-                        <label class="form-label" for="inp-waypoints-radius">Radio acuerdo (m)</label>
+                        <label class="form-label" for="inp-waypoints-radius" data-i18n="lbl_waypoints_radius">Radio acuerdo (m)</label>
                         <input type="number" id="inp-waypoints-radius" value="12.5" step="0.5" min="5" />
                       </div>
                       <div>
-                        <label class="form-label" for="sel-waypoints-dir">Sentido</label>
+                        <label class="form-label" for="sel-waypoints-dir" data-i18n="lbl_waypoints_dir">Sentido</label>
                         <select id="sel-waypoints-dir">
-                          <option value="1">Avance</option>
-                          <option value="-1">Marcha atrás</option>
+                          <option value="1" data-i18n="opt_dir_forward">Avance</option>
+                          <option value="-1" data-i18n="opt_dir_reverse">Marcha atrás</option>
                         </select>
                       </div>
                     </div>
-                    <button type="button" id="btn-apply-waypoints" class="btn btn-primary btn-sm btn-block">Generar tramos desde puntos</button>
+                    <button type="button" id="btn-apply-waypoints" class="btn btn-primary btn-sm btn-block" data-i18n="btn_apply_waypoints">Generar tramos desde puntos</button>
                   </div>
                 </details>
 
-                <div class="subtitle-divider">Paso de integración numérica</div>
+                <div class="subtitle-divider" data-i18n="sub_integration_step">Paso de integración numérica</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-step-straight">Paso recta Δs (m)</label>
+                    <label class="form-label" for="inp-step-straight" data-i18n="lbl_step_straight">Paso recta Δs (m)</label>
                     <input type="number" id="inp-step-straight" value="0.15" step="0.05" min="0.05" max="0.50" />
                   </div>
                   <div>
-                    <label class="form-label" for="inp-step-arc">Paso curva Δθ (°)</label>
+                    <label class="form-label" for="inp-step-arc" data-i18n="lbl_step_arc">Paso curva Δθ (°)</label>
                     <input type="number" id="inp-step-arc" value="1.0" step="0.25" min="0.25" max="3.0" />
                   </div>
                 </div>
@@ -2380,8 +2459,8 @@ body[data-theme="light"] input:disabled {
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="2">◀ Vehículo</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4">4. Simulación ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="2" data-i18n="btn_prev_vehicle">◀ Vehículo</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4" data-i18n="btn_next_sim">4. Simulación ▶</button>
             </div>
           </div>
 
@@ -2391,35 +2470,35 @@ body[data-theme="light"] input:disabled {
             <details class="panel-section" open>
               <summary><h2>D. Capas técnicas visibles</h2></summary>
               <div class="section-body">
-                <label class="form-label">Modo de visualización principal</label>
+                <label class="form-label" data-i18n="lbl_view_mode">Modo de visualización principal</label>
                 <div class="view-mode-tabs">
-                  <button type="button" class="view-mode-btn active" data-mode="2d">Planta 2D</button>
-                  <button type="button" class="view-mode-btn" data-mode="3d">Visor 3D</button>
-                  <button type="button" class="view-mode-btn" data-mode="split">Dividida 2D+3D</button>
+                  <button type="button" class="view-mode-btn active" data-mode="2d" data-i18n="btn_view_2d">Planta 2D</button>
+                  <button type="button" class="view-mode-btn" data-mode="3d" data-i18n="btn_view_3d">Visor 3D</button>
+                  <button type="button" class="view-mode-btn" data-mode="split" data-i18n="btn_view_split">Dividida 2D+3D</button>
                 </div>
 
-                <div class="subtitle-divider">Capas técnicas visibles</div>
+                <div class="subtitle-divider" data-i18n="sub_visible_layers">Capas técnicas visibles</div>
                 <div class="layers-grid">
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-envelope" checked /> Envolvente física</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-margin" checked /> Margen seguridad</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-wheels" checked /> Huellas de ruedas</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-refs" checked /> Trazas ejes ref.</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-ghosts" checked /> Siluetas paso</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-obstacles" checked /> Obstáculos viarios</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-ref-axes" checked /> Ejes viales de referencia</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-cad-bg" checked /> Plano fondo CAD</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-dims" checked /> Cotas y holguras</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> Ruedas y kingpin</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> Cuadrícula métrica</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> 🛰️ Ortofoto PNOA (IGN)</label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> 🛰️ Servicio XYZ</label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-envelope" checked /> <span data-i18n="chk_envelope">Envolvente física</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-margin" checked /> <span data-i18n="chk_margin">Margen seguridad</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-wheels" checked /> <span data-i18n="chk_wheels">Huellas de ruedas</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-refs" checked /> <span data-i18n="chk_refs">Trazas ejes ref.</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-ghosts" checked /> <span data-i18n="chk_ghosts">Siluetas paso</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-obstacles" checked /> <span data-i18n="chk_obstacles">Obstáculos viarios</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-ref-axes" checked /> <span data-i18n="chk_ref_axes">Ejes viales de referencia</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-cad-bg" checked /> <span data-i18n="chk_cad_bg">Plano fondo CAD</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-dims" /> <span data-i18n="chk_dims">Cotas y holguras</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> <span data-i18n="chk_axles">Ruedas y kingpin</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> <span data-i18n="chk_grid">Cuadrícula métrica</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
                 </div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="3">◀ Maniobra</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="5">5. Análisis ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="3" data-i18n="btn_prev_maneuver">◀ Maniobra</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="5" data-i18n="btn_next_analysis">5. Análisis ▶</button>
             </div>
           </div>
 
@@ -2427,28 +2506,28 @@ body[data-theme="light"] input:disabled {
           <div class="stage-section-block" id="stage-block-5" style="display:none;">
             <!-- SECCIÓN D2: MARGEN Y OBSTÁCULOS -->
             <details class="panel-section" open>
-              <summary><h2>E. Margen y obstáculos viarios</h2></summary>
+              <summary><h2 data-i18n="section_d_title">E. Margen y obstáculos viarios</h2></summary>
               <div class="section-body">
-                <div class="subtitle-divider">Margen de seguridad y obstáculos</div>
+                <div class="subtitle-divider" data-i18n="sub_safety_and_obs">Margen de seguridad y obstáculos</div>
                 <div class="form-row">
                   <div>
-                    <label class="form-label" for="inp-safety-margin">Margen lateral d<sub>seg</sub> (m)</label>
+                    <label class="form-label" for="inp-safety-margin" data-i18n="lbl_safety_margin">Margen lateral d<sub>seg</sub> (m)</label>
                     <input type="number" id="inp-safety-margin" value="0.30" step="0.05" min="0.0" max="2.0" />
                   </div>
                   <div style="display:flex;align-items:flex-end;">
-                    <button type="button" id="btn-add-obstacle" class="btn btn-outline btn-block" style="margin:0;">+ Añadir obstáculo</button>
+                    <button type="button" id="btn-add-obstacle" class="btn btn-outline btn-block" style="margin:0;" data-i18n="btn_add_obstacle">+ Añadir obstáculo</button>
                   </div>
                 </div>
-                <div style="font-size:10.5px;color:#94a3b8;margin-bottom:5px;">
-                  💡 En la vista 2D puede mover un obstáculo manteniendo pulsado <strong>Shift + arrastrar</strong>.
+                <div style="font-size:10.5px;color:#94a3b8;margin-bottom:5px;" data-i18n="obs_hint">
+                  💡 En la vista 2D puede mover un obstáculo manteniendo pulsado Shift + arrastrar.
                 </div>
                 <div id="obstacles-list" class="obstacle-list"></div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="4">◀ Simulación</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="6">6. Exportar ▶</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="4" data-i18n="btn_prev_sim">◀ Simulación</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="6" data-i18n="btn_next_export">6. Exportar ▶</button>
             </div>
           </div>
 
@@ -2456,7 +2535,7 @@ body[data-theme="light"] input:disabled {
           <div class="stage-section-block" id="stage-block-6" style="display:none;">
             <!-- SECCIÓN E: INFORMES Y EXPORTACIÓN -->
             <details class="panel-section" open>
-              <summary><h2>F. Informes técnicos y exportación CAD</h2></summary>
+              <summary><h2 data-i18n="section_e_title">F. Informes técnicos y exportación CAD</h2></summary>
               <div class="section-body">
                 <div class="subsection-title" style="margin-top:0;" data-i18n="diligence_section_title">Diligencia técnica del proyecto</div>
                 <div class="form-group">
@@ -2478,27 +2557,27 @@ body[data-theme="light"] input:disabled {
                   <input type="text" id="inp-diligence-organization" placeholder="Empresa, consultora u organismo" />
                 </div>
 
-                <button type="button" id="btn-export-report-pdf" class="btn btn-primary btn-block">
-                  📄 1. Generar Informe Técnico PDF Estructurado
+                <button type="button" id="btn-export-report-pdf" class="btn btn-primary btn-block" data-i18n="btn_export_pdf">
+                  📄 1. Generar informe técnico PDF estructurado
                 </button>
-                <button type="button" id="btn-export-snapshot" class="btn btn-outline btn-block">
-                  🖼️ 2. Exportación Gráfica del Visor (PDF / PNG)
+                <button type="button" id="btn-export-snapshot" class="btn btn-outline btn-block" data-i18n="btn_export_snapshot">
+                  🖼️ 2. Exportación gráfica del visor (PDF / PNG)
                 </button>
                 <div class="form-row" style="margin-top:4px;">
-                  <button type="button" id="btn-export-dxf" class="btn btn-outline btn-sm">📐 Descargar DXF (CAD)</button>
-                  <button type="button" id="btn-export-svg" class="btn btn-outline btn-sm">📏 Descargar SVG Escala</button>
+                  <button type="button" id="btn-export-dxf" class="btn btn-outline btn-sm" data-i18n="btn_export_dxf">📐 Descargar DXF (CAD)</button>
+                  <button type="button" id="btn-export-svg" class="btn btn-outline btn-sm" data-i18n="btn_export_svg">📏 Descargar SVG a escala</button>
                 </div>
                 <div class="form-row" style="margin-top:6px;">
-                  <button type="button" id="btn-export-session" class="btn btn-outline btn-sm">💾 Guardar proyecto</button>
-                  <button type="button" id="btn-import-session" class="btn btn-outline btn-sm">📂 Cargar proyecto</button>
+                  <button type="button" id="btn-export-session" class="btn btn-outline btn-sm" data-i18n="btn_export_session">💾 Guardar proyecto</button>
+                  <button type="button" id="btn-import-session" class="btn btn-outline btn-sm" data-i18n="btn_import_session">📂 Cargar proyecto</button>
                   <input type="file" id="inp-session-file" accept=".json,.turnsim.json" style="display:none;" />
                 </div>
               </div>
             </details>
 
             <div class="nav-step-buttons form-row">
-              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="5">◀ Análisis</button>
-              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4">✓ Volver al Visor</button>
+              <button type="button" class="btn btn-outline btn-sm btn-goto-stage" data-target="5" data-i18n="btn_prev_analysis">◀ Análisis</button>
+              <button type="button" class="btn btn-primary btn-sm btn-goto-stage" data-target="4" data-i18n="btn_back_viewer">✓ Volver al visor</button>
             </div>
           </div>
         </div>
@@ -2509,9 +2588,9 @@ body[data-theme="light"] input:disabled {
         <!-- HUD SUPERIOR FLOTANTE DE VISTAS (EN CABECERA DEL VISOR) -->
         <div class="floating-view-hud">
           <div class="view-mode-tabs">
-            <button type="button" class="view-mode-btn active" data-mode="2d">Planta 2D</button>
-            <button type="button" class="view-mode-btn" data-mode="3d">Visor 3D</button>
-            <button type="button" class="view-mode-btn" data-mode="split">Dividida 2D+3D</button>
+            <button type="button" class="view-mode-btn active" data-mode="2d" data-i18n="btn_view_2d">Planta 2D</button>
+            <button type="button" class="view-mode-btn" data-mode="3d" data-i18n="btn_view_3d">Visor 3D</button>
+            <button type="button" class="view-mode-btn" data-mode="split" data-i18n="btn_view_split">Dividida 2D+3D</button>
           </div>
         </div>
 
@@ -2525,23 +2604,23 @@ body[data-theme="light"] input:disabled {
 
           <!-- Panel 2D (Planta técnica principal) -->
           <div id="pane-2d" class="viewport-pane">
-            <div class="pane-badge">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>
+            <div class="pane-badge" data-i18n="badge_pane_2d">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>
             <div class="pane-toolbar">
-              <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)">✏️ Trazar/Editar ruta</button>
+              <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)" data-i18n="btn_draw_route">✏️ Trazar/Editar ruta</button>
               <button type="button" id="btn-toggle-draw-dir" class="btn btn-sm btn-outline" style="display:none;background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Alternar sentido de trazado desde el último vértice (Atajo: tecla R)">▶ Avance (D)</button>
               <button type="button" id="btn-toggle-spline-mode" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);font-size:11px;color:#38bdf8;border-color:#0284c7;" title="Alternar entre Spline CAD continua (sin quiebros en vértices) y Polilínea tradicional con acuerdos fijos">⚡ Spline CAD</button>
               <button type="button" id="btn-clear-path" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
-              <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)">📏 Medir distancia</button>
+              <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
               <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
               <span id="measure-result-pill" class="badge" style="display:none;background:rgba(14,165,233,0.18);color:#38bdf8;border:1px solid #0284c7;font-family:monospace;font-size:11px;padding:3px 9px;border-radius:4px;align-self:center;"></span>
-              <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);">⊡ Encuadrar 2D</button>
+              <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
             </div>
 
             <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
             <div class="basemap-dock" aria-label="Control de mapas base">
-              <span class="basemap-dock-label">Mapas base</span>
+              <span class="basemap-dock-label" data-i18n="lbl_basemaps_dock">Mapas base</span>
               <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
-                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor">🛰️ PNOA</button>
+                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
                 <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
               </div>
               <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
@@ -2560,19 +2639,19 @@ body[data-theme="light"] input:disabled {
 
           <!-- Panel 3D (Three.js complementario) -->
           <div id="pane-3d" class="viewport-pane">
-            <div class="pane-badge">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
+            <div class="pane-badge" data-i18n="badge_pane_3d">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
             <div class="pane-toolbar" style="right:14px;">
-              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación">🎥 Seguir vehículo</button>
-              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D">📐 Isométrica</button>
-              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D">🛰️ Cenital</button>
-              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);">⊡ Encuadrar 3D</button>
+              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación" data-i18n="btn_follow_3d">🎥 Seguir vehículo</button>
+              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
+              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
+              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>
           </div>
 
           <!-- Leyenda interactiva superpuesta en el visor -->
           <details class="viewport-legend">
-            <summary>📋 Leyenda de líneas y barrido</summary>
+            <summary data-i18n="legend_title">📋 Leyenda de líneas y barrido</summary>
             <div class="legend-body">
               <div class="legend-section-title">Áreas y contornos de barrido</div>
               <div class="legend-item">
@@ -2650,8 +2729,8 @@ body[data-theme="light"] input:disabled {
 
         <!-- CÁPSULA FLOTANTE DE SIMULACIÓN Y TELEMETRÍA (BARRA INFERIOR) -->
         <footer class="bottom-timeline-bar simulation-capsule">
-          <button type="button" id="btn-play-toggle" class="btn btn-primary btn-sm btn-play-capsule">▶ Reproducir</button>
-          <button type="button" id="btn-play-reset" class="btn btn-outline btn-sm">⏮ Inicio</button>
+          <button type="button" id="btn-play-toggle" class="btn btn-primary btn-sm btn-play-capsule" data-i18n="btn_play">▶ Reproducir</button>
+          <button type="button" id="btn-play-reset" class="btn btn-outline btn-sm" data-i18n="btn_reset_timeline">⏮ Inicio</button>
           <button type="button" id="btn-toggle-curves" class="btn btn-outline btn-sm" title="Mostrar u ocultar curvas de telemetría a lo largo del recorrido (PK)" data-i18n="btn_toggle_curves">📈 Curvas de telemetría</button>
           <select id="sel-play-speed" style="width:74px;" title="Velocidad de reproducción">
             <option value="0.5">0.5x</option>
@@ -2659,10 +2738,14 @@ body[data-theme="light"] input:disabled {
             <option value="2">2.0x</option>
             <option value="4">4.0x</option>
           </select>
-          <input type="range" id="slider-timeline" class="timeline-slider capsule-track" min="0" max="100" value="0" />
+          <div class="capsule-slider-wrap">
+            <input type="range" id="slider-timeline" class="timeline-slider capsule-track" min="0" max="100" value="0" />
+            <div id="timeline-interference-markers" class="timeline-interference-markers" aria-label="Marcadores de interferencias"></div>
+          </div>
           <div id="timeline-readout" class="timeline-readout-capsule">
             PK 0.00 m
           </div>
+          <span id="timeline-live-alert" class="timeline-live-alert" style="display:none;"></span>
 
           <!-- Microindicadores de telemetría en vivo -->
           <div class="capsule-kpis">
@@ -2877,7 +2960,7 @@ body[data-theme="light"] input:disabled {
       </ul>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">3. Envolventes de barrido (Swept Path Envelopes) y margen de seguridad</h3>
-      <p>La envolvente física de barrido representa la proyección horizontal del área total barrida por las carrocerías de la cabeza tractora y el semirremolque durante la maniobra. Adicionalmente, TurnSim calcula un <em>margen de seguridad</em> paramétrico (por defecto 0,30 m), generando un pasillo de gálibo holgado recomendado en el diseño de accesos viarios, plataformas logísticas y curvas cerradas.</p>
+      <p>La envolvente física de barrido representa la proyección horizontal del área total barrida por las carrocerías de la cabeza tractora y el semirremolque durante la maniobra. Adicionalmente, TurnSim calcula un margen de seguridad paramétrico (por defecto 0,30 m), generando un pasillo de gálibo holgado recomendado en el diseño de accesos viarios, plataformas logísticas y curvas cerradas.</p>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">4. Especificación técnica y catálogo de capas CAD DXF</h3>
       <p>El importador CAD reconoce entidades en archivos DXF (versiones R12 a R2018) y clasifica automáticamente las capas:</p>
@@ -11573,7 +11656,7 @@ const LOCALES = {
   es: {
     app_title: "TurnSim",
     app_subtitle: "SIMULADOR DE BARRIDO DE VEHÍCULOS PESADOS",
-    nav_methodology: "📘 Guía y Metodología",
+    nav_methodology: "📘 Guía y metodología",
     nav_jump_critical: "📍 Ir al PK crítico",
     nav_undo: "↩️ Deshacer",
     nav_redo: "↪️ Rehacer",
@@ -11672,12 +11755,12 @@ const LOCALES = {
     lbl_diligence_collegiate: "Colegiado n.º",
     lbl_diligence_date: "Fecha",
     lbl_diligence_organization: "Organismo o consultora",
-    btn_export_pdf: "📄 1. Generar Informe Técnico PDF Estructurado",
-    btn_export_snapshot: "🖼️ 2. Exportación Gráfica del Visor (PDF / PNG)",
+    btn_export_pdf: "📄 1. Generar informe técnico PDF estructurado",
+    btn_export_snapshot: "🖼️ 2. Exportación gráfica del visor (PDF / PNG)",
     btn_export_dxf: "📐 Descargar DXF (CAD)",
-    btn_export_svg: "📏 Descargar SVG Escala",
-    btn_export_session: "💾 Guardar Proyecto (.turnsim.json)",
-    btn_import_session: "📂 Cargar Proyecto (.turnsim.json)",
+    btn_export_svg: "📏 Descargar SVG a escala",
+    btn_export_session: "💾 Guardar proyecto (.turnsim.json)",
+    btn_import_session: "📂 Cargar proyecto (.turnsim.json)",
 
     // Telemetría superior
     kpi_swept_width: "Anchura máx. barrida",
@@ -11685,6 +11768,39 @@ const LOCALES = {
     kpi_max_steer: "Dirección máx. (δ)",
     kpi_max_artic: "Articulación máx. (γ)",
     kpi_min_clearance: "Holgura mín. obstáculo",
+
+    // Stepper y capas adicionales
+    step_1: "1. Escenario",
+    step_2: "2. Vehículo",
+    step_3: "3. Maniobra",
+    step_4: "4. Simulación",
+    step_5: "5. Análisis",
+    step_6: "6. Exportar",
+    chk_ref_axes: "Ejes viales de referencia",
+
+    // Etapa 1 y navegación entre etapas
+    opt1_title: "🛰️ Opción 1: Usar solo mapa base (sin plano CAD)",
+    opt1_desc: "Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:",
+    opt2_title: "📂 Opción 2: Cargar plano CAD o GIS (opcional)",
+    btn_next_vehicle: "Avanzar a 2. Vehículo ▶",
+    btn_prev_scenario: "◀ Escenario",
+    btn_next_maneuver: "3. Maniobra ▶",
+    btn_prev_vehicle: "◀ Vehículo",
+    btn_next_sim: "4. Simulación ▶",
+    btn_prev_maneuver: "◀ Maniobra",
+    btn_next_analysis: "5. Análisis ▶",
+    btn_prev_sim: "◀ Simulación",
+    btn_next_export: "6. Exportar ▶",
+    btn_prev_analysis: "◀ Análisis",
+    btn_back_viewer: "✓ Volver al visor",
+    badge_verified_full: "Perfil verificado (Ficha fabricante)",
+    badge_provisional_full: "Perfil provisional",
+    badge_custom_modified: "Perfil modificado manualmente por el usuario",
+    lbl_waypoints_method: "Método trazado",
+    btn_follow_3d: "🎥 Seguir vehículo",
+    btn_iso_3d: "📐 Isométrica",
+    btn_top_3d: "🛰️ Cenital",
+    lbl_basemaps_dock: "Mapas base",
 
     // Visores
     badge_pane_2d: "PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)",
@@ -11734,6 +11850,36 @@ const LOCALES = {
     status_margin_violation: "ALERTA: VIOLACIÓN DEL MARGEN DE SEGURIDAD",
     status_restricted_invasion: "INVASIÓN: ÁREA RESTRINGIDA / PEATONAL",
     status_collision: "COLISIÓN DETECTADA CON OBSTÁCULO",
+    status_not_evaluable: "NO EVALUABLE (LÍMITE CINEMÁTICO EXCEDIDO)",
+    status_ready_idle: "LISTO (VEHÍCULO EN REPOSO)",
+    status_no_interferences: "SIN INTERFERENCIAS DETECTADAS",
+    status_ready_no_sim: "LISTO (SIN SIMULACIÓN ACTIVA)",
+
+    // Telemetría y listas dinámicas
+    lbl_forward_short: "AVANCE",
+    lbl_reverse_short: "ATRÁS",
+    lbl_rigid_na: "N/A (Rígido)",
+    alert_collision_short: "Colisión",
+    alert_margin_short: "Margen",
+    seg_empty: "No hay tramos configurados. Trace una ruta con ✏️ Trazar/Editar ruta o añada un tramo manual.",
+    seg_straight: "Tramo recto",
+    seg_arc: "Curva circular",
+    seg_spline: "Spline CAD continua",
+    seg_delete_title: "Eliminar tramo",
+    obs_empty: "Sin obstáculos activos. Se pueden importar desde archivo DXF o añadir manualmente.",
+    obs_jump_pk: "📍 Ir al PK",
+
+    // Canvas 2D
+    v2d_calculating: "⏳ Calculando trayectoria y envolventes de barrido...",
+    v2d_calculating_sub: "Integrando cinemática RK4 y discretización geométrica...",
+    v2d_empty_title: "Simulador de trayectorias de barrido TurnSim",
+    v2d_empty_sub: "¿Cómo empezar? Elige cualquiera de estas opciones:",
+    v2d_empty_step1: "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha",
+    v2d_empty_step2: "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo",
+    v2d_empty_step3: "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria",
+    v2d_dmin_prefix: "d_mín",
+    v2d_collision_short: "Colisión",
+    v2d_margin_short: "Margen",
 
     // Mensajes generales
     toast_autosave_restored: "Sesión anterior restaurada desde el guardado automático.",
@@ -11859,6 +12005,39 @@ const LOCALES = {
     kpi_max_artic: "Max Articulation (γ)",
     kpi_min_clearance: "Min Obstacle Clearance",
 
+    // Stepper & additional layers
+    step_1: "1. Scenario",
+    step_2: "2. Vehicle",
+    step_3: "3. Maneuver",
+    step_4: "4. Simulation",
+    step_5: "5. Analysis",
+    step_6: "6. Export",
+    chk_ref_axes: "Reference road axes",
+
+    // Stage 1 & stage navigation
+    opt1_title: "🛰️ Option 1: Use basemap only (no CAD plan)",
+    opt1_desc: "If you do not have a DXF or GeoJSON file, enable an aerial orthophoto to trace directly on top:",
+    opt2_title: "📂 Option 2: Load CAD or GIS plan (optional)",
+    btn_next_vehicle: "Next: 2. Vehicle ▶",
+    btn_prev_scenario: "◀ Scenario",
+    btn_next_maneuver: "3. Maneuver ▶",
+    btn_prev_vehicle: "◀ Vehicle",
+    btn_next_sim: "4. Simulation ▶",
+    btn_prev_maneuver: "◀ Maneuver",
+    btn_next_analysis: "5. Analysis ▶",
+    btn_prev_sim: "◀ Simulation",
+    btn_next_export: "6. Export ▶",
+    btn_prev_analysis: "◀ Analysis",
+    btn_back_viewer: "✓ Back to viewer",
+    badge_verified_full: "Verified profile (Manufacturer spec)",
+    badge_provisional_full: "Provisional profile",
+    badge_custom_modified: "User-modified custom profile",
+    lbl_waypoints_method: "Tracing method",
+    btn_follow_3d: "🎥 Follow vehicle",
+    btn_iso_3d: "📐 Isometric",
+    btn_top_3d: "🛰️ Top-down",
+    lbl_basemaps_dock: "Basemaps",
+
     // Viewports
     badge_pane_2d: "2D TECHNICAL PLAN (CAD/GIS METRIC)",
     badge_pane_3d: "SYNCHRONIZED 3D PERSPECTIVE (THREE.JS)",
@@ -11907,6 +12086,36 @@ const LOCALES = {
     status_margin_violation: "WARNING: SAFETY MARGIN ENCROACHMENT",
     status_restricted_invasion: "INVASION: RESTRICTED / PEDESTRIAN AREA",
     status_collision: "COLLISION DETECTED WITH OBSTACLE",
+    status_not_evaluable: "NOT EVALUABLE (KINEMATIC LIMIT EXCEEDED)",
+    status_ready_idle: "READY (VEHICLE AT REST)",
+    status_no_interferences: "NO INTERFERENCES DETECTED",
+    status_ready_no_sim: "READY (NO ACTIVE SIMULATION)",
+
+    // Dynamic telemetry & lists
+    lbl_forward_short: "FORWARD",
+    lbl_reverse_short: "REVERSE",
+    lbl_rigid_na: "N/A (Rigid)",
+    alert_collision_short: "Collision",
+    alert_margin_short: "Margin",
+    seg_empty: "No segments configured. Trace a route with ✏️ Trace Route or add a manual segment.",
+    seg_straight: "Straight segment",
+    seg_arc: "Circular curve",
+    seg_spline: "Continuous CAD spline",
+    seg_delete_title: "Delete segment",
+    obs_empty: "No active obstacles. Import from DXF/GeoJSON or add manually.",
+    obs_jump_pk: "📍 Jump to PK",
+
+    // 2D Canvas
+    v2d_calculating: "⏳ Computing trajectory and swept path envelopes...",
+    v2d_calculating_sub: "Integrating RK4 kinematics and geometric discretization...",
+    v2d_empty_title: "TurnSim Swept Path Simulator",
+    v2d_empty_sub: "How to start? Choose any of these options:",
+    v2d_empty_step1: "1. 🛰️ Enable a basemap (PNOA or XYZ Service) at the bottom right",
+    v2d_empty_step2: "2. 📂 Or load a CAD (.DXF) / GIS (.GeoJSON) plan on the left panel",
+    v2d_empty_step3: "3. ✏️ Click «Trace Route» above to draw the trajectory",
+    v2d_dmin_prefix: "d_min",
+    v2d_collision_short: "Collision",
+    v2d_margin_short: "Margin",
 
     // General Messages
     toast_autosave_restored: "Previous session restored from autosave.",
@@ -17612,6 +17821,25 @@ function escapeHTML(str) {
     .replace(/'/g, "&#39;");
 }
 
+function fmtNumEs(val, decimals = 2, lang = "es") {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "—";
+  const str = decimals === null ? String(num) : num.toFixed(decimals);
+  return lang === "en" ? str : str.replace(".", ",");
+}
+
+function translateReportStatus(status, fallbackLabel, lang = "es") {
+  if (lang !== "en") return fallbackLabel || status || "—";
+  const enMap = {
+    CLEAR: "CLEAR (SAFE CLEARANCE)",
+    MARGIN_VIOLATION: "WARNING: SAFETY MARGIN VIOLATION",
+    RESTRICTED_INVASION: "INVASION: RESTRICTED / PEDESTRIAN AREA",
+    COLLISION: "GEOMETRIC COLLISION DETECTED",
+    NOT_EVALUABLE: "NOT EVALUABLE (KINEMATIC LIMIT EXCEEDED)"
+  };
+  return enMap[status] || fallbackLabel || status || "—";
+}
+
 /**
  * Calcula la caja envolvente (bounding box) estricta de la trayectoria de barrido
  * (envolvente, contornos, poligonales de vehículos y trazas) con un margen en metros.
@@ -18344,9 +18572,11 @@ function openStructuredTechnicalReport({
   layerVisibility,
   cadBackgroundEntities = [],
   referenceAxes = [],
-  diligence = {}
+  diligence = {},
+  lang = "es"
 }) {
-  const nowStr = new Date().toLocaleString("es-ES", {
+  const isEn = lang === "en";
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES", {
     dateStyle: "long",
     timeStyle: "short"
   });
@@ -18372,25 +18602,27 @@ function openStructuredTechnicalReport({
 
   const segmentsRows = (maneuver.segments || [])
     .map((seg, idx) => {
-      const dirLabel = seg.direction === -1 ? "Marcha atrás (Retroceso)" : "Avance (Directo)";
+      const dirLabel = seg.direction === -1
+        ? (isEn ? "Reverse" : "Marcha atrás (Retroceso)")
+        : (isEn ? "Forward (Direct)" : "Avance (Directo)");
       if (seg.type === "straight") {
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Recta</td>
+          <td>${isEn ? "Straight" : "Recta"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${Number(seg.length).toFixed(2)} m</td>
-          <td>&kappa; = 0,000 m<sup>-1</sup> (&delta; = 0,0°)</td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(seg.length, 2, lang)} m</td>
+          <td>&kappa; = ${fmtNumEs(0, 3, lang)} m<sup>-1</sup> (&delta; = ${fmtNumEs(0, 1, lang)}°)</td>
         </tr>`;
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
-        const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)} m` : "—";
+        const rMinStr = Number.isFinite(seg.minRadius) ? `${fmtNumEs(seg.minRadius, 2, lang)} m` : "—";
         const splLen = Number(seg.length ?? seg.totalLength ?? 0);
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Spline CAD continua (PCHIP)</td>
+          <td>${isEn ? "Continuous CAD spline (PCHIP)" : "Spline CAD continua (PCHIP)"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${splLen.toFixed(2)} m (${nPts} waypoints)</td>
-          <td>R<sub>mín</sub> = ${rMinStr}</td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(splLen, 2, lang)} m (${nPts} waypoints)</td>
+          <td>R<sub>${isEn ? "min" : "mín"}</sub> = ${rMinStr}</td>
         </tr>`;
       } else if (seg.type === "clothoid") {
         const lenC = Number(seg.length || 0);
@@ -18398,22 +18630,22 @@ function openStructuredTechnicalReport({
         const k1 = Number(seg.kEnd || 0);
         const dK = Math.abs(k1 - k0);
         const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
-        const aStr = Number.isFinite(paramA) ? ` &bull; A = ${paramA.toFixed(2)} m` : "";
+        const aStr = Number.isFinite(paramA) ? ` &bull; A = ${fmtNumEs(paramA, 2, lang)} m` : "";
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Clotoide (Transición Euler)</td>
+          <td>${isEn ? "Clothoid (Euler transition)" : "Clotoide (Transición Euler)"}</td>
           <td>${dirLabel}</td>
-          <td>Longitud L = ${lenC.toFixed(2)} m${aStr}</td>
-          <td>&kappa;<sub>0</sub> = ${k0.toFixed(4)} &rarr; &kappa;<sub>1</sub> = ${k1.toFixed(4)} m<sup>-1</sup></td>
+          <td>${isEn ? "Length" : "Longitud"} L = ${fmtNumEs(lenC, 2, lang)} m${aStr}</td>
+          <td>&kappa;<sub>0</sub> = ${fmtNumEs(k0, 4, lang)} &rarr; &kappa;<sub>1</sub> = ${fmtNumEs(k1, 4, lang)} m<sup>-1</sup></td>
         </tr>`;
       } else {
-        const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
+        const turnDir = seg.angle >= 0 ? (isEn ? "Left (+)" : "Izquierda (+)") : (isEn ? "Right (-)" : "Derecha (-)");
         return `<tr>
           <td>${idx + 1}</td>
-          <td>Curva circular (${turnDir})</td>
+          <td>${isEn ? "Circular curve" : "Curva circular"} (${turnDir})</td>
           <td>${dirLabel}</td>
-          <td>Radio R<sub>ref</sub> = ${Number(seg.radius).toFixed(2)} m &bull; Ángulo &Delta;&theta; = ${Number(seg.angle).toFixed(1)}°</td>
-          <td>&kappa; = ${(1 / seg.radius).toFixed(4)} m<sup>-1</sup></td>
+          <td>${isEn ? "Radius" : "Radio"} R<sub>ref</sub> = ${fmtNumEs(seg.radius, 2, lang)} m &bull; ${isEn ? "Angle" : "Ángulo"} &Delta;&theta; = ${fmtNumEs(seg.angle, 1, lang)}°</td>
+          <td>&kappa; = ${fmtNumEs(1 / seg.radius, 4, lang)} m<sup>-1</sup></td>
         </tr>`;
       }
     })
@@ -18425,21 +18657,48 @@ function openStructuredTechnicalReport({
           .map(
             (r) => `<tr>
               <td><strong>${escapeHTML(r.name)}</strong><br><small>${escapeHTML(r.type)}</small></td>
-              <td><span class="status-pill status-${escapeHTML(r.status)}">${escapeHTML(r.statusLabel)}</span></td>
-              <td>${r.minDistanceM !== null ? `${r.minDistanceM.toFixed(3)} m` : "N/E"}</td>
-              <td>PK ${r.distAlongPathM.toFixed(2)} m (${escapeHTML(r.part || "—")})</td>
+              <td><span class="status-pill status-${escapeHTML(r.status)}">${escapeHTML(translateReportStatus(r.status, r.statusLabel, lang))}</span></td>
+              <td>${r.minDistanceM !== null ? `${fmtNumEs(r.minDistanceM, 3, lang)} m` : "N/E"}</td>
+              <td>PK ${fmtNumEs(r.distAlongPathM, 2, lang)} m (${escapeHTML(r.part || "—")})</td>
             </tr>`
           )
           .join("")
-      : `<tr><td colspan="4">No se han definido obstáculos activos en este escenario.</td></tr>`;
+      : `<tr><td colspan="4">${isEn ? "No active obstacles defined in this scenario." : "No se han definido obstáculos activos en este escenario."}</td></tr>`;
 
   const safeProjectName = escapeHTML(projectName);
   const safeScenarioName = escapeHTML(scenarioName);
-  const dots = "...................................................";
-  const safeAuthor = escapeHTML((diligence?.author || "").trim()) || dots;
-  const safeCollegiate = escapeHTML((diligence?.collegiate || "").trim()) || dots;
-  const safeOrganization = escapeHTML((diligence?.organization || "").trim()) || dots;
-  const safeDiligenceDate = escapeHTML((diligence?.date || "").trim());
+  const rawAuthor = (diligence?.author || "").trim();
+  const rawCollegiate = (diligence?.collegiate || "").trim();
+  const rawOrganization = (diligence?.organization || "").trim();
+  const rawDiligenceDate = (diligence?.date || "").trim();
+  const safeAuthor = escapeHTML(rawAuthor);
+  const safeCollegiate = escapeHTML(rawCollegiate);
+  const safeOrganization = escapeHTML(rawOrganization);
+  const safeDiligenceDate = escapeHTML(rawDiligenceDate);
+
+  const diligenceLinesHtml = [
+    safeAuthor ? `<strong>${isEn ? "Study author:" : "Autor del estudio:"}</strong> ${safeAuthor}` : "",
+    safeCollegiate ? `<strong>${isEn ? "Registration no.:" : "Colegiado n.º:"}</strong> ${safeCollegiate}` : "",
+    safeOrganization ? `<strong>${isEn ? "Organization / consultancy:" : "Organismo o consultora:"}</strong> ${safeOrganization}` : ""
+  ].filter(Boolean);
+  const hasDiligenceTech = diligenceLinesHtml.length > 0;
+  const hasSignatureBlock = Boolean(safeDiligenceDate || safeAuthor);
+  const diligenceSectionHtml = (hasDiligenceTech || hasSignatureBlock)
+    ? `<div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
+    ${hasDiligenceTech
+      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
+      <strong>${isEn ? "Project technical sign-off:" : "Diligencia técnica del proyecto:"}</strong><br>
+      ${diligenceLinesHtml.join("<br>\n      ")}
+    </div>`
+      : "<div></div>"}
+    ${hasSignatureBlock
+      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
+      <strong>${isEn ? "Conformity date and signature:" : "Firma y fecha de conformidad:"}</strong>${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : "<br>"}<br><br>
+      ${safeAuthor ? `<span>${isEn ? "Signed:" : "Fdo.:"} ${safeAuthor}</span>` : ""}
+    </div>`
+      : "<div></div>"}
+  </div>`
+    : "";
 
   const mdContent = generateMarkdownTechnicalReport({
     projectName,
@@ -18449,16 +18708,17 @@ function openStructuredTechnicalReport({
     simResult,
     interferenceReport,
     obstacles,
-    diligence
+    diligence,
+    lang
   });
 
   const reportHtml = `<!DOCTYPE html>
-<html lang="es">
+<html lang="${isEn ? "en" : "es"}">
 <head>
   <meta charset="UTF-8">
-  <title>Informe Técnico de Simulación de Barrido - ${safeProjectName}</title>
+  <title>${isEn ? "Swept Path Simulation Technical Report" : "Informe Técnico de Simulación de Barrido"} - ${safeProjectName}</title>
   <style>
-    @page { size: A4 portrait; margin: 14mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -18605,216 +18865,253 @@ function openStructuredTechnicalReport({
       page-break-inside: avoid;
       margin-top: 10px;
     }
+    .print-page-frame {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0;
+      font-size: inherit;
+    }
+    .print-page-frame > thead > tr > td,
+    .print-page-frame > tbody > tr > td,
+    .print-page-frame > tfoot > tr > td {
+      border: none;
+      padding: 0;
+      vertical-align: top;
+    }
+    .print-header-space,
+    .print-footer-space {
+      display: none;
+    }
     @media print {
       .no-print-bar { display: none !important; }
-      body { padding: 0; }
+      body { padding: 0 14mm; }
+      .print-header-space { display: block; height: 14mm; }
+      .print-footer-space { display: block; height: 14mm; }
+      h2 { break-after: avoid; page-break-after: avoid; }
     }
   </style>
 </head>
 <body>
   <div class="no-print-bar">
-    <div><strong>Vista previa de Informe Técnico Estructurado (PDF)</strong> — Verifique el documento y pulse «Imprimir / Guardar como PDF».</div>
+    <div><strong>${isEn ? "Structured Technical Report Preview (PDF)" : "Vista previa del informe técnico estructurado (PDF)"}</strong> — ${isEn ? "Review the document and click «Print / Save as PDF»." : "Verifique el documento y pulse «Imprimir / Guardar como PDF»."}</div>
     <div>
-      <button onclick="window.print()">Imprimir / Guardar PDF</button>
-      <button onclick="downloadMdReport()" style="background:#059669;">Descargar Markdown (.md)</button>
-      <button onclick="window.close()" style="background:#475569;">Cerrar ventana</button>
+      <button onclick="window.print()">${isEn ? "Print / Save PDF" : "Imprimir / Guardar PDF"}</button>
+      <button onclick="downloadMdReport()" style="background:#059669;">${isEn ? "Download Markdown (.md)" : "Descargar Markdown (.md)"}</button>
+      <button onclick="closeReportPreview()" style="background:#475569;">${isEn ? "Close window" : "Cerrar ventana"}</button>
     </div>
   </div>
 
+  <table class="print-page-frame">
+    <thead><tr><td><div class="print-header-space"></div></td></tr></thead>
+    <tfoot><tr><td><div class="print-footer-space"></div></td></tr></tfoot>
+    <tbody><tr><td>
+
   <header>
     <div>
-      <h1>INFORME TÉCNICO DE SIMULACIÓN DE TRAYECTORIA DE BARRIDO</h1>
-      <div><strong>Proyecto:</strong> ${safeProjectName} &bull; <strong>Escenario:</strong> ${safeScenarioName}</div>
+      <h1>${isEn ? "SWEPT PATH SIMULATION TECHNICAL REPORT" : "INFORME TÉCNICO DE SIMULACIÓN DE TRAYECTORIA DE BARRIDO"}</h1>
+      <div><strong>${isEn ? "Project:" : "Proyecto:"}</strong> ${safeProjectName} &bull; <strong>${isEn ? "Scenario:" : "Escenario:"}</strong> ${safeScenarioName}</div>
     </div>
     <div style="text-align:right; font-size:11px;">
-      <div><strong>Fecha:</strong> ${nowStr}</div>
-      <div><strong>Motor cinemático:</strong> Tractriz diferencial RK4</div>
+      <div><strong>${isEn ? "Date:" : "Fecha:"}</strong> ${nowStr}</div>
+      <div><strong>${isEn ? "Kinematic engine:" : "Motor cinemático:"}</strong> ${isEn ? "RK4 differential tractrix" : "Tractriz diferencial RK4"}</div>
+      <div><strong>${isEn ? "Generated with:" : "Generado con:"}</strong> TurnSim (OSPA)</div>
     </div>
   </header>
 
-  <h2>1. Vehículo de diseño y trazabilidad de parámetros</h2>
+  <h2>${isEn ? "1. Design vehicle and parameter traceability" : "1. Vehículo de diseño y trazabilidad de parámetros"}</h2>
   <p style="margin:4px 0 8px 0;">
-    <strong>Conjunto seleccionado:</strong> ${vehicle.name} (${vehicle.modelVariant || ""})
+    <strong>${isEn ? "Selected combination:" : "Conjunto seleccionado:"}</strong> ${vehicle.name} (${vehicle.modelVariant || ""})
     &nbsp;<span class="badge-verified">${vehicle.verificationBadge}</span>
   </p>
   <div class="grid-2">
     <table>
-      <thead><tr><th colspan="2">Cabeza tractora (${vehicle.manufacturer})</th></tr></thead>
+      <thead><tr><th colspan="2">${isEn ? "Tractor unit" : "Cabeza tractora"} (${vehicle.manufacturer})</th></tr></thead>
       <tbody>
-        <tr><td>Distancia entre ejes (Batalla L<sub>wb</sub>)</td><td>${vehicle.tractor.wheelbase.toFixed(3)} m</td></tr>
-        <tr><td>Voladizo delantero (L<sub>fo</sub>) / trasero (L<sub>ro</sub>)</td><td>${vehicle.tractor.frontOverhang.toFixed(3)} m / ${vehicle.tractor.rearOverhang.toFixed(3)} m</td></tr>
-        <tr><td>Longitud tractora sola / Anchura (W)</td><td>${metrics.tractorLength.toFixed(3)} m / ${vehicle.tractor.width.toFixed(3)} m</td></tr>
-        <tr><td>Avance quinta rueda (h delante eje motriz)</td><td>${vehicle.tractor.hitchOffset >= 0 ? "+" : ""}${vehicle.tractor.hitchOffset.toFixed(3)} m</td></tr>
-        <tr><td>Radio mín. eje ref. (R<sub>ref</sub>) / Rueda (R<sub>rueda,ext</sub>) / Pared (R<sub>barrido,ext</sub>)</td><td>${metrics.minRefRadius.toFixed(2)} m / ${metrics.minKerbTurningRadius.toFixed(2)} m / ${metrics.minWallTurningRadius.toFixed(2)} m</td></tr>
+        <tr><td>${isEn ? "Wheelbase (L<sub>wb</sub>)" : "Distancia entre ejes (Batalla L<sub>wb</sub>)"}</td><td>${fmtNumEs(vehicle.tractor.wheelbase, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Front (L<sub>fo</sub>) / rear (L<sub>ro</sub>) overhang" : "Voladizo delantero (L<sub>fo</sub>) / trasero (L<sub>ro</sub>)"}</td><td>${fmtNumEs(vehicle.tractor.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle.tractor.rearOverhang, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Tractor length / Width (W)" : "Longitud tractora sola / Anchura (W)"}</td><td>${fmtNumEs(metrics.tractorLength, 3, lang)} m / ${fmtNumEs(vehicle.tractor.width, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Fifth wheel offset (h ahead of drive axle)" : "Avance quinta rueda (h delante eje motriz)"}</td><td>${vehicle.tractor.hitchOffset >= 0 ? "+" : ""}${fmtNumEs(vehicle.tractor.hitchOffset, 3, lang)} m</td></tr>
+        <tr><td>${isEn ? "Min. ref. / kerb / wall radius (R<sub>ref</sub> / R<sub>kerb</sub> / R<sub>wall</sub>)" : "Radio mín. eje ref. (R<sub>ref</sub>) / Rueda (R<sub>rueda,ext</sub>) / Pared (R<sub>barrido,ext</sub>)"}</td><td>${fmtNumEs(metrics.minRefRadius, 2, lang)} m / ${fmtNumEs(metrics.minKerbTurningRadius, 2, lang)} m / ${fmtNumEs(metrics.minWallTurningRadius, 2, lang)} m</td></tr>
       </tbody>
     </table>
     <table>
-      <thead><tr><th colspan="2">${vehicle?.trailer ? "Semirremolque / Remolques y conjunto acoplado" : "Configuración del conjunto (Vehículo rígido)"}</th></tr></thead>
+      <thead><tr><th colspan="2">${vehicle?.trailer ? (isEn ? "Semi-trailer / Trailers and coupled unit" : "Semirremolque / Remolques y conjunto acoplado") : (isEn ? "Vehicle configuration (Rigid unit)" : "Configuración del conjunto (Vehículo rígido)")}</th></tr></thead>
       <tbody>
         ${vehicle?.trailer ? `
           ${(Array.isArray(vehicle.trailers) && vehicle.trailers.length > 0 ? vehicle.trailers : [vehicle.trailer]).map((trDef, idx, arr) => `
-            <tr><td>${arr.length > 1 ? `Cuerpo remolcado ${idx + 1} — Batalla (L<sub>t,${idx + 1}</sub>)` : "Distancia kingpin a centro trídem (L<sub>t</sub>)"}</td><td>${Number(trDef.wheelbase || 0).toFixed(3)} m (${trDef.axleCount || 1} ejes${trDef.axleSpacing ? `, sep. ${trDef.axleSpacing.toFixed(2)} m` : ""})</td></tr>
-            <tr><td>${arr.length > 1 ? `Cuerpo ${idx + 1} — ` : ""}Voladizo delantero / trasero</td><td>${Number(trDef.frontOverhang || 0).toFixed(3)} m / ${Number(trDef.rearOverhang || 0).toFixed(3)} m</td></tr>
+            <tr><td>${arr.length > 1 ? `${isEn ? "Towed unit" : "Cuerpo remolcado"} ${idx + 1} — ${isEn ? "Wheelbase" : "Batalla"} (L<sub>t,${idx + 1}</sub>)` : (isEn ? "Kingpin to bogie center (L<sub>t</sub>)" : "Distancia kingpin a centro trídem (L<sub>t</sub>)")}</td><td>${fmtNumEs(trDef.wheelbase || 0, 3, lang)} m (${trDef.axleCount || 1} ${isEn ? "axles" : "ejes"}${trDef.axleSpacing ? `, ${isEn ? "sp." : "sep."} ${fmtNumEs(trDef.axleSpacing, 2, lang)} m` : ""})</td></tr>
+            <tr><td>${arr.length > 1 ? `${isEn ? "Unit" : "Cuerpo"} ${idx + 1} — ` : ""}${isEn ? "Front / rear overhang" : "Voladizo delantero / trasero"}</td><td>${fmtNumEs(trDef.frontOverhang || 0, 3, lang)} m / ${fmtNumEs(trDef.rearOverhang || 0, 3, lang)} m</td></tr>
           `).join("")}
-          <tr><td>Longitud remolque(s) / Anchura (W<sub>t</sub>)</td><td>${metrics.trailerLength.toFixed(3)} m / ${vehicle.trailer.width.toFixed(3)} m</td></tr>
-          <tr><td><strong>Longitud total del conjunto acoplado (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
-          <tr><td>Distancia kingpin a trasera / Radio barrido frontal</td><td>${metrics.kingpinToRear.toFixed(3)} m / ${metrics.frontSwingRadius.toFixed(3)} m</td></tr>
+          <tr><td>${isEn ? "Trailer(s) length / Width (W<sub>t</sub>)" : "Longitud remolque(s) / Anchura (W<sub>t</sub>)"}</td><td>${fmtNumEs(metrics.trailerLength, 3, lang)} m / ${fmtNumEs(vehicle.trailer.width, 3, lang)} m</td></tr>
+          <tr><td><strong>${isEn ? "Total coupled length (L<sub>total</sub>)" : "Longitud total del conjunto acoplado (L<sub>total</sub>)"}</strong></td><td><strong>${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m</strong></td></tr>
+          <tr><td>${isEn ? "Kingpin to rear / Front swing radius" : "Distancia kingpin a trasera / Radio barrido frontal"}</td><td>${fmtNumEs(metrics.kingpinToRear, 3, lang)} m / ${fmtNumEs(metrics.frontSwingRadius, 3, lang)} m</td></tr>
         ` : `
-          <tr><td>Tipo de carrocería</td><td>Vehículo rígido de cuerpo único (sin remolque articulado)</td></tr>
-          <tr><td><strong>Longitud total del vehículo (L<sub>total</sub>)</strong></td><td><strong>${metrics.totalCoupledLength.toFixed(3)} m</strong></td></tr>
+          <tr><td>${isEn ? "Body type" : "Tipo de carrocería"}</td><td>${isEn ? "Single-body rigid vehicle (no articulated trailer)" : "Vehículo rígido de cuerpo único (sin remolque articulado)"}</td></tr>
+          <tr><td><strong>${isEn ? "Total vehicle length (L<sub>total</sub>)" : "Longitud total del vehículo (L<sub>total</sub>)"}</strong></td><td><strong>${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m</strong></td></tr>
         `}
       </tbody>
     </table>
   </div>
   <div style="font-size:10.5px; color:#334155; margin-bottom:8px;">
-    <strong>Fuentes técnicas y nivel de confianza:</strong> ${(vehicle.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : "Catálogo interno")}.
+    <strong>${isEn ? "Technical sources and confidence level:" : "Fuentes técnicas y nivel de confianza:"}</strong> ${(vehicle.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : (isEn ? "Internal catalog" : "Catálogo interno"))}.
     <em>${(vehicle.traceability && vehicle.traceability.confidence) || ""}</em>
   </div>
 
-  <h2>2. Definición de la maniobra y parámetros numéricos de cálculo</h2>
+  <h2>${isEn ? "2. Maneuver definition and numerical calculation parameters" : "2. Definición de la maniobra y parámetros numéricos de cálculo"}</h2>
   <table>
     <thead>
-      <tr><th>Tramo</th><th>Tipo de alineación</th><th>Sentido de marcha</th><th>Geometría del tramo</th><th>Curvatura de referencia</th></tr>
+      <tr><th>${isEn ? "Segment" : "Tramo"}</th><th>${isEn ? "Alignment type" : "Tipo de alineación"}</th><th>${isEn ? "Direction" : "Sentido de marcha"}</th><th>${isEn ? "Segment geometry" : "Geometría del tramo"}</th><th>${isEn ? "Reference curvature" : "Curvatura de referencia"}</th></tr>
     </thead>
     <tbody>${segmentsRows}</tbody>
   </table>
   <table>
     <thead>
       <tr>
-        <th>Posición inicial (X<sub>0</sub>, Y<sub>0</sub>, &theta;<sub>0</sub>)</th>
-        <th>Recorrido total eje ref.</th>
-        <th>Discretización (&Delta;s / &Delta;&theta;)</th>
-        <th>Error cordal estimado</th>
-        <th>Ángulo dirección máx. (&delta;<sub>máx</sub>)</th>
-        <th>Ángulo articulación máx. (&gamma;<sub>máx</sub>)</th>
-        <th>Anchura máx. barrida</th>
+        <th>${isEn ? "Initial pose" : "Posición inicial"} (X<sub>0</sub>, Y<sub>0</sub>, &theta;<sub>0</sub>)</th>
+        <th>${isEn ? "Total ref. axle path" : "Recorrido total eje ref."}</th>
+        <th>${isEn ? "Discretization" : "Discretización"} (&Delta;s / &Delta;&theta;)</th>
+        <th>${isEn ? "Est. chordal error" : "Error cordal estimado"}</th>
+        <th>${isEn ? "Max. steering" : "Ángulo dirección máx."} (&delta;<sub>${isEn ? "max" : "máx"}</sub>)</th>
+        <th>${isEn ? "Max. articulation" : "Ángulo articulación máx."} (&gamma;<sub>${isEn ? "max" : "máx"}</sub>)</th>
+        <th>${isEn ? "Max. swept width" : "Anchura máx. barrida"}</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>(${Number(maneuver.startPose?.x || 0).toFixed(2)} m, ${Number(maneuver.startPose?.y || 0).toFixed(2)} m, ${Number(maneuver.startPose?.headingDeg || 0).toFixed(1)}°)</td>
-        <td>${simResult.summary.totalDistanceM.toFixed(2)} m (${simResult.summary.totalStates} estados)</td>
-        <td>${simResult.summary.discretization.straightStepM} m / ${simResult.summary.discretization.arcStepDeg}° (${simResult.summary.discretization.integrationMethod.toUpperCase()})</td>
-        <td>&le; ${(simResult.summary.discretization.estimatedChordalToleranceM * 1000).toFixed(2)} mm</td>
-        <td>${simResult.summary.maxSteerAngleDeg.toFixed(1)}° (lím. ${vehicle.tractor.maxSteerAngleDeg}°)</td>
-        <td>${simResult.summary.maxArticulationAngleDeg.toFixed(1)}° (lím. ${vehicle.limits?.maxArticulationAngleDeg || 85}°)</td>
-        <td><strong>${simResult.summary.maxSweptWidthM.toFixed(2)} m</strong></td>
+        <td>(${fmtNumEs(maneuver.startPose?.x || 0, 2, lang)} m; ${fmtNumEs(maneuver.startPose?.y || 0, 2, lang)} m; ${fmtNumEs(maneuver.startPose?.headingDeg || 0, 1, lang)}°)</td>
+        <td>${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m (${simResult.summary.totalStates} ${isEn ? "states" : "estados"})</td>
+        <td>${fmtNumEs(simResult.summary.discretization.straightStepM, null, lang)} m / ${fmtNumEs(simResult.summary.discretization.arcStepDeg, null, lang)}° (${simResult.summary.discretization.integrationMethod.toUpperCase()})</td>
+        <td>&le; ${fmtNumEs(simResult.summary.discretization.estimatedChordalToleranceM * 1000, 2, lang)} mm</td>
+        <td>${fmtNumEs(simResult.summary.maxSteerAngleDeg, 1, lang)}° (${isEn ? "lim." : "lím."} ${fmtNumEs(vehicle.tractor.maxSteerAngleDeg, null, lang)}°)</td>
+        <td>${fmtNumEs(simResult.summary.maxArticulationAngleDeg, 1, lang)}° (${isEn ? "lim." : "lím."} ${fmtNumEs(vehicle.limits?.maxArticulationAngleDeg || 85, null, lang)}°)</td>
+        <td><strong>${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m</strong></td>
       </tr>
     </tbody>
   </table>
 
-  <h2>3. Planta técnica de la trayectoria, huellas de ruedas y envolvente de barrido</h2>
+  <h2>${isEn ? "3. Technical plan of trajectory, wheel tracks and swept envelope" : "3. Planta técnica de la trayectoria, huellas de ruedas y envolvente de barrido"}</h2>
   <div class="diagram-wrapper">
-    <div class="diagram-overview-inset" title="Plano general de situación (referencia completa)">
-      <div class="overview-label">Situación general</div>
+    <div class="diagram-overview-inset" title="${isEn ? "General location plan (full reference)" : "Plano general de situación (referencia completa)"}">
+      <div class="overview-label">${isEn ? "General plan" : "Situación general"}</div>
       ${overviewSvgDiagram}
     </div>
     <div class="diagram-box">${svgDiagram}</div>
   </div>
   <div style="font-size:10px; color:#475569; display:flex; justify-content:space-between;">
-    <span><strong>Leyenda:</strong> Contorno rojo = Envolvente física barrida &bull; Banda amarilla = Margen de seguridad (${(interferenceReport?.safetyMarginM ?? 0.30).toFixed(2)} m) &bull; Azul = Eje directriz &bull; Verde = Eje motriz ref. &bull; Naranja = Quinta rueda &bull; Morado = Centro trídem semirremolque &bull; Gris discontinuo = Huellas de ruedas.</span>
-    <span>Unidades: metros (SI)</span>
+    <span><strong>${isEn ? "Legend:" : "Leyenda:"}</strong> ${isEn ? `Red outline = Physical swept envelope &bull; Yellow band = Safety margin (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Blue = Front steer axle &bull; Green = Tractor ref. drive axle &bull; Orange = Fifth wheel &bull; Purple = Semi-trailer bogie center &bull; Dashed gray = Wheel tracks.` : `Contorno rojo = Envolvente física barrida &bull; Banda amarilla = Margen de seguridad (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Azul = Eje directriz &bull; Verde = Eje motriz ref. &bull; Naranja = Quinta rueda &bull; Morado = Centro trídem semirremolque &bull; Gris discontinuo = Huellas de ruedas.`}</span>
+    <span>${isEn ? "Units: meters (SI)" : "Unidades: metros (SI)"}</span>
   </div>
 
-  <h2>4. Comprobación de obstáculos, distancias mínimas y dictamen de interferencias</h2>
+  <h2>${isEn ? "4. Obstacle check, minimum clearances and interference verdict" : "4. Comprobación de obstáculos, distancias mínimas y dictamen de interferencias"}</h2>
   <p style="margin:4px 0 6px 0;">
-    <strong>Resultado global de la comprobación:</strong>
+    <strong>${isEn ? "Overall check result:" : "Resultado global de la comprobación:"}</strong>
     <span class="status-pill status-${interferenceReport ? interferenceReport.globalStatus : "CLEAR"}">
-      ${interferenceReport ? interferenceReport.globalStatusLabel : "SIN OBSTÁCULOS DEFINIDOS"}
+      ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "NO OBSTACLES DEFINED" : "SIN OBSTÁCULOS DEFINIDOS")}
     </span>
-    ${interferenceReport && interferenceReport.minClearanceM !== null ? `&nbsp;&bull;&nbsp; <strong>Holgura mínima registrada:</strong> ${interferenceReport.minClearanceM.toFixed(3)} m (Margen configurado: ${interferenceReport.safetyMarginM.toFixed(2)} m)` : ""}
+    ${interferenceReport && interferenceReport.minClearanceM !== null ? `&nbsp;&bull;&nbsp; <strong>${isEn ? "Minimum clearance recorded:" : "Holgura mínima registrada:"}</strong> ${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m (${isEn ? "Configured margin:" : "Margen configurado:"} ${fmtNumEs(interferenceReport.safetyMarginM, 2, lang)} m)` : ""}
   </p>
   <table>
     <thead>
-      <tr><th>Obstáculo / Elemento viario</th><th>Estado de comprobación</th><th>Distancia mínima libre</th><th>Punto crítico de la maniobra</th></tr>
+      <tr><th>${isEn ? "Obstacle / Road element" : "Obstáculo / Elemento viario"}</th><th>${isEn ? "Check status" : "Estado de comprobación"}</th><th>${isEn ? "Minimum clearance" : "Distancia mínima libre"}</th><th>${isEn ? "Critical maneuver point" : "Punto crítico de la maniobra"}</th></tr>
     </thead>
     <tbody>${obstaclesRows}</tbody>
   </table>
 
-  <h2>5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)</h2>
+  <h2>${isEn ? "5. Regulatory compliance justification and verdict (Norma 3.1-IC, Guía de nudos viarios & EU regulations)" : "5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)"}</h2>
   <table>
     <thead>
       <tr>
-        <th>Criterio de evaluación normativa</th>
-        <th>Referencia oficial</th>
-        <th>Valor prescrito o límite</th>
-        <th>Valor obtenido en simulación</th>
-        <th>Dictamen técnico</th>
+        <th>${isEn ? "Regulatory criterion" : "Criterio de evaluación normativa"}</th>
+        <th>${isEn ? "Official reference" : "Referencia oficial"}</th>
+        <th>${isEn ? "Prescribed limit" : "Valor prescrito o límite"}</th>
+        <th>${isEn ? "Simulated value" : "Valor obtenido en simulación"}</th>
+        <th>${isEn ? "Technical verdict" : "Dictamen técnico"}</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td><strong>Vehículo de diseño patrón</strong></td>
+        <td><strong>${isEn ? "Design vehicle pattern" : "Vehículo de diseño patrón"}</strong></td>
         <td>Norma 3.1-IC (Tabla A3.1)</td>
-        <td>Preset reglamentario</td>
+        <td>${isEn ? "Regulatory preset" : "Preset reglamentario"}</td>
         <td>${escapeHTML(compliance.patternCode)}</td>
-        <td><span class="status-pill status-${compliance.isStandardSpain ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.isStandardSpain ? "PATRÓN OFICIAL" : "EQUIVALENTE"}</span></td>
+        <td><span class="status-pill status-${compliance.isStandardSpain ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.isStandardSpain ? (isEn ? "OFFICIAL PATTERN" : "PATRÓN OFICIAL") : (isEn ? "EQUIVALENT" : "EQUIVALENTE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Longitud total del conjunto</strong></td>
+        <td><strong>${isEn ? "Total coupled length" : "Longitud total del conjunto"}</strong></td>
         <td>RD 2822/1998 Anexo IX</td>
-        <td>L &le; ${compliance.maxPermissibleLength.toFixed(2)} m</td>
-        <td>L = ${compliance.totalLength.toFixed(2)} m</td>
-        <td><span class="status-pill status-${compliance.lengthCompliant ? "CLEAR" : "COLLISION"}">${compliance.lengthCompliant ? "CONFORME" : "EXCEDE LÍMITE"}</span></td>
+        <td>L &le; ${fmtNumEs(compliance.maxPermissibleLength, 2, lang)} m</td>
+        <td>L = ${fmtNumEs(compliance.totalLength, 2, lang)} m</td>
+        <td><span class="status-pill status-${compliance.lengthCompliant ? "CLEAR" : "COLLISION"}">${compliance.lengthCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Anchura máxima de carrocería</strong></td>
+        <td><strong>${isEn ? "Maximum body width" : "Anchura máxima de carrocería"}</strong></td>
         <td>RD 2822/1998 Anexo IX</td>
-        <td>W &le; ${compliance.maxPermissibleWidth.toFixed(2)} m</td>
-        <td>W = ${compliance.maxWidth.toFixed(2)} m</td>
-        <td><span class="status-pill status-${compliance.widthCompliant ? "CLEAR" : "COLLISION"}">${compliance.widthCompliant ? "CONFORME" : "EXCEDE LÍMITE"}</span></td>
+        <td>W &le; ${fmtNumEs(compliance.maxPermissibleWidth, 2, lang)} m</td>
+        <td>W = ${fmtNumEs(compliance.maxWidth, 2, lang)} m</td>
+        <td><span class="status-pill status-${compliance.widthCompliant ? "CLEAR" : "COLLISION"}">${compliance.widthCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE")}</span></td>
       </tr>
       <tr>
-        <td><strong>Radio de giro mín. en eje director delantero</strong></td>
+        <td><strong>${isEn ? "Min. front steer axle radius" : "Radio de giro mín. en eje director delantero"}</strong></td>
         <td>Guía Nudos Viarios (Tabla 2.3-D)</td>
-        <td>R<sub>f,min</sub> &ge; ${compliance.minNormRf.toFixed(2)} m</td>
-        <td>${compliance.hasArcs ? `R<sub>f,mín</sub> = ${compliance.minRfObserved.toFixed(2)} m` : "Alineación recta"}</td>
-        <td><span class="status-pill status-${compliance.radiusCompliant ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.radiusCompliant ? "CONFORME" : "GIRO CERRADO"}</span></td>
+        <td>R<sub>f,${isEn ? "min" : "mín"}</sub> &ge; ${fmtNumEs(compliance.minNormRf, 2, lang)} m</td>
+        <td>${compliance.hasArcs ? `R<sub>f,${isEn ? "min" : "mín"}</sub> = ${fmtNumEs(compliance.minRfObserved, 2, lang)} m` : (isEn ? "Straight alignment" : "Alineación recta")}</td>
+        <td><span class="status-pill status-${compliance.radiusCompliant ? "CLEAR" : "MARGIN_VIOLATION"}">${compliance.radiusCompliant ? (isEn ? "COMPLIANT" : "CONFORME") : (isEn ? "TIGHT TURN" : "GIRO CERRADO")}</span></td>
       </tr>
       <tr>
-        <td><strong>Resguardo y holgura mínima a obstáculos</strong></td>
+        <td><strong>${isEn ? "Obstacle clearance and safety margin" : "Resguardo y holgura mínima a obstáculos"}</strong></td>
         <td>Instrucción de Carreteras</td>
-        <td>Margen libre &ge; ${(interferenceReport?.safetyMarginM ?? 0.30).toFixed(2)} m</td>
-        <td>d<sub>min</sub> = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${interferenceReport.minClearanceM.toFixed(3)} m` : "Sin obstáculos"}</td>
-        <td><span class="status-pill status-${compliance.clearanceStatus}">${interferenceReport ? interferenceReport.globalStatusLabel : "CONFORME"}</span></td>
+        <td>${isEn ? "Clearance" : "Margen libre"} &ge; ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m</td>
+        <td>d<sub>${isEn ? "min" : "mín"}</sub> = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : (isEn ? "No obstacles" : "Sin obstáculos")}</td>
+        <td><span class="status-pill status-${compliance.clearanceStatus}">${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "COMPLIANT" : "CONFORME")}</span></td>
       </tr>
     </tbody>
   </table>
 
   <div style="margin-top:12px; padding:10px 14px; border:1px solid #0284c7; background:#f0f9ff; border-radius:4px; page-break-inside:avoid;">
-    <div style="font-weight:700; color:#0369a1; font-size:12px; margin-bottom:4px;">Dictamen global del ingeniero proyectista:</div>
+    <div style="font-weight:700; color:#0369a1; font-size:12px; margin-bottom:4px;">${isEn ? "Project engineer overall verdict:" : "Dictamen global del ingeniero proyectista:"}</div>
     <div style="font-size:11px; color:#0f172a;">
       ${compliance.globalCompliant
-        ? "Se certifica que la maniobra analizada RESULTA GEOMÉTRICAMENTE VIABLE Y CONFORME a las especificaciones de diseño geométrico de la Norma 3.1-IC de Trazado de Carreteras y de la Guía de Nudos Viarios (OC 32/2012) del Ministerio de Transportes, respetando los gálibos legales y las holguras de resguardo viario exigibles."
-        : "La maniobra analizada presenta OBSERVACIONES O RESTRICCIONES en radios de curvatura o distancias de seguridad respecto a los márgenes normativos recomendados. Se aconseja revisar los sobreanchos y radios de acuerdo con el pliego técnico."
+        ? (isEn
+            ? "It is certified that the analyzed maneuver is GEOMETRICALLY FEASIBLE AND COMPLIANT with the geometric design specifications of Norma 3.1-IC and Guía de Nudos Viarios (OC 32/2012), respecting legal swept paths and required roadside clearances."
+            : "Se certifica que la maniobra analizada RESULTA GEOMÉTRICAMENTE VIABLE Y CONFORME a las especificaciones de diseño geométrico de la Norma 3.1-IC de Trazado de Carreteras y de la Guía de Nudos Viarios (OC 32/2012) del Ministerio de Transportes, respetando los gálibos legales y las holguras de resguardo viario exigibles.")
+        : (isEn
+            ? "The analyzed maneuver presents OBSERVATIONS OR RESTRICTIONS regarding curve radii or safety clearances compared to recommended regulatory margins. Reviewing lane widenings and radii is advised."
+            : "La maniobra analizada presenta OBSERVACIONES O RESTRICCIONES en radios de curvatura o distancias de seguridad respecto a los márgenes normativos recomendados. Se aconseja revisar los sobreanchos y radios de acuerdo con el pliego técnico.")
       }
     </div>
   </div>
 
-  <div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
-      <strong>Diligencia técnica del proyecto:</strong><br>
-      <strong>Autor del estudio:</strong> ${safeAuthor}<br>
-      <strong>Colegiado n.º:</strong> ${safeCollegiate}<br>
-      <strong>Organismo o consultora:</strong> ${safeOrganization}
-    </div>
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
-      <strong>Firma y fecha de conformidad:</strong>${safeDiligenceDate ? `<br><span style="color:#334155;">Fecha: ${safeDiligenceDate}</span>` : "<br>"}<br><br>
-      <span>Fdo.: ${safeAuthor !== dots ? safeAuthor : "....................................................................."}</span>
-    </div>
-  </div>
+  ${diligenceSectionHtml}
 
   <div class="warning-box">
-    <strong>Advertencias técnicas, hipótesis y limitaciones del modelo (Apartado 12):</strong>
+    <strong>${isEn ? "Technical warnings, assumptions and model limitations (Section 12):" : "Advertencias técnicas, hipótesis y limitaciones del modelo (Apartado 12):"}</strong>
     <ul style="margin:4px 0 0 18px; padding:0;">
-      <li>Este informe documenta una <strong>comprobación geométrica y cinemática a baja velocidad (v &le; 15 km/h)</strong> bajo hipótesis de rodadura sin deslizamiento lateral (modelo de bicicleta extendido + tractriz diferencial RK4).</li>
-      <li>No se modelan efectos dinámicos, fuerzas centrífugas, peraltes, deformación de neumáticos, balanceo de suspensión, adherencia ni gálibos aéreos tridimensionales.</li>
-      <li>${vehicle.verified ? "Los parámetros del chasis proceden de fichas técnicas de fabricante; la posición exacta de la quinta rueda y el ángulo límite de dirección deben verificarse con la flota específica." : "ATENCIÓN: Se ha utilizado un perfil de vehículo PROVISIONAL o personalizado; este resultado NO es válido para certificar una maniobra real."}</li>
-      <li>Esta simulación es una herramienta de apoyo al diseño viario y no sustituye la supervisión facultativa ni las comprobaciones in situ.</li>
+      <li>${isEn ? "This report documents a low-speed geometric and kinematic check (v &le; 15 km/h) under zero-sideslip rolling assumptions (extended bicycle model + RK4 differential tractrix)." : "Este informe documenta una comprobación geométrica y cinemática a baja velocidad (v &le; 15 km/h) bajo hipótesis de rodadura sin deslizamiento lateral (modelo de bicicleta extendido + tractriz diferencial RK4)."}</li>
+      <li>${isEn ? "Dynamic effects, centrifugal forces, superelevation, tire deflection, suspension roll, road friction and 3D overhead clearances are not modeled." : "No se modelan efectos dinámicos, fuerzas centrífugas, peraltes, deformación de neumáticos, balanceo de suspensión, adherencia ni gálibos aéreos tridimensionales."}</li>
+      <li>${vehicle.verified
+        ? (isEn ? "Chassis parameters come from manufacturer datasheets; exact fifth-wheel position and steering lock limits must be verified on the specific fleet." : "Los parámetros del chasis proceden de fichas técnicas de fabricante; la posición exacta de la quinta rueda y el ángulo límite de dirección deben verificarse con la flota específica.")
+        : (isEn ? "WARNING: A PROVISIONAL or custom vehicle profile was used; this result is NOT valid to certify a real maneuver." : "ATENCIÓN: Se ha utilizado un perfil de vehículo PROVISIONAL o personalizado; este resultado NO es válido para certificar una maniobra real.")}</li>
+      <li>${isEn ? "This simulation is a road design support tool and does not replace professional engineering supervision or on-site checks." : "Esta simulación es una herramienta de apoyo al diseño viario y no sustituye la supervisión facultativa ni las comprobaciones in situ."}</li>
     </ul>
   </div>
 
+  <div style="margin-top:12px; padding-top:6px; border-top:1px solid #cbd5e1; font-size:10px; color:#475569; text-align:right;">
+    ${isEn ? "Document generated with <strong>TurnSim</strong> &mdash; Open Swept Path Analyzer (OSPA)" : "Documento generado con <strong>TurnSim</strong> &mdash; Open Swept Path Analyzer (OSPA)"}
+  </div>
+    </td></tr></tbody>
+  </table>
+
   \x3Cscript>
+    function closeReportPreview() {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "turnsim-close-report" }, "*");
+        return;
+      }
+      window.close();
+      if (window.history && window.history.length > 1) {
+        window.history.back();
+      }
+    }
     function downloadMdReport() {
       const mdText = ${JSON.stringify(mdContent)};
       const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8" });
@@ -18829,7 +19126,49 @@ function openStructuredTechnicalReport({
 </body>
 </html>`;
 
-  if (typeof window !== "undefined" && typeof window.open === "function") {
+  if (typeof document !== "undefined" && document.body) {
+    const existing = document.getElementById("turnsim-report-preview-overlay");
+    if (existing) existing.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "turnsim-report-preview-overlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:10000;background:#0f172a;display:flex;flex-direction:column;";
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "turnsim-report-preview-iframe";
+    iframe.title = "Vista previa del informe técnico estructurado";
+    iframe.style.cssText = "width:100%;height:100%;border:none;flex:1;background:#ffffff;";
+    iframe.srcdoc = reportHtml;
+    overlay.appendChild(iframe);
+
+    const closeOverlay = () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("keydown", onKeyDown);
+      overlay.remove();
+    };
+    const onMessage = (e) => {
+      if (e && e.data && e.data.type === "turnsim-close-report") {
+        closeOverlay();
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        closeOverlay();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("keydown", onKeyDown);
+    iframe.addEventListener("load", () => {
+      try {
+        iframe.contentWindow?.addEventListener("keydown", onKeyDown);
+      } catch (_) {
+        // Ignorar si el navegador restringe el acceso al iframe
+      }
+    });
+
+    document.body.appendChild(overlay);
+  } else if (typeof window !== "undefined" && typeof window.open === "function") {
     const win = window.open("", "_blank");
     if (win) {
       win.document.open();
@@ -18858,9 +19197,11 @@ function generateMarkdownTechnicalReport({
   simResult,
   interferenceReport,
   obstacles = [],
-  diligence = {}
+  diligence = {},
+  lang = "es"
 }) {
-  const nowStr = new Date().toLocaleString("es-ES", {
+  const isEn = lang === "en";
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES", {
     dateStyle: "long",
     timeStyle: "short"
   });
@@ -18869,25 +19210,27 @@ function generateMarkdownTechnicalReport({
 
   const segmentsMd = (maneuver?.segments || [])
     .map((seg, idx) => {
-      const dirLabel = seg.direction === -1 ? "Marcha atrás (Retroceso)" : "Avance (Directo)";
+      const dirLabel = seg.direction === -1
+        ? (isEn ? "Reverse" : "Marcha atrás (Retroceso)")
+        : (isEn ? "Forward (Direct)" : "Avance (Directo)");
       if (seg.type === "straight") {
-        return `| ${idx + 1} | Recta | ${dirLabel} | Longitud $L = ${Number(seg.length).toFixed(2)}\\text{ m}$ | $\\kappa = 0,000\\text{ m}^{-1}$ ($\\delta = 0,0^\\circ$) |`;
+        return `| ${idx + 1} | ${isEn ? "Straight" : "Recta"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(seg.length, 2, lang)}\\text{ m}$ | $\\kappa = ${fmtNumEs(0, 3, lang)}\\text{ m}^{-1}$ ($\\delta = ${fmtNumEs(0, 1, lang)}^\\circ$) |`;
       } else if (seg.type === "spline") {
         const nPts = seg.waypoints ? seg.waypoints.length : (seg.samples ? seg.samples.length : 0);
-        const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)}\\text{ m}` : "—";
+        const rMinStr = Number.isFinite(seg.minRadius) ? `${fmtNumEs(seg.minRadius, 2, lang)}\\text{ m}` : "—";
         const splLen = Number(seg.length ?? seg.totalLength ?? 0);
-        return `| ${idx + 1} | Spline CAD continua (PCHIP) | ${dirLabel} | Longitud $L = ${splLen.toFixed(2)}\\text{ m}$ (${nPts} waypoints) | $R_{mín} = ${rMinStr}$ |`;
+        return `| ${idx + 1} | ${isEn ? "Continuous CAD spline (PCHIP)" : "Spline CAD continua (PCHIP)"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(splLen, 2, lang)}\\text{ m}$ (${nPts} waypoints) | $R_{${isEn ? "min" : "mín"}} = ${rMinStr}$ |`;
       } else if (seg.type === "clothoid") {
         const lenC = Number(seg.length || 0);
         const k0 = Number(seg.kStart || 0);
         const k1 = Number(seg.kEnd || 0);
         const dK = Math.abs(k1 - k0);
         const paramA = dK > 1e-6 && lenC > 0 ? Math.sqrt(lenC / dK) : Infinity;
-        const aStr = Number.isFinite(paramA) ? `, A = ${paramA.toFixed(2)}\\text{ m}` : "";
-        return `| ${idx + 1} | Clotoide (Transición Euler) | ${dirLabel} | Longitud $L = ${lenC.toFixed(2)}\\text{ m}${aStr}$ | $\\kappa_0 = ${k0.toFixed(4)} \\to \\kappa_1 = ${k1.toFixed(4)}\\text{ m}^{-1}$ |`;
+        const aStr = Number.isFinite(paramA) ? `, A = ${fmtNumEs(paramA, 2, lang)}\\text{ m}` : "";
+        return `| ${idx + 1} | ${isEn ? "Clothoid (Euler transition)" : "Clotoide (Transición Euler)"} | ${dirLabel} | ${isEn ? "Length" : "Longitud"} $L = ${fmtNumEs(lenC, 2, lang)}\\text{ m}${aStr}$ | $\\kappa_0 = ${fmtNumEs(k0, 4, lang)} \\to \\kappa_1 = ${fmtNumEs(k1, 4, lang)}\\text{ m}^{-1}$ |`;
       } else {
-        const turnDir = seg.angle >= 0 ? "Izquierda (+)" : "Derecha (-)";
-        return `| ${idx + 1} | Curva circular (${turnDir}) | ${dirLabel} | Radio $R_{ref} = ${Number(seg.radius).toFixed(2)}\\text{ m}$, Ángulo $\\Delta\\theta = ${Number(seg.angle).toFixed(1)}^\\circ$ | $\\kappa = ${(1 / seg.radius).toFixed(4)}\\text{ m}^{-1}$ |`;
+        const turnDir = seg.angle >= 0 ? (isEn ? "Left (+)" : "Izquierda (+)") : (isEn ? "Right (-)" : "Derecha (-)");
+        return `| ${idx + 1} | ${isEn ? "Circular curve" : "Curva circular"} (${turnDir}) | ${dirLabel} | ${isEn ? "Radius" : "Radio"} $R_{ref} = ${fmtNumEs(seg.radius, 2, lang)}\\text{ m}$, ${isEn ? "Angle" : "Ángulo"} $\\Delta\\theta = ${fmtNumEs(seg.angle, 1, lang)}^\\circ$ | $\\kappa = ${fmtNumEs(1 / seg.radius, 4, lang)}\\text{ m}^{-1}$ |`;
       }
     })
     .join("\n");
@@ -18897,17 +19240,114 @@ function generateMarkdownTechnicalReport({
       ? interferenceReport.obstacleReports
           .map(
             (r) =>
-              `| **${r.name}** (${r.type}) | **${r.statusLabel}** | ${r.minDistanceM !== null ? `${r.minDistanceM.toFixed(3)} m` : "N/E"} | PK ${r.distAlongPathM.toFixed(2)} m (${r.part || "—"}) |`
+              `| **${r.name}** (${r.type}) | **${translateReportStatus(r.status, r.statusLabel, lang)}** | ${r.minDistanceM !== null ? `${fmtNumEs(r.minDistanceM, 3, lang)} m` : "N/E"} | PK ${fmtNumEs(r.distAlongPathM, 2, lang)} m (${r.part || "—"}) |`
           )
           .join("\n")
-      : "| *Sin obstáculos activos* | CLEAR | — | — |";
+      : `| *${isEn ? "No active obstacles" : "Sin obstáculos activos"}* | CLEAR | — | — |`;
+
+  if (isEn) {
+    return `# Technical Justification Memorandum — Swept Path Analysis
+
+**Project:** ${projectName}  
+**Scenario:** ${scenarioName}  
+**Calculation date:** ${nowStr}  
+**Kinematic engine:** 4th-order Runge-Kutta (RK4) differential tractrix with continuous swept envelope integration (ClipperLib)  
+
+---
+
+## 1. Design vehicle and geometric traceability
+
+- **Designation:** ${vehicle?.name || "Vehicle"} (${vehicle?.modelVariant || ""})
+- **Technical accreditation:** ${vehicle?.verificationBadge || "User configuration"}
+- **Documentary sources:** ${(vehicle?.traceability && vehicle.traceability.sources ? vehicle.traceability.sources.join("; ") : "Official catalog")}
+
+### 1.1. Tractor unit or rigid vehicle
+| Geometric parameter | Symbol | Value |
+|---|:---:|---:|
+| Wheelbase | $L_{wb}$ | ${fmtNumEs(vehicle?.tractor?.wheelbase, 3, lang)} m |
+| Front / rear overhang | $L_{fo}$ / $L_{ro}$ | ${fmtNumEs(vehicle?.tractor?.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle?.tractor?.rearOverhang, 3, lang)} m |
+| Tractor length | $L_{tractor}$ | ${fmtNumEs(metrics.tractorLength, 3, lang)} m |
+| Body width | $W$ | ${fmtNumEs(vehicle?.tractor?.width, 3, lang)} m |
+| Fifth wheel offset ahead of drive axle | $h$ | ${vehicle?.tractor?.hitchOffset !== undefined ? (vehicle.tractor.hitchOffset >= 0 ? "+" : "") + fmtNumEs(vehicle.tractor.hitchOffset, 3, lang) : "—"} m |
+| Min. steer / kerb / wall turning radius | $R_{ref}$ / $R_{kerb}$ / $R_{wall}$ | ${fmtNumEs(metrics.minRefRadius, 2, lang)} m / ${fmtNumEs(metrics.minKerbTurningRadius, 2, lang)} m / ${fmtNumEs(metrics.minWallTurningRadius, 2, lang)} m |
+
+### 1.2. Semi-trailer and coupled unit
+${vehicle?.trailer ? `| Coupling parameter | Symbol | Value |
+|---|:---:|---:|
+| Kingpin to bogie center | $L_t$ | ${fmtNumEs(vehicle.trailer.wheelbase, 3, lang)} m (${vehicle.trailer.axleCount || 3} axles) |
+| Front / rear overhang | $L_{t,fo}$ / $L_{t,ro}$ | ${fmtNumEs(vehicle.trailer.frontOverhang, 3, lang)} m / ${fmtNumEs(vehicle.trailer.rearOverhang, 3, lang)} m |
+| Trailer length / width | $L_{trailer}$ / $W_t$ | ${fmtNumEs(metrics.trailerLength, 3, lang)} m / ${fmtNumEs(vehicle.trailer.width, 3, lang)} m |
+| **Total coupled length** | **$L_{total}$** | **${fmtNumEs(metrics.totalCoupledLength, 3, lang)} m** |
+| Front corner swing radius | $R_{front,swing}$ | ${fmtNumEs(metrics.frontSwingRadius, 3, lang)} m |` : "*Single-body rigid vehicle without articulated trailer.*"}
+
+---
+
+## 2. Geometric definition of the maneuver
+
+| Segment | Alignment type | Direction | Geometry | Curvature $\\kappa$ |
+|:---:|---|---|---|---|
+${segmentsMd}
+
+### 2.1. Numerical and kinematic parameters
+- **Initial pose:** $(X_0 = ${fmtNumEs(maneuver?.startPose?.x || 0, 2, lang)}\\text{ m}, Y_0 = ${fmtNumEs(maneuver?.startPose?.y || 0, 2, lang)}\\text{ m}, \\theta_0 = ${fmtNumEs(maneuver?.startPose?.headingDeg || 0, 1, lang)}^\\circ)$
+- **Total traveled length:** ${fmtNumEs(simResult?.summary?.totalDistanceM ?? 0, 2, lang)} m (${simResult?.summary?.totalStates || 0} integrated states)
+- **Discretization:** $\\Delta s = ${fmtNumEs(simResult?.summary?.discretization?.straightStepM ?? 0.05, null, lang)}\\text{ m}$, $\\Delta\\theta = ${fmtNumEs(simResult?.summary?.discretization?.arcStepDeg ?? 0.5, null, lang)}^\\circ$ (Method: ${(simResult?.summary?.discretization?.integrationMethod || "rk4").toUpperCase()})
+- **Estimated chordal tolerance:** $\\le ${fmtNumEs((simResult?.summary?.discretization?.estimatedChordalToleranceM || 0.001) * 1000, 2, lang)}\\text{ mm}$
+- **Maximum steering angle reached:** $\\delta_{max} = ${fmtNumEs(simResult?.summary?.maxSteerAngleDeg ?? 0, 1, lang)}^\\circ$ (mechanical limit: ${vehicle?.tractor?.maxSteerAngleDeg || 45}^\\circ)
+- **Maximum articulation angle reached:** $\\gamma_{max} = ${fmtNumEs(simResult?.summary?.maxArticulationAngleDeg ?? 0, 1, lang)}^\\circ$ (allowable limit: ${vehicle?.limits?.maxArticulationAngleDeg || 85}^\\circ)
+- **Maximum dynamic swept width:** **${fmtNumEs(simResult?.summary?.maxSweptWidthM, 2, lang)} m**
+
+---
+
+## 3. Road elements, safety margins and clearances check
+
+- **Overall clearance verdict:** **${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : "NO OBSTACLES"}**
+- **Configured safety margin:** ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m
+- **Minimum recorded clearance to obstacles:** ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : "No active obstacles"}
+
+| Road element or obstacle | Status | Minimum clearance | Critical PK |
+|---|:---:|:---:|:---:|
+${obstaclesMd}
+
+---
+
+## 4. Spanish and European regulatory compliance summary
+
+| Evaluation criterion | Reference standard | Prescribed limit | Simulated value | Verdict |
+|---|---|---|---|---|
+| **Design vehicle pattern** | Norma 3.1-IC (Tabla A3.1) | Regulatory F, C, T or A | ${compliance.patternCode} | **${compliance.isStandardSpain ? "OFFICIAL PATTERN" : "EQUIVALENT"}** |
+| **Total coupled length** | RD 2822/1998 Anexo IX | $L \\le ${fmtNumEs(compliance.maxPermissibleLength, 2, lang)}\\text{ m}$ | $L = ${fmtNumEs(compliance.totalLength, 2, lang)}\\text{ m}$ | **${compliance.lengthCompliant ? "COMPLIANT" : "EXCEEDS LIMIT"}** |
+| **Maximum exterior width** | RD 2822/1998 Anexo IX | $W \\le ${fmtNumEs(compliance.maxPermissibleWidth, 2, lang)}\\text{ m}$ | $W = ${fmtNumEs(compliance.maxWidth, 2, lang)}\\text{ m}$ | **${compliance.widthCompliant ? "COMPLIANT" : "EXCEEDS LIMIT"}** |
+| **Min. front steer axle radius** | Guía Nudos Viarios (Tabla 2.3-D) | $R_{f,min} \\ge ${fmtNumEs(compliance.minNormRf, 2, lang)}\\text{ m}$ | ${compliance.hasArcs ? `R_{f,min} = ${fmtNumEs(compliance.minRfObserved, 2, lang)} m` : "Straight alignment"} | **${compliance.radiusCompliant ? "COMPLIANT" : "TIGHT TURN"}** |
+| **Roadside element clearance** | Instrucción de Carreteras | Free clearance $\\ge ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)}\\text{ m}$ | $d_{min} = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : "N/A"}$ | **${compliance.clearanceCompliant ? "COMPLIANT" : "REVIEW MARGIN"}** |
+
+### 4.1. Final geometric feasibility verdict
+${compliance.globalCompliant
+  ? "> **FAVORABLE VERDICT:** The tested maneuver is **GEOMETRICALLY FEASIBLE AND COMPLIANT** with the technical parameters and recommendations of **Norma 3.1-IC** and **Guía de Nudos Viarios (OC 32/2012)**, respecting legal swept envelopes and required roadside clearances."
+  : "> **CONDITIONAL / UNFAVORABLE VERDICT:** The analyzed maneuver presents safety margin encroachments or turning radii below official technical recommendations. Increasing curve radii or carriageway widening is recommended."
+}
+
+---
+
+## 5. Project technical sign-off
+
+- **Study author:** ${(diligence?.author || "").trim() || "..................................................."}
+- **Registration no.:** ${(diligence?.collegiate || "").trim() || "..................................................."}
+- **Organization / consultancy:** ${(diligence?.organization || "").trim() || "..................................................."}
+- **Date and signature:** ${(diligence?.date || "").trim() || "..................................................."}
+
+---
+*Document automatically generated by TurnSim / Open Swept Path Analyzer (OSPA).*  
+*Calculation assumptions: low-speed rolling kinematics ($v \\le 15\\text{ km/h}$) without lateral sideslip (Ackermann + RK4 differential tractrix).*
+`;
+  }
 
   return `# Memoria técnica de justificación de trayectoria de barrido (Swept Path Analysis)
 
 **Proyecto:** ${projectName}  
 **Escenario:** ${scenarioName}  
 **Fecha de cálculo:** ${nowStr}  
-**Motor cinemático:** Tractriz diferencial Runge-Kutta 4º orden (RK4) con integración continua de envolvente (ClipperLib)  
+**Motor cinemático:** Tractriz diferencial Runge-Kutta 4.º orden (RK4) con integración continua de envolvente (ClipperLib)  
 
 ---
 
@@ -19016,24 +19456,28 @@ function exportGraphicViewSnapshot({
   vehicle,
   scenarioName,
   simResult,
-  interferenceReport
+  interferenceReport,
+  lang = "es"
 }) {
+  const isEn = lang === "en";
   if (!canvasElement) return;
   let dataUrl = "";
   try {
     dataUrl = canvasElement.toDataURL("image/png");
   } catch (err) {
     throw new Error(
-      "No se pudo capturar el lienzo porque el servidor de ortoimagen XYZ externo no habilita cabeceras CORS (canvas tainted). Desactive temporalmente la capa XYZ o habilite Access-Control-Allow-Origin en el servidor."
+      isEn
+        ? "Could not capture canvas because the external XYZ orthophoto server does not enable CORS headers (tainted canvas). Temporarily disable the XYZ layer or enable Access-Control-Allow-Origin."
+        : "No se pudo capturar el lienzo porque el servidor de ortoimagen XYZ externo no habilita cabeceras CORS (canvas tainted). Desactive temporalmente la capa XYZ o habilite Access-Control-Allow-Origin en el servidor."
     );
   }
-  const nowStr = new Date().toLocaleString("es-ES");
+  const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES");
 
   const html = `<!DOCTYPE html>
-<html lang="es">
+<html lang="${isEn ? "en" : "es"}">
 <head>
   <meta charset="UTF-8">
-  <title>Exportación Gráfica del Visor (${viewModeLabel})</title>
+  <title>${isEn ? "Graphic Viewport Export" : "Exportación Gráfica del Visor"} (${viewModeLabel})</title>
   <style>
     @page { size: A4 landscape; margin: 10mm; }
     body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 14px; color: #0f172a; }
@@ -19048,28 +19492,28 @@ function exportGraphicViewSnapshot({
 </head>
 <body>
   <div class="toolbar">
-    <div><strong>Exportación gráfica del visor (${viewModeLabel})</strong></div>
+    <div><strong>${isEn ? "Graphic Viewport Export" : "Exportación gráfica del visor"} (${viewModeLabel})</strong></div>
     <div>
-      <button onclick="window.print()">Imprimir / Guardar PDF gráfico</button>
-      <a href="${dataUrl}" download="captura_visor_${viewModeLabel.toLowerCase()}.png" style="color:#38bdf8; margin-left:14px; text-decoration:none; font-weight:600;">Descargar PNG</a>
+      <button onclick="window.print()">${isEn ? "Print / Save Graphic PDF" : "Imprimir / Guardar PDF gráfico"}</button>
+      <a href="${dataUrl}" download="captura_visor_${viewModeLabel.toLowerCase()}.png" style="color:#38bdf8; margin-left:14px; text-decoration:none; font-weight:600;">${isEn ? "Download PNG" : "Descargar PNG"}</a>
     </div>
   </div>
   <div class="frame">
-    <div class="img-wrap"><img src="${dataUrl}" alt="Vista del simulador" /></div>
+    <div class="img-wrap"><img src="${dataUrl}" alt="${isEn ? "Simulator view" : "Vista del simulador"}" /></div>
     <div class="title-block">
-      <div><strong>Vehículo:</strong> ${vehicle.name}<br><strong>Escenario:</strong> ${scenarioName}</div>
-      <div><strong>Anchura máx. barrida:</strong> ${simResult.summary.maxSweptWidthM.toFixed(2)} m &bull; <strong>Recorrido:</strong> ${simResult.summary.totalDistanceM.toFixed(2)} m<br><strong>Estado interferencias:</strong> ${interferenceReport ? interferenceReport.globalStatusLabel : "Verificado"}</div>
-      <div style="text-align:right;"><strong>Vista:</strong> ${viewModeLabel}<br><strong>Fecha:</strong> ${nowStr}</div>
+      <div><strong>${isEn ? "Vehicle:" : "Vehículo:"}</strong> ${vehicle.name}<br><strong>${isEn ? "Scenario:" : "Escenario:"}</strong> ${scenarioName}</div>
+      <div><strong>${isEn ? "Max. swept width:" : "Anchura máx. barrida:"}</strong> ${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m &bull; <strong>${isEn ? "Distance:" : "Recorrido:"}</strong> ${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m<br><strong>${isEn ? "Interference status:" : "Estado interferencias:"}</strong> ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "Verified" : "Verificado")}</div>
+      <div style="text-align:right;"><strong>${isEn ? "View:" : "Vista:"}</strong> ${viewModeLabel}<br><strong>${isEn ? "Date:" : "Fecha:"}</strong> ${nowStr}</div>
     </div>
     <div style="margin-top:8px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:10px;color:#334155;">
-      <strong>Leyenda de líneas de barrido:</strong>
-      <span style="color:#dc2626;font-weight:700;">■ Rojo continuo:</span> Envolvente física de barrido &bull;
-      <span style="color:#ca8a04;font-weight:700;">▨ Amarillo discontinuo:</span> Margen de seguridad &bull;
-      <span style="color:#0284c7;font-weight:700;">━ Azul cian:</span> Eje directriz delantero &bull;
-      <span style="color:#16a34a;font-weight:700;">┅ Verde discontinuo:</span> Eje motriz ref. tractora &bull;
-      <span style="color:#d97706;font-weight:700;">━ Ámbar:</span> Quinta rueda (kingpin) &bull;
-      <span style="color:#9333ea;font-weight:700;">━ Morado:</span> Centro trídem semirremolque &bull;
-      <span style="color:#64748b;font-weight:700;">┈ Gris/Violeta punteado:</span> Huellas de neumáticos.
+      <strong>${isEn ? "Swept line legend:" : "Leyenda de líneas de barrido:"}</strong>
+      <span style="color:#dc2626;font-weight:700;">■ ${isEn ? "Solid red:" : "Rojo continuo:"}</span> ${isEn ? "Physical swept envelope" : "Envolvente física de barrido"} &bull;
+      <span style="color:#ca8a04;font-weight:700;">▨ ${isEn ? "Dashed yellow:" : "Amarillo discontinuo:"}</span> ${isEn ? "Safety margin" : "Margen de seguridad"} &bull;
+      <span style="color:#0284c7;font-weight:700;">━ ${isEn ? "Cyan blue:" : "Azul cian:"}</span> ${isEn ? "Front steer axle" : "Eje directriz delantero"} &bull;
+      <span style="color:#16a34a;font-weight:700;">┅ ${isEn ? "Dashed green:" : "Verde discontinuo:"}</span> ${isEn ? "Tractor ref. drive axle" : "Eje motriz ref. tractora"} &bull;
+      <span style="color:#d97706;font-weight:700;">━ ${isEn ? "Amber:" : "Ámbar:"}</span> ${isEn ? "Fifth wheel (kingpin)" : "Quinta rueda (kingpin)"} &bull;
+      <span style="color:#9333ea;font-weight:700;">━ ${isEn ? "Purple:" : "Morado:"}</span> ${isEn ? "Semi-trailer bogie center" : "Centro trídem semirremolque"} &bull;
+      <span style="color:#64748b;font-weight:700;">┈ ${isEn ? "Dotted gray/violet:" : "Gris/Violeta punteado:"}</span> ${isEn ? "Wheel tracks." : "Huellas de neumáticos."}
     </div>
   </div>
 </body>
@@ -21129,6 +21573,7 @@ class Viewer2D {
     this._flashRafId = null;
     this.isComputing = false;
     this.theme = "dark";
+    this.i18n = null;
 
     this.layers = {
       grid: true,
@@ -21140,7 +21585,7 @@ class Viewer2D {
       wheelTraces: true,
       ghosts: true,
       obstacles: true,
-      dimensions: true,
+      dimensions: false,
       axlesAndPoints: true,
       pnoa: false,
       xyz: false
@@ -22054,6 +22499,15 @@ class Viewer2D {
     this.render();
   }
 
+  setI18n(i18n) {
+    this.i18n = i18n || null;
+    this.render();
+  }
+
+  _t(key, fallback) {
+    return this.i18n ? this.i18n.t(key, fallback) : fallback;
+  }
+
   setTheme(theme) {
     this.theme = theme === "light" ? "light" : "dark";
     this.render();
@@ -22106,7 +22560,9 @@ class Viewer2D {
     }
 
     // Puntos de paso y trazado interactivo de ruta (UX-04)
-    this._drawWaypoints(ctx);
+    if (this.waypointMode || this.layers.refTraces) {
+      this._drawWaypoints(ctx);
+    }
 
     const hasSimulation = Boolean(this.simResult && this.simResult.states && this.simResult.states.length > 0);
     if (!hasSimulation) {
@@ -22239,8 +22695,8 @@ class Viewer2D {
     // 7. Acotaciones de anchura barrida y vectores de interferencia (H-26, C-16)
     if (this.layers.dimensions) {
       this._drawDimensions(ctx);
+      this._drawInterferenceVectors(ctx);
     }
-    this._drawInterferenceVectors(ctx);
 
     // 8. Vehículo articulado en el fotograma actual
     const activeState = this.simResult.states[this.currentStateIndex] || this.simResult.states[0];
@@ -22248,8 +22704,13 @@ class Viewer2D {
       this._drawActiveVehicle(ctx, activeState);
     }
 
+    // 8.5 Resaltado en vivo de interferencias al pasar por el punto crítico
+    this._drawActivePlaybackInterferences(ctx);
+
     // 9. Puntos de paso y trazado interactivo de ruta (UX-04)
-    this._drawWaypoints(ctx);
+    if (this.waypointMode || this.layers.refTraces) {
+      this._drawWaypoints(ctx);
+    }
 
     // 10. Medición interactiva de distancias
     this._drawMeasurement(ctx);
@@ -22391,8 +22852,8 @@ class Viewer2D {
   }
 
   _drawWebMercatorTileLayer(ctx, width, height, layerCfg, tileCache, buildUrlFn, attributionText, options = {}) {
-    const lat0 = layerCfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig.centerLat ?? 40.3872;
-    const lon0 = layerCfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig.centerLon ?? -3.8785;
+    const lat0 = layerCfg?.centerLat ?? this.pnoaConfig.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = layerCfg?.centerLon ?? this.pnoaConfig.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
     const anchorWx = layerCfg?.anchorWorldX ?? this.pnoaConfig.anchorWorldX ?? 0.0;
     const anchorWy = layerCfg?.anchorWorldY ?? this.pnoaConfig.anchorWorldY ?? 0.0;
 
@@ -22724,11 +23185,11 @@ class Viewer2D {
 
       ctx.font = "bold 13.5px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = "#38bdf8";
-      ctx.fillText("⏳ Calculando trayectoria y envolventes de barrido...", cx, cy - 14);
+      ctx.fillText(this._t("v2d_calculating", "⏳ Calculando trayectoria y envolventes de barrido..."), cx, cy - 14);
 
       ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = "#94a3b8";
-      ctx.fillText("Integrando cinemática RK4 y discretización geométrica...", cx, cy + 14);
+      ctx.fillText(this._t("v2d_calculating_sub", "Integrando cinemática RK4 y discretización geométrica..."), cx, cy + 14);
       ctx.restore();
       return;
     }
@@ -22747,17 +23208,17 @@ class Viewer2D {
 
     ctx.font = "bold 13.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#0369a1" : "#38bdf8";
-    ctx.fillText("Simulador de trayectorias de barrido TurnSim", cx, cy - 44);
+    ctx.fillText(this._t("v2d_empty_title", "Simulador de trayectorias de barrido TurnSim"), cx, cy - 44);
 
     ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#0f172a" : "#f8fafc";
-    ctx.fillText("¿Cómo empezar? Elige cualquiera de estas opciones:", cx, cy - 20);
+    ctx.fillText(this._t("v2d_empty_sub", "¿Cómo empezar? Elige cualquiera de estas opciones:"), cx, cy - 20);
 
     ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
-    ctx.fillText("1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha", cx, cy + 4);
-    ctx.fillText("2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo", cx, cy + 25);
-    ctx.fillText("3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria", cx, cy + 46);
+    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha"), cx, cy + 4);
+    ctx.fillText(this._t("v2d_empty_step2", "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo"), cx, cy + 25);
+    ctx.fillText(this._t("v2d_empty_step3", "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria"), cx, cy + 46);
 
     ctx.restore();
   }
@@ -22856,6 +23317,70 @@ class Viewer2D {
     }
   }
 
+  _drawActivePlaybackInterferences(ctx) {
+    const reports = this.interferenceReport?.obstacleReports;
+    const nStates = this.simResult?.states?.length || 0;
+    if (!reports || reports.length === 0 || nStates < 2) return;
+
+    const win = Math.max(4, Math.round(nStates * 0.02));
+    for (const rep of reports) {
+      if (rep.status !== "COLLISION" && rep.status !== "RESTRICTED_INVASION" && rep.status !== "MARGIN_VIOLATION") {
+        continue;
+      }
+      if (!Number.isFinite(rep.stepIndex) || !rep.pointOnVehicle) continue;
+      const delta = Math.abs(this.currentStateIndex - rep.stepIndex);
+      if (delta > win) continue;
+
+      const isCollision = rep.status !== "MARGIN_VIOLATION";
+      const mainCol = isCollision ? "#ef4444" : "#f59e0b";
+      const haloFill = isCollision ? "rgba(239, 68, 68, 0.25)" : "rgba(245, 158, 11, 0.25)";
+      const [vx, vy] = this.worldToScreen(rep.pointOnVehicle[0], rep.pointOnVehicle[1]);
+      const closeness = 1 - delta / (win + 1);
+      const radius = 12 + closeness * 8;
+
+      ctx.save();
+      ctx.fillStyle = haloFill;
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(vx, vy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (rep.pointOnObstacle) {
+        const [ox, oy] = this.worldToScreen(rep.pointOnObstacle[0], rep.pointOnObstacle[1]);
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.lineTo(ox, oy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      const label = isCollision
+        ? `⚠ ${this._t("v2d_collision_short", "Colisión")} (${rep.part || rep.name})`
+        : `⚠ ${this._t("v2d_margin_short", "Margen")} ${rep.minDistanceM.toFixed(2).replace(".", ",")} m`;
+      ctx.font = "bold 11px 'Segoe UI', system-ui, sans-serif";
+      const tw = ctx.measureText(label).width + 14;
+      const lx = vx;
+      const ly = vy - radius - 14;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(lx - tw / 2, ly - 10, tw, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isCollision ? "#fca5a5" : "#fcd34d";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, lx, ly);
+      ctx.restore();
+    }
+  }
+
   _drawInterferenceVectors(ctx) {
     if (!this.interferenceReport || !this.interferenceReport.obstacleReports) return;
     for (const rep of this.interferenceReport.obstacleReports) {
@@ -22892,7 +23417,8 @@ class Viewer2D {
 
         const mx = 0.5 * (vx + ox);
         const my = 0.5 * (vy + oy);
-        const label = `d_mín = ${rep.minDistanceM.toFixed(2)} m`;
+        const dminPrefix = this._t("v2d_dmin_prefix", "d_mín");
+        const label = `${dminPrefix} = ${rep.minDistanceM.toFixed(2)} m`;
         ctx.font = "bold 10.5px 'Segoe UI', system-ui, sans-serif";
         const tw = ctx.measureText(label).width + 10;
         ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
@@ -23430,9 +23956,9 @@ class Viewer2D {
     ctx.textAlign = "center";
     ctx.fillText(`${targetMeters} m (1:${Math.round(96 / (this.scale * 0.0254))})`, bx + barPx / 2, by - 8);
 
-    // 2. Flecha Norte (+Y) arriba a la derecha
+    // 2. Flecha Norte (+Y) arriba a la derecha (debajo de .pane-toolbar)
     const nx = w - 36;
-    const ny = 42;
+    const ny = 72;
     ctx.fillStyle = hudBg;
     ctx.strokeStyle = hudBorder;
     ctx.beginPath();
@@ -23506,7 +24032,7 @@ class Viewer3D {
       obstacles: true,
       cadBackground: true,
       referenceAxes: true,
-      dimensions: true,
+      dimensions: false,
       pnoa: false,
       xyz: false
     };
@@ -24062,8 +24588,8 @@ class Viewer3D {
 
   _populateBasemapGroup3D(group, bbox, eqScale, cfg, buildUrlFn) {
     const THREE = window.THREE;
-    const lat0 = cfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig?.centerLat ?? 40.3872;
-    const lon0 = cfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig?.centerLon ?? -3.8785;
+    const lat0 = cfg?.centerLat ?? this.pnoaConfig?.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = cfg?.centerLon ?? this.pnoaConfig?.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
     const anchorWx = cfg?.anchorWorldX ?? this.pnoaConfig?.anchorWorldX ?? 0.0;
     const anchorWy = cfg?.anchorWorldY ?? this.pnoaConfig?.anchorWorldY ?? 0.0;
 
@@ -24896,6 +25422,7 @@ class SweptPathApp {
     const canvas2D = document.getElementById("canvas-2d");
     const container3D = document.getElementById("container-3d");
     this.viewer2D = new Viewer2D(canvas2D);
+    this.viewer2D.setI18n(this.i18n);
     this.viewer3D = new Viewer3D(container3D);
 
     // Callback cuando el usuario arrastra un obstáculo con Shift+Click en el visor 2D
@@ -25035,9 +25562,13 @@ class SweptPathApp {
       selectedTractorKey: this.selectedTractorKey,
       selectedTrailerKey: this.selectedTrailerKey,
       selectedScenarioId: this.selectedScenarioId,
+      trajectoryMode: this.trajectoryMode,
+      waypoints: JSON.parse(JSON.stringify(this.viewer2D?.waypoints || [])),
       maneuver: JSON.parse(JSON.stringify(this.maneuver)),
       obstacles: JSON.parse(JSON.stringify(this.obstacles)),
       referenceAxes: JSON.parse(JSON.stringify(this.referenceAxes || [])),
+      cadBackgroundEntities: JSON.parse(JSON.stringify(this.cadBackgroundEntities || [])),
+      activeGeoOrigin: this.activeGeoOrigin ? JSON.parse(JSON.stringify(this.activeGeoOrigin)) : null,
       safetyMarginM: this.safetyMarginM,
       discretization: JSON.parse(JSON.stringify(this.discretization)),
       pnoaConfig: this.viewer2D?.pnoaConfig ? JSON.parse(JSON.stringify({ ...this.viewer2D.pnoaConfig, enabled: Boolean(this.viewer2D.layers?.pnoa && this.viewer2D.pnoaConfig.enabled) })) : null,
@@ -25047,15 +25578,34 @@ class SweptPathApp {
 
   restoreSnapshot(s) {
     if (!s) return;
-    this.vehicle = JSON.parse(JSON.stringify(s.vehicle));
+    if (s.vehicle) this.vehicle = JSON.parse(JSON.stringify(s.vehicle));
     this.selectedVehicleId = s.selectedVehicleId || "custom";
     this.selectedTractorKey = s.selectedTractorKey || (s.vehicle?.tractorKey || "spain_tractor_t");
     this.selectedTrailerKey = s.selectedTrailerKey || (s.vehicle?.trailerKey || "spain_semitrailer_t");
     this.selectedScenarioId = s.selectedScenarioId || this.selectedScenarioId;
-    this.maneuver = JSON.parse(JSON.stringify(s.maneuver));
-    this.obstacles = JSON.parse(JSON.stringify(s.obstacles));
+    if (s.trajectoryMode) {
+      this.trajectoryMode = s.trajectoryMode;
+      if (this.viewer2D && typeof this.viewer2D.setTrajectoryMode === "function") {
+        this.viewer2D.setTrajectoryMode(this.trajectoryMode);
+      }
+      const btnSpline = document.getElementById("btn-toggle-spline-mode");
+      if (btnSpline) {
+        btnSpline.textContent = this.trajectoryMode === "spline" ? "⚡ Spline CAD" : "📐 Polilínea";
+      }
+    }
+    if (s.maneuver) this.maneuver = JSON.parse(JSON.stringify(s.maneuver));
+    if (Array.isArray(s.obstacles)) this.obstacles = JSON.parse(JSON.stringify(s.obstacles));
     if (Array.isArray(s.referenceAxes)) {
       this.referenceAxes = JSON.parse(JSON.stringify(s.referenceAxes));
+    }
+    if (Array.isArray(s.cadBackgroundEntities)) {
+      this.cadBackgroundEntities = JSON.parse(JSON.stringify(s.cadBackgroundEntities));
+    }
+    if (s.activeGeoOrigin) {
+      this.activeGeoOrigin = JSON.parse(JSON.stringify(s.activeGeoOrigin));
+    }
+    if (Array.isArray(s.waypoints) && this.viewer2D) {
+      this.viewer2D.waypoints = JSON.parse(JSON.stringify(s.waypoints));
     }
     this.safetyMarginM = typeof s.safetyMarginM === "number" ? s.safetyMarginM : 0.30;
     if (s.discretization) {
@@ -25075,6 +25625,9 @@ class SweptPathApp {
       const btnToggleXyz = document.getElementById("btn-toggle-xyz");
       if (btnToggleXyz) btnToggleXyz.classList.toggle("active", Boolean(s.xyzConfig.enabled));
     }
+    if (this.viewer3D && (s.pnoaConfig || s.xyzConfig)) {
+      this.viewer3D.setBasemapConfig({ pnoaConfig: s.pnoaConfig, xyzConfig: s.xyzConfig });
+    }
 
     const vehSel = document.getElementById("select-vehicle");
     if (vehSel) vehSel.value = this.selectedVehicleId;
@@ -25089,8 +25642,10 @@ class SweptPathApp {
 
     this._populateVehicleInputs();
     this._populateManeuverInputs();
+    this._renderSegmentsListUI();
     this._renderObstaclesListUI();
-    this.recomputeAll(false);
+    this._updateCadBackgroundLayerUI();
+    this.recomputeAll(true);
   }
 
   undo() {
@@ -25264,11 +25819,31 @@ class SweptPathApp {
     this._autosaveTimer = setTimeout(() => {
       try {
         if (typeof localStorage === "undefined") return;
+        const hasAnyContent =
+          (this.maneuver?.segments?.length > 0) ||
+          (this.obstacles?.length > 0) ||
+          (this.referenceAxes?.length > 0) ||
+          (this.cadBackgroundEntities?.length > 0) ||
+          (this.viewer2D?.waypoints?.length > 0) ||
+          Boolean(this.viewer2D?.layers?.pnoa && this.viewer2D?.pnoaConfig?.enabled) ||
+          Boolean(this.viewer2D?.layers?.xyz && this.viewer2D?.xyzConfig?.enabled);
+        if (!hasAnyContent) return;
+
+        const snapshot = this.getSnapshot();
         const autosaveData = {
           timestamp: new Date().toISOString(),
-          snapshot: this.getSnapshot()
+          snapshot
         };
-        localStorage.setItem("turnsim_session_autosave", JSON.stringify(autosaveData));
+        try {
+          localStorage.setItem("turnsim_session_autosave", JSON.stringify(autosaveData));
+        } catch (_) {
+          // Si excede la cuota de localStorage por un fondo CAD muy pesado, reintentar sin cadBackgroundEntities
+          const slim = { ...snapshot, cadBackgroundEntities: [] };
+          localStorage.setItem(
+            "turnsim_session_autosave",
+            JSON.stringify({ timestamp: autosaveData.timestamp, snapshot: slim })
+          );
+        }
       } catch (_) {}
     }, 1500);
   }
@@ -26070,6 +26645,7 @@ class SweptPathApp {
         this.obstacles = [];
         this.referenceAxes = [];
         this.cadBackgroundEntities = [];
+        this._updateCadBackgroundLayerUI();
         this.activeGeoOrigin = null;
         this._populateManeuverInputs();
         this._renderSegmentsListUI();
@@ -26084,6 +26660,7 @@ class SweptPathApp {
       this.obstacles = JSON.parse(JSON.stringify(sc.obstacles));
       this.referenceAxes = [];
       this.cadBackgroundEntities = [];
+      this._updateCadBackgroundLayerUI();
       this.activeGeoOrigin = null;
       document.getElementById("inp-safety-margin").value = this.safetyMarginM;
       this._populateManeuverInputs();
@@ -26343,8 +26920,11 @@ class SweptPathApp {
         this._updateStageTitlesUI();
         this._updateVehicleSummaryAndValidationUI();
         this._updateTopTelemetryBar();
+        this._updatePlayButtonUI();
+        this._syncFrameToViewers(Math.floor(this.currentFrameFloat || 0));
         this._renderSegmentsListUI();
         this._renderObstaclesListUI();
+        this.viewer2D.render();
       });
     }
     this.i18n.updateDOM();
@@ -26587,6 +27167,8 @@ class SweptPathApp {
       });
     }
 
+    this._updateCadBackgroundLayerUI();
+
     // Configuración y gestión de capa PNOA (IGN)
     this._setupPnoaUI();
     this._setupXyzUI();
@@ -26655,13 +27237,14 @@ class SweptPathApp {
 
     // 6. Botones de exportación e informes (Sección E)
     document.getElementById("btn-export-report-pdf").addEventListener("click", () => {
+      const lang = this.i18n?.currentLang || "es";
       const projectName =
         document.getElementById("inp-project-name").value.trim() ||
-        "Estudio de Seguridad Vial — Simulación de Barrido";
+        (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
       const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
       openStructuredTechnicalReport({
         projectName,
-        scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+        scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
         vehicle: this.vehicle,
         maneuver: this.maneuver,
         simResult: this.simResult,
@@ -26670,45 +27253,50 @@ class SweptPathApp {
         layerVisibility: this.viewer2D.layers,
         cadBackgroundEntities: this.cadBackgroundEntities,
         referenceAxes: this.referenceAxes,
-        diligence: this._getDiligenceData()
+        diligence: this._getDiligenceData(),
+        lang
       });
     });
 
     document.getElementById("btn-export-snapshot").addEventListener("click", () => {
+      const lang = this.i18n?.currentLang || "es";
       const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
       let canvasEl = document.getElementById("canvas-2d");
-      let label = "Planta Técnica 2D";
+      let label = lang === "en" ? "2D Technical Plan" : "Planta técnica 2D";
       if (this.viewMode === "3d" && this.viewer3D.available && this.viewer3D.renderer) {
         this.viewer3D.renderer.render(this.viewer3D.scene, this.viewer3D.camera);
         canvasEl = this.viewer3D.renderer.domElement;
-        label = "Perspectiva 3D (Three.js)";
+        label = lang === "en" ? "3D Perspective (Three.js)" : "Perspectiva 3D (Three.js)";
       }
       exportGraphicViewSnapshot({
         canvasElement: canvasEl,
         viewModeLabel: label,
         vehicle: this.vehicle,
-        scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+        scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
         simResult: this.simResult,
-        interferenceReport: this.interferenceReport
+        interferenceReport: this.interferenceReport,
+        lang
       });
     });
 
     const btnExportReportMd = document.getElementById("btn-export-report-md");
     if (btnExportReportMd) {
       btnExportReportMd.addEventListener("click", () => {
+        const lang = this.i18n?.currentLang || "es";
         const projectName =
           document.getElementById("inp-project-name").value.trim() ||
-          "Estudio de Seguridad Vial — Simulación de Barrido";
+          (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
         const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
         downloadMarkdownTechnicalReport({
           projectName,
-          scenarioName: scenarioObj ? scenarioObj.name : "Maniobra personalizada",
+          scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
           vehicle: this.vehicle,
           maneuver: this.maneuver,
           simResult: this.simResult,
           interferenceReport: this.interferenceReport,
           obstacles: this.obstacles,
-          diligence: this._getDiligenceData()
+          diligence: this._getDiligenceData(),
+          lang
         });
       });
     }
@@ -27028,17 +27616,16 @@ class SweptPathApp {
       this.viewer2D.setMinVehicleTurnRadius(metrics.minRefRadius || metrics.minKerbTurningRadius || 6.8);
     }
 
-    const badgeText = v.verificationBadge || (v.verified ? "Perfil verificado (Ficha fabricante)" : "Perfil provisional");
     const badgeEl = document.getElementById("vehicle-verification-badge");
     if (this.isCustomModified) {
       badgeEl.className = "badge badge-provisional";
-      badgeEl.textContent = "Perfil modificado manualmente por el usuario";
+      badgeEl.textContent = this.i18n.t("badge_custom_modified", "Perfil modificado manualmente por el usuario");
     } else if (v.verified) {
       badgeEl.className = "badge badge-verified";
-      badgeEl.textContent = `✓ ${badgeText}`;
+      badgeEl.textContent = `✓ ${this.i18n.t("badge_verified_full", v.verificationBadge || "Perfil verificado (Ficha fabricante)")}`;
     } else {
       badgeEl.className = "badge badge-provisional";
-      badgeEl.textContent = `⚠ ${badgeText}`;
+      badgeEl.textContent = `⚠ ${this.i18n.t("badge_provisional_full", v.verificationBadge || "Perfil provisional")}`;
     }
 
     const mfrLabel = v.manufacturer || "Estándar europeo / Normativa UE";
@@ -27088,7 +27675,7 @@ class SweptPathApp {
     container.innerHTML = "";
 
     if (!this.maneuver.segments || this.maneuver.segments.length === 0) {
-      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">No hay tramos configurados. Trace una ruta con ✏️ Trazar/Editar ruta o añada un tramo manual.</div>`;
+      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">${this.i18n.t("seg_empty")}</div>`;
       return;
     }
 
@@ -27126,13 +27713,13 @@ class SweptPathApp {
       const isSpline = seg.type === "spline";
       const header = document.createElement("div");
       header.className = "segment-item-header";
-      let segTitle = "Curva circular";
-      if (isStraight) segTitle = "Tramo recto";
-      else if (isSpline) segTitle = `Spline CAD continua (${seg.waypoints?.length || 0} pts)`;
+      let segTitle = this.i18n.t("seg_arc", "Curva circular");
+      if (isStraight) segTitle = this.i18n.t("seg_straight", "Tramo recto");
+      else if (isSpline) segTitle = `${this.i18n.t("seg_spline", "Spline CAD continua")} (${seg.waypoints?.length || 0} pts)`;
 
       header.innerHTML = `
         <span>#${idx + 1} · ${segTitle}</span>
-        <button type="button" class="btn btn-danger btn-sm" title="Eliminar tramo">✕</button>
+        <button type="button" class="btn btn-danger btn-sm" title="${this.i18n.t("seg_delete_title", "Eliminar tramo")}">✕</button>
       `;
 
       header.querySelector("button").addEventListener("click", () => {
@@ -27262,7 +27849,7 @@ class SweptPathApp {
     container.innerHTML = "";
 
     if (!this.obstacles || this.obstacles.length === 0) {
-      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">Sin obstáculos activos. Se pueden importar desde archivo DXF o añadir manualmente.</div>`;
+      container.innerHTML = `<div style="padding:10px;text-align:center;color:#64748b;font-size:11px;border:1px dashed #334155;border-radius:4px;">${this.i18n.t("obs_empty")}</div>`;
       return;
     }
 
@@ -27281,8 +27868,8 @@ class SweptPathApp {
 
       const canJump = rep && rep.stepIndex !== undefined;
       const jumpLabel = rep?.distAlongPathM !== undefined
-        ? `📍 Ir al PK (${rep.distAlongPathM.toFixed(1)}m)`
-        : "📍 Ir al PK";
+        ? `${this.i18n.t("obs_jump_pk", "📍 Ir al PK")} (${rep.distAlongPathM.toFixed(1)}m)`
+        : this.i18n.t("obs_jump_pk", "📍 Ir al PK");
       const jumpBtnHtml = canJump
         ? `<button type="button" class="btn btn-sm btn-outline btn-jump-pk" style="padding:2px 7px;font-size:10px;background:var(--bg-overlay);color:var(--accent-cyan);border-color:var(--accent-primary);font-weight:600;" title="Saltar al punto de mayor aproximación a este obstáculo (${rep.distAlongPathM?.toFixed(1) ?? 0} m) y centrar la vista">${jumpLabel}</button>`
         : "";
@@ -27693,6 +28280,18 @@ class SweptPathApp {
     );
   }
 
+  _translateStatus(status, fallbackLabel) {
+    const map = {
+      CLEAR: "status_clear",
+      MARGIN_VIOLATION: "status_margin_violation",
+      RESTRICTED_INVASION: "status_restricted_invasion",
+      COLLISION: "status_collision",
+      NOT_EVALUABLE: "status_not_evaluable"
+    };
+    const key = map[status];
+    return key ? this.i18n.t(key, fallbackLabel) : (fallbackLabel || status || "");
+  }
+
   _updateTopTelemetryBar() {
     const sweptEl = document.getElementById("kpi-swept-width");
     const distEl = document.getElementById("kpi-total-dist");
@@ -27706,18 +28305,20 @@ class SweptPathApp {
       if (sweptEl) sweptEl.textContent = "—";
       if (distEl) distEl.textContent = "—";
       if (steerEl) steerEl.textContent = `0.0° / ${this.vehicle?.tractor?.maxSteerAngleDeg || 38}°`;
-      if (articEl) articEl.textContent = this.vehicle?.hasTrailer ? "0.0°" : "N/A (Rígido)";
+      if (articEl) articEl.textContent = this.vehicle?.hasTrailer ? "0.0°" : this.i18n.t("lbl_rigid_na", "N/A (Rígido)");
       if (clearanceEl) clearanceEl.textContent = "—";
       if (statusBadge) {
         statusBadge.className = "status-banner-pill status-CLEAR";
-        statusBadge.textContent = "LISTO (SIN SIMULACIÓN ACTIVA)";
+        statusBadge.textContent = this.i18n.t("status_ready_no_sim", "LISTO (SIN SIMULACIÓN ACTIVA)");
         statusBadge.style.cursor = "default";
         statusBadge.onclick = null;
       }
       if (btnJump) {
-        btnJump.textContent = "📍 Ir al PK crítico";
+        btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 Ir al PK crítico");
         btnJump.title = "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
       }
+      this._updateTimelineInterferenceTrack();
+      this._updateTimelineLiveAlert(0);
       return;
     }
 
@@ -27750,7 +28351,7 @@ class SweptPathApp {
 
     if (statusBadge && rep) {
       statusBadge.className = `status-banner-pill status-${rep.globalStatus}`;
-      statusBadge.textContent = rep.globalStatusLabel;
+      statusBadge.textContent = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
       if (rep.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined && rep.globalStatus !== "CLEAR") {
         statusBadge.style.cursor = "pointer";
         statusBadge.title = `Haga clic para saltar al punto crítico en PK ${rep.criticalInteraction.distAlongPathM?.toFixed(2) ?? 0} m`;
@@ -27775,11 +28376,14 @@ class SweptPathApp {
     } else if (statusBadge && !rep) {
       statusBadge.className = "status-banner-pill status-CLEAR";
       statusBadge.textContent = (!this.maneuver || !this.maneuver.segments || this.maneuver.segments.length === 0)
-        ? "LISTO (VEHÍCULO EN REPOSO)"
-        : "SIN INTERFERENCIAS DETECTADAS";
+        ? this.i18n.t("status_ready_idle", "LISTO (VEHÍCULO EN REPOSO)")
+        : this.i18n.t("status_no_interferences", "SIN INTERFERENCIAS DETECTADAS");
       statusBadge.style.cursor = "default";
       statusBadge.onclick = null;
     }
+
+    this._updateTimelineInterferenceTrack();
+    this._updateTimelineLiveAlert(Math.floor(this.currentFrameFloat || 0));
   }
 
   _syncFrameToViewers(frameIdx) {
@@ -27794,11 +28398,13 @@ class SweptPathApp {
 
     const labelEl = document.getElementById("timeline-readout");
     if (st && labelEl) {
-      const dirBadge = st.direction === -1 ? "ATRÁS" : "AVANCE";
+      const dirBadge = st.direction === -1
+        ? this.i18n.t("lbl_reverse_short", "ATRÁS")
+        : this.i18n.t("lbl_forward_short", "AVANCE");
       const steerVal = Number(st.steerAngleDeg ?? 0).toFixed(1);
       const isRigidVeh = !this.vehicle?.hasTrailer;
       const articText = isRigidVeh
-        ? "γ=N/A (Rígido)"
+        ? `γ=${this.i18n.t("lbl_rigid_na", "N/A (Rígido)")}`
         : `γ=${Number(st.articulationAngleDeg ?? st.articulationDeg ?? 0).toFixed(1)}°`;
       labelEl.textContent = `PK ${st.dist.toFixed(2)} m / ${this.simResult.summary.totalDistanceM.toFixed(2)} m (${dirBadge}) · δ=${steerVal}° · ${articText}`;
     }
@@ -27806,11 +28412,124 @@ class SweptPathApp {
     if (this.isCurvesPanelOpen) {
       this._updatePKCursor(clamped);
     }
+    this._updateTimelineLiveAlert(clamped);
+  }
+
+  _updateTimelineInterferenceTrack() {
+    const slider = document.getElementById("slider-timeline");
+    const markersEl = document.getElementById("timeline-interference-markers");
+    if (!slider || !markersEl) return;
+
+    markersEl.innerHTML = "";
+    const nStates = this.simResult?.states?.length || 0;
+    const reports = this.interferenceReport?.obstacleReports || [];
+    const activeIncidents = reports.filter(
+      (r) =>
+        (r.status === "COLLISION" || r.status === "RESTRICTED_INVASION" || r.status === "MARGIN_VIOLATION") &&
+        Number.isFinite(r.stepIndex)
+    );
+
+    if (nStates < 2 || activeIncidents.length === 0) {
+      slider.style.background = "#10b981";
+      return;
+    }
+
+    const maxIdx = nStates - 1;
+    const halfWin = Math.max(2, Math.round(nStates * 0.015));
+    const severity = new Uint8Array(nStates); // 0=ok, 1=margin, 2=collision
+
+    for (const rep of activeIncidents) {
+      const sev = rep.status === "MARGIN_VIOLATION" ? 1 : 2;
+      const from = Math.max(0, rep.stepIndex - halfWin);
+      const to = Math.min(maxIdx, rep.stepIndex + halfWin);
+      for (let i = from; i <= to; i++) {
+        if (sev > severity[i]) severity[i] = sev;
+      }
+
+      const pct = Math.max(0, Math.min(100, (rep.stepIndex / maxIdx) * 100));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `timeline-marker-btn ${sev === 2 ? "is-collision" : "is-margin"}`;
+      btn.style.left = `${pct.toFixed(2)}%`;
+      const distTxt = rep.minDistanceM !== null ? ` (${rep.minDistanceM.toFixed(2).replace(".", ",")} m)` : "";
+      const pkTxt = Number.isFinite(rep.distAlongPathM) ? `PK ${rep.distAlongPathM.toFixed(1).replace(".", ",")} m` : "";
+      btn.title = `${rep.statusLabel}: ${rep.name}${distTxt}${pkTxt ? ` — ${pkTxt}` : ""}. Clic para ir a este punto.`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.currentFrameFloat = rep.stepIndex;
+        this._syncFrameToViewers(rep.stepIndex);
+        if (rep.pointOnVehicle && this.viewer2D) {
+          this.viewer2D.triggerFlashCircle(
+            rep.pointOnVehicle[0],
+            rep.pointOnVehicle[1],
+            sev === 2 ? "#ef4444" : "#f59e0b"
+          );
+        }
+      });
+      markersEl.appendChild(btn);
+    }
+
+    const colorFor = (sev) => (sev === 2 ? "#ef4444" : sev === 1 ? "#f59e0b" : "#10b981");
+    const stops = [];
+    let runStart = 0;
+    for (let i = 1; i <= nStates; i++) {
+      if (i === nStates || severity[i] !== severity[runStart]) {
+        const p0 = ((runStart / maxIdx) * 100).toFixed(2);
+        const p1 = (((i - 1) / maxIdx) * 100).toFixed(2);
+        const col = colorFor(severity[runStart]);
+        stops.push(`${col} ${p0}%`, `${col} ${p1}%`);
+        runStart = i;
+      }
+    }
+    slider.style.background = `linear-gradient(to right, ${stops.join(", ")})`;
+  }
+
+  _updateTimelineLiveAlert(frameIdx) {
+    const alertEl = document.getElementById("timeline-live-alert");
+    if (!alertEl) return;
+    const nStates = this.simResult?.states?.length || 0;
+    const reports = this.interferenceReport?.obstacleReports || [];
+    if (nStates < 2 || reports.length === 0) {
+      alertEl.style.display = "none";
+      return;
+    }
+
+    const win = Math.max(4, Math.round(nStates * 0.02));
+    let best = null;
+    let bestScore = -1;
+    for (const rep of reports) {
+      if (rep.status !== "COLLISION" && rep.status !== "RESTRICTED_INVASION" && rep.status !== "MARGIN_VIOLATION") {
+        continue;
+      }
+      if (!Number.isFinite(rep.stepIndex)) continue;
+      const dist = Math.abs(frameIdx - rep.stepIndex);
+      if (dist > win) continue;
+      const sevWeight = rep.status === "MARGIN_VIOLATION" ? 1000 : 2000;
+      const score = sevWeight - dist;
+      if (score > bestScore) {
+        bestScore = score;
+        best = rep;
+      }
+    }
+
+    if (!best) {
+      alertEl.style.display = "none";
+      return;
+    }
+
+    const isCollision = best.status !== "MARGIN_VIOLATION";
+    alertEl.className = `timeline-live-alert ${isCollision ? "is-collision" : "is-margin"}`;
+    const shortName = String(best.name || "Obstáculo").slice(0, 22);
+    alertEl.textContent = isCollision
+      ? `⚠ ${this.i18n.t("alert_collision_short", "Colisión")}: ${shortName}`
+      : `⚠ ${this.i18n.t("alert_margin_short", "Margen")} ${best.minDistanceM.toFixed(2).replace(".", ",")} m: ${shortName}`;
+    alertEl.title = `${best.statusLabel} — ${best.name}`;
+    alertEl.style.display = "inline-block";
   }
 
   _updatePlayButtonUI() {
     const btn = document.getElementById("btn-play-toggle");
-    btn.textContent = this.isPlaying ? "⏸ Pausar" : "▶ Reproducir";
+    btn.textContent = this.isPlaying ? this.i18n.t("btn_pause") : this.i18n.t("btn_play");
     if (this.isPlaying) {
       this._startAnimationLoop();
     } else if (this._animRafId !== null) {
@@ -27909,6 +28628,19 @@ class SweptPathApp {
     } catch (err) {
       console.error("Error al procesar archivo(s) GeoJSON:", err);
       this.showToast(`Error al procesar GeoJSON: ${err.message}`, "danger");
+    }
+  }
+
+  _updateCadBackgroundLayerUI() {
+    const chk = document.getElementById("chk-layer-cad-bg");
+    if (!chk) return;
+    const hasCadBg = Array.isArray(this.cadBackgroundEntities) && this.cadBackgroundEntities.length > 0;
+    chk.disabled = !hasCadBg;
+    const label = chk.closest("label.layer-check");
+    if (label) {
+      label.style.opacity = hasCadBg ? "" : "0.45";
+      label.style.cursor = hasCadBg ? "" : "not-allowed";
+      label.title = hasCadBg ? "" : "No hay plano de fondo CAD cargado en el mapa";
     }
   }
 
@@ -28089,6 +28821,7 @@ class SweptPathApp {
     }
 
     this._renderObstaclesListUI();
+    this._updateCadBackgroundLayerUI();
 
     if (!appendMode) {
       if (scenario.maneuver && scenario.maneuver.segments && scenario.maneuver.segments.length > 0) {
@@ -28519,6 +29252,7 @@ class SweptPathApp {
         this.referenceAxes = scenario.referenceAxes || [];
         this.cadBackgroundEntities = scenario.backgroundEntities || [];
         this._renderObstaclesListUI();
+        this._updateCadBackgroundLayerUI();
 
         // Alineación PNOA si el DXF viene en UTM y el usuario la activó
         let pnoaAligned = false;

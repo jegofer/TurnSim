@@ -31,7 +31,7 @@ export class Viewer3D {
       obstacles: true,
       cadBackground: true,
       referenceAxes: true,
-      dimensions: true,
+      dimensions: false,
       pnoa: false,
       xyz: false
     };
@@ -587,8 +587,8 @@ export class Viewer3D {
 
   _populateBasemapGroup3D(group, bbox, eqScale, cfg, buildUrlFn) {
     const THREE = window.THREE;
-    const lat0 = cfg?.centerLat ?? this.xyzConfig?.centerLat ?? this.pnoaConfig?.centerLat ?? 40.3872;
-    const lon0 = cfg?.centerLon ?? this.xyzConfig?.centerLon ?? this.pnoaConfig?.centerLon ?? -3.8785;
+    const lat0 = cfg?.centerLat ?? this.pnoaConfig?.centerLat ?? this.xyzConfig?.centerLat ?? 40.3872;
+    const lon0 = cfg?.centerLon ?? this.pnoaConfig?.centerLon ?? this.xyzConfig?.centerLon ?? -3.8785;
     const anchorWx = cfg?.anchorWorldX ?? this.pnoaConfig?.anchorWorldX ?? 0.0;
     const anchorWy = cfg?.anchorWorldY ?? this.pnoaConfig?.anchorWorldY ?? 0.0;
 
