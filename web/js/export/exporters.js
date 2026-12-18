@@ -452,6 +452,50 @@ export function generateSVGDiagram(
     lines.push(`  </g>`);
   }
 
+  // 7.5 Puntos de alerta e interferencia sobre la planta técnica (solo en vista detalle)
+  if (!overviewMode && interferenceReport?.obstacleReports?.length > 0) {
+    const activeIncidents = interferenceReport.obstacleReports.filter(
+      (r) =>
+        (r.status === "COLLISION" || r.status === "RESTRICTED_INVASION" || r.status === "MARGIN_VIOLATION") &&
+        (Array.isArray(r.pointOnObstacle) || Array.isArray(r.pointOnVehicle))
+    );
+    if (activeIncidents.length > 0) {
+      const rOuter = Math.max(0.50, Math.min(2.2, maxDimM * 0.018));
+      const rInner = rOuter * 0.42;
+      const sw = Math.max(0.08, Math.min(0.35, maxDimM * 0.004));
+      const fontSize = Math.max(0.70, Math.min(2.4, maxDimM * 0.022));
+      lines.push(`  <g id="alert-markers">`);
+      for (const r of activeIncidents) {
+        const isCol = r.status === "COLLISION" || r.status === "RESTRICTED_INVASION";
+        const color = isCol ? "#dc2626" : "#d97706";
+        const pVeh = Array.isArray(r.pointOnVehicle) ? r.pointOnVehicle : null;
+        const pObs = Array.isArray(r.pointOnObstacle) ? r.pointOnObstacle : null;
+        const pt = pObs || pVeh;
+        if (!pt) continue;
+
+        if (pVeh && pObs) {
+          const distPts = Math.hypot(pVeh[0] - pObs[0], pVeh[1] - pObs[1]);
+          if (distPts > 0.05) {
+            lines.push(
+              `    <line x1="${tx(pVeh[0])}" y1="${ty(pVeh[1])}" x2="${tx(pObs[0])}" y2="${ty(pObs[1])}" stroke="${color}" stroke-width="${(sw * 0.9).toFixed(3)}" stroke-dasharray="${(rOuter * 0.5).toFixed(3)} ${(rOuter * 0.35).toFixed(3)}" />`
+            );
+          }
+        }
+
+        const cx = tx(pt[0]);
+        const cy = ty(pt[1]);
+        const pkStr = Number.isFinite(r.distAlongPathM) ? `PK ${r.distAlongPathM.toFixed(1)} m` : "";
+        const label = pkStr ? `⚠ ${pkStr}` : "⚠";
+        lines.push(
+          `    <circle cx="${cx}" cy="${cy}" r="${rOuter.toFixed(3)}" fill="#ffffff" fill-opacity="0.75" stroke="${color}" stroke-width="${sw.toFixed(3)}" />`,
+          `    <circle cx="${cx}" cy="${cy}" r="${rInner.toFixed(3)}" fill="${color}" />`,
+          `    <text x="${(Number(cx) + rOuter * 1.25).toFixed(3)}" y="${(Number(cy) - rOuter * 0.85).toFixed(3)}" font-family="sans-serif" font-size="${fontSize.toFixed(3)}" font-weight="bold" fill="${color}" stroke="#ffffff" stroke-width="${(fontSize * 0.28).toFixed(3)}" paint-order="stroke">${escapeHTML(label)}</text>`
+        );
+      }
+      lines.push(`  </g>`);
+    }
+  }
+
   // 8. Barra de escala gráfica y encuadre de detalle en vista general
   if (!overviewMode) {
     const scaleBarLen = widthM >= 10 ? 5 : 2;
@@ -752,6 +796,160 @@ export function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, 
   };
 }
 
+function generateVehicleSchemaSVG(vehicle, metrics, lang = "es") {
+  const isEn = lang === "en";
+  const isRigid = Boolean(vehicle?.isRigid || vehicle?.hasTrailer === false || !vehicle?.trailer);
+  const tr = vehicle?.tractor || {};
+  const tl = vehicle?.trailer || {};
+
+  if (isRigid) {
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 112" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px;margin:6px 0 8px 0;">
+        <line x1="20" y1="82" x2="620" y2="82" stroke="#94a3b8" stroke-width="1" />
+        <rect x="140" y="26" width="360" height="44" rx="4" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+        <path d="M445,26 L485,26 L500,48 L500,70 L445,70 Z" fill="#bae6fd" stroke="#0369a1" stroke-width="1.4" />
+        <circle cx="215" cy="75" r="9" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+        <circle cx="445" cy="75" r="9" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+        <line x1="215" y1="95" x2="445" y2="95" stroke="#0284c7" stroke-width="1.4" />
+        <text x="330" y="106" font-size="10" font-family="monospace" fill="#0369a1" text-anchor="middle" font-weight="700">Lwb = ${fmtNumEs(tr.wheelbase || 0, 2, lang)} m</text>
+        <line x1="140" y1="95" x2="215" y2="95" stroke="#475569" stroke-width="1.2" />
+        <text x="177" y="106" font-size="9.5" font-family="monospace" fill="#334155" text-anchor="middle">Lro = ${fmtNumEs(tr.rearOverhang || 0, 2, lang)} m</text>
+        <line x1="445" y1="95" x2="500" y2="95" stroke="#475569" stroke-width="1.2" />
+        <text x="472" y="106" font-size="9.5" font-family="monospace" fill="#334155" text-anchor="middle">Lfo = ${fmtNumEs(tr.frontOverhang || 0, 2, lang)} m</text>
+        <line x1="140" y1="15" x2="500" y2="15" stroke="#0f172a" stroke-width="1.3" />
+        <text x="320" y="11" font-size="10" font-family="monospace" fill="#0f172a" text-anchor="middle" font-weight="700">Ltotal = ${fmtNumEs(metrics?.totalCoupledLength || 0, 2, lang)} m · W = ${fmtNumEs(tr.width || 0, 2, lang)} m</text>
+      </svg>`;
+  }
+
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 116" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px;margin:6px 0 8px 0;">
+      <line x1="20" y1="84" x2="620" y2="84" stroke="#94a3b8" stroke-width="1" />
+      <rect x="64" y="24" width="356" height="44" rx="3" fill="#f1f5f9" stroke="#334155" stroke-width="1.5" />
+      <path d="M402,72 L402,60 L465,60 L465,26 L532,26 L556,48 L556,72 Z" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+      <circle cx="132" cy="77" r="8" fill="#ffffff" stroke="#334155" stroke-width="1.8" />
+      <circle cx="154" cy="77" r="8" fill="#ffffff" stroke="#334155" stroke-width="1.8" />
+      <circle cx="176" cy="77" r="8" fill="#ffffff" stroke="#334155" stroke-width="1.8" />
+      <circle cx="420" cy="77" r="8" fill="#ffffff" stroke="#0369a1" stroke-width="1.8" />
+      <circle cx="520" cy="77" r="8" fill="#ffffff" stroke="#0369a1" stroke-width="1.8" />
+      <circle cx="406" cy="64" r="3.5" fill="#d97706" />
+      <line x1="64" y1="14" x2="556" y2="14" stroke="#0f172a" stroke-width="1.3" />
+      <text x="310" y="10" font-size="10" font-family="monospace" fill="#0f172a" text-anchor="middle" font-weight="700">Ltotal = ${fmtNumEs(metrics?.totalCoupledLength || 0, 2, lang)} m (${isEn ? "Coupled" : "Acoplado"})</text>
+      <line x1="154" y1="38" x2="406" y2="38" stroke="#64748b" stroke-width="1.1" stroke-dasharray="4 3" />
+      <text x="280" y="34" font-size="9.5" font-family="monospace" fill="#334155" text-anchor="middle" font-weight="600">Lt = ${fmtNumEs(tl.wheelbase || 0, 2, lang)} m</text>
+      <text x="154" y="56" font-size="9" font-family="monospace" fill="#475569" text-anchor="middle">Wt = ${fmtNumEs(tl.width || 0, 2, lang)} m</text>
+      <line x1="420" y1="96" x2="520" y2="96" stroke="#0284c7" stroke-width="1.3" />
+      <text x="470" y="108" font-size="9.5" font-family="monospace" fill="#0369a1" text-anchor="middle" font-weight="700">Lwb = ${fmtNumEs(tr.wheelbase || 0, 2, lang)} m</text>
+      <text x="406" y="108" font-size="9" font-family="monospace" fill="#b45309" text-anchor="middle">h=${fmtNumEs(tr.hitchOffset || 0, 2, lang)}m</text>
+      <text x="154" y="108" font-size="9" font-family="monospace" fill="#475569" text-anchor="middle">Rot = ${fmtNumEs(tl.rearOverhang || 0, 2, lang)} m</text>
+    </svg>`;
+}
+
+function generatePKCurvesSVG(simResult, vehicle, interferenceReport, lang = "es") {
+  const isEn = lang === "en";
+  const states = simResult?.states || [];
+  if (states.length < 2) return "";
+
+  const getStateDist = (s) => (typeof s.distAlongPathM === "number" ? s.distAlongPathM : (typeof s.dist === "number" ? s.dist : 0));
+  const lastDist = getStateDist(states[states.length - 1]);
+  const totalDist = Math.max(0.01, simResult.summary?.totalDistanceM || lastDist || 1);
+  const hasTrailer = Boolean(vehicle && vehicle.hasTrailer);
+
+  const W = 860;
+  const H = 155;
+  const padL = 48;
+  const padR = 24;
+  const padT = 22;
+  const padB = 32;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  let maxAngle = 45;
+  for (const s of states) {
+    if (Math.abs(s.steerAngleDeg) > maxAngle) maxAngle = Math.ceil(Math.abs(s.steerAngleDeg) / 5) * 5;
+    if (hasTrailer && Math.abs(s.articulationAngleDeg) > maxAngle) maxAngle = Math.ceil(Math.abs(s.articulationAngleDeg) / 5) * 5;
+  }
+  maxAngle = Math.max(30, Math.min(85, maxAngle));
+
+  const scaleX = (dist) => padL + (dist / totalDist) * plotW;
+  const scaleY = (angle) => padT + plotH / 2 - (angle / maxAngle) * (plotH / 2);
+
+  let gridSvg = `<line x1="${padL}" y1="${padT + plotH / 2}" x2="${padL + plotW}" y2="${padT + plotH / 2}" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1" />`;
+  gridSvg += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#475569" stroke-width="1.2" />`;
+  gridSvg += `<line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#475569" stroke-width="1.2" />`;
+  gridSvg += `<text x="${padL}" y="${padT - 8}" fill="#0369a1" font-size="10" font-weight="700">${isEn ? "Angle (°)" : "Ángulo (°)"}</text>`;
+  gridSvg += `<text x="${padL + plotW}" y="${padT + plotH + 27}" fill="#475569" font-size="9.5" text-anchor="end">${isEn ? "PK / Distance s (m)" : "PK / Distancia s (m)"}</text>`;
+
+  for (const yt of [-maxAngle, -maxAngle / 2, 0, maxAngle / 2, maxAngle]) {
+    const y = scaleY(yt);
+    gridSvg += `<text x="${padL - 6}" y="${y + 3.5}" fill="#475569" font-size="9.5" text-anchor="end" font-family="monospace">${yt.toFixed(0)}°</text>`;
+    if (yt !== 0) {
+      gridSvg += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
+    }
+  }
+
+  const niceSteps = [5, 10, 20, 25, 50, 100, 200, 500];
+  const xStep = niceSteps.find((st) => (st / totalDist) * plotW >= 55) || 500;
+  for (let d = 0; d <= totalDist; d += xStep) {
+    const x = scaleX(d);
+    gridSvg += `<line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${padT + plotH + 4}" stroke="#475569" stroke-width="1" />`;
+    gridSvg += `<text x="${x}" y="${padT + plotH + 14}" fill="#475569" font-size="9.5" text-anchor="middle" font-family="monospace">${d} m</text>`;
+  }
+
+  let steerPath = "";
+  let articPath = "";
+  for (let i = 0; i < states.length; i++) {
+    const st = states[i];
+    const x = scaleX(getStateDist(st)).toFixed(1);
+    const ySteer = scaleY(st.steerAngleDeg).toFixed(1);
+    steerPath += (i === 0 ? `M ${x} ${ySteer}` : ` L ${x} ${ySteer}`);
+    if (hasTrailer) {
+      const yArtic = scaleY(st.articulationAngleDeg).toFixed(1);
+      articPath += (i === 0 ? `M ${x} ${yArtic}` : ` L ${x} ${yArtic}`);
+    }
+  }
+
+  const reports = interferenceReport?.obstacleReports || [];
+  const activeIncidents = reports.filter(
+    (r) =>
+      (r.status === "COLLISION" || r.status === "RESTRICTED_INVASION" || r.status === "MARGIN_VIOLATION") &&
+      Number.isFinite(r.stepIndex)
+  );
+  let alertsSvg = "";
+  for (const r of activeIncidents) {
+    const clampedStep = Math.min(states.length - 1, Math.max(0, r.stepIndex));
+    const incDist = Number.isFinite(r.distAlongPathM) ? r.distAlongPathM : getStateDist(states[clampedStep]);
+    const ax = scaleX(incDist);
+    const isCol = r.status === "COLLISION" || r.status === "RESTRICTED_INVASION";
+    const color = isCol ? "#dc2626" : "#d97706";
+    const bandFill = isCol ? "rgba(220,38,38,0.14)" : "rgba(217,119,6,0.14)";
+    alertsSvg += `
+      <rect x="${(ax - 4).toFixed(1)}" y="${padT}" width="8" height="${plotH}" fill="${bandFill}" />
+      <line x1="${ax.toFixed(1)}" y1="${padT}" x2="${ax.toFixed(1)}" y2="${padT + plotH}" stroke="${color}" stroke-width="1.4" />
+      <polygon points="${(ax - 4).toFixed(1)},${padT - 1} ${(ax + 4).toFixed(1)},${padT - 1} ${ax.toFixed(1)},${padT + 5}" fill="${color}" />
+    `;
+  }
+
+  const legendX = W - padR;
+  const legendSvg = `
+    <g font-size="9.5" font-family="sans-serif" text-anchor="end">
+      <text x="${legendX}" y="14" fill="#0f172a">
+        <tspan fill="#0284c7" font-weight="700">━━</tspan> ${isEn ? "Steer δ(s)" : "Dirección δ(s)"}
+        ${hasTrailer ? `<tspan dx="10" fill="#d97706" font-weight="700">━━</tspan> ${isEn ? "Artic. γ(s)" : "Articulación γ(s)"}` : ""}
+        ${activeIncidents.length > 0 ? `<tspan dx="10" fill="#dc2626" font-weight="700">▼</tspan> ${isEn ? "Alerts" : "Alertas"}` : ""}
+      </text>
+    </g>
+  `;
+
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;margin:6px 0 8px 0;">
+      ${gridSvg}
+      ${alertsSvg}
+      <path d="${steerPath}" fill="none" stroke="#0284c7" stroke-width="2" />
+      ${hasTrailer ? `<path d="${articPath}" fill="none" stroke="#d97706" stroke-width="1.8" />` : ""}
+      ${legendSvg}
+    </svg>`;
+}
+
 /**
  * Genera y abre el Informe Técnico Estructurado Imprimible / PDF (Opción 2 del apartado 10).
  */
@@ -767,9 +965,15 @@ export function openStructuredTechnicalReport({
   cadBackgroundEntities = [],
   referenceAxes = [],
   diligence = {},
+  reportOptions = {},
   lang = "es"
 }) {
   const isEn = lang === "en";
+  const includeCurves = reportOptions?.includeCurves !== false;
+  const includeOrthophoto = reportOptions?.includeOrthophoto !== false;
+  const includeNormative = reportOptions?.includeNormative !== false;
+  const orthophotoDataUrl = reportOptions?.orthophotoDataUrl || "";
+  const orthophotoCorsBlocked = Boolean(reportOptions?.orthophotoCorsBlocked);
   const nowStr = new Date().toLocaleString(isEn ? "en-GB" : "es-ES", {
     dateStyle: "long",
     timeStyle: "short"
@@ -877,22 +1081,85 @@ export function openStructuredTechnicalReport({
   ].filter(Boolean);
   const hasDiligenceTech = diligenceLinesHtml.length > 0;
   const hasSignatureBlock = Boolean(safeDiligenceDate || safeAuthor);
-  const diligenceSectionHtml = (hasDiligenceTech || hasSignatureBlock)
-    ? `<div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
-    ${hasDiligenceTech
-      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
+  const diligenceSectionHtml = `<div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
+    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
       <strong>${isEn ? "Project technical sign-off:" : "Diligencia técnica del proyecto:"}</strong><br>
-      ${diligenceLinesHtml.join("<br>\n      ")}
-    </div>`
-      : "<div></div>"}
-    ${hasSignatureBlock
-      ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
-      <strong>${isEn ? "Conformity date and signature:" : "Firma y fecha de conformidad:"}</strong>${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : "<br>"}<br><br>
-      ${safeAuthor ? `<span>${isEn ? "Signed:" : "Fdo.:"} ${safeAuthor}</span>` : ""}
-    </div>`
-      : "<div></div>"}
-  </div>`
-    : "";
+      ${hasDiligenceTech
+        ? diligenceLinesHtml.join("<br>\n      ")
+        : `<span style="color:#64748b;">${isEn ? "Author / Registration / Organization: ________________________" : "Autor / Colegiado / Organismo: ________________________"}</span>`}
+    </div>
+    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
+      <strong>${isEn ? "Conformity date, stamp and signature:" : "Firma, sello y fecha de conformidad:"}</strong>
+      ${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : `<br><span style="color:#64748b;">${isEn ? "Date: ____ / ____ / ________" : "Fecha: ____ / ____ / ________"}</span>`}
+      <div style="height:26px;"></div>
+      <span>${safeAuthor ? `${isEn ? "Signed:" : "Fdo.:"} ${safeAuthor}` : (isEn ? "Signed: ________________________" : "Fdo.: ________________________")}</span>
+    </div>
+  </div>`;
+
+  const vehicleSchemaSvg = generateVehicleSchemaSVG(vehicle, metrics, lang);
+  const pkCurvesSvg = includeCurves ? generatePKCurvesSVG(simResult, vehicle, interferenceReport, lang) : "";
+
+  const globalStatus = interferenceReport ? interferenceReport.globalStatus : "CLEAR";
+  const isFail = globalStatus === "COLLISION" || globalStatus === "RESTRICTED_INVASION";
+  const isWarn = globalStatus === "MARGIN_VIOLATION" || globalStatus === "NOT_EVALUABLE";
+  const execBg = isFail ? "#fef2f2" : isWarn ? "#fffbeb" : "#ecfdf5";
+  const execBorder = isFail ? "#dc2626" : isWarn ? "#d97706" : "#16a34a";
+  const execTitle = isFail
+    ? (isEn ? "FAIL — Geometric interference detected" : "NO APTO — Interferencia geométrica detectada")
+    : isWarn
+      ? (isEn ? "WARNING — Safety margin or kinematic alert" : "ALERTA — Invasión de margen o límite cinemático")
+      : (isEn ? "PASS — Clear swept-path maneuver" : "APTO — Maniobra sin interferencias");
+  const critText = interferenceReport?.criticalInteraction
+    ? `${escapeHTML(interferenceReport.criticalInteraction.name || "")} (PK ${fmtNumEs(interferenceReport.criticalInteraction.distAlongPathM || 0, 2, lang)} m)`
+    : (isEn ? "No critical interaction recorded" : "Sin interacciones críticas registradas");
+  const minClrExec = interferenceReport && interferenceReport.minClearanceM !== null
+    ? `${fmtNumEs(interferenceReport.minClearanceM, 2, lang)} m`
+    : (isEn ? "No obstacles" : "Sin obstáculos");
+
+  const execSummaryHtml = `
+    <div style="border:1.5px solid ${execBorder};background:${execBg};border-radius:6px;padding:10px 14px;margin-bottom:12px;page-break-inside:avoid;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:12.5px;color:#0f172a;">${isEn ? "EXECUTIVE SUMMARY & VERDICT:" : "RESUMEN EJECUTIVO Y DICTAMEN:"} ${execTitle}</strong>
+        <span class="status-pill status-${escapeHTML(globalStatus)}">${interferenceReport ? escapeHTML(translateReportStatus(globalStatus, interferenceReport.globalStatusLabel, lang)) : (isEn ? "CLEAR" : "CONFORME")}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:6px;">
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:5px 7px;">
+          <div style="font-size:9px;color:#475569;">${isEn ? "Max swept width" : "Ancho máx. barrido"}</div>
+          <div style="font-size:12px;font-weight:700;font-family:monospace;color:#0369a1;">${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m</div>
+        </div>
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:5px 7px;">
+          <div style="font-size:9px;color:#475569;">${isEn ? "Total distance" : "Recorrido total"}</div>
+          <div style="font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;">${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m</div>
+        </div>
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:5px 7px;">
+          <div style="font-size:9px;color:#475569;">${isEn ? "Max steer (δ)" : "Dirección máx. (δ)"}</div>
+          <div style="font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;">${fmtNumEs(simResult.summary.maxSteerAngleDeg, 1, lang)}°</div>
+        </div>
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:5px 7px;">
+          <div style="font-size:9px;color:#475569;">${isEn ? "Max artic. (γ)" : "Articulación máx. (γ)"}</div>
+          <div style="font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;">${vehicle?.hasTrailer ? `${fmtNumEs(simResult.summary.maxArticulationAngleDeg, 1, lang)}°` : "N/A"}</div>
+        </div>
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:5px 7px;">
+          <div style="font-size:9px;color:#475569;">${isEn ? "Min clearance" : "Holgura mínima"}</div>
+          <div style="font-size:12px;font-weight:700;font-family:monospace;color:${isFail ? "#dc2626" : isWarn ? "#b45309" : "#15803d"};">${minClrExec}</div>
+        </div>
+      </div>
+      <div style="font-size:10px;color:#334155;">
+        <strong>${isEn ? "Critical point:" : "Punto crítico:"}</strong> ${critText} &bull;
+        <strong>${isEn ? "96/53/EC & 3.1-IC:" : "Directiva 96/53/CE y 3.1-IC:"}</strong> ${compliance.globalCompliant ? (isEn ? "Compliant" : "Conforme") : (isEn ? "With observations" : "Con observaciones")}
+      </div>
+    </div>`;
+
+  const orthophotoSectionHtml = includeOrthophoto && orthophotoDataUrl
+    ? `<div style="margin-top:12px;page-break-inside:avoid;">
+        <h3 style="font-size:12px;margin:0 0 6px 0;color:#0369a1;">${isEn ? "3.1 Georeferenced orthophoto overlay (2D viewport capture)" : "3.1 Lámina complementaria sobre ortofoto aérea (captura del visor 2D)"}</h3>
+        <div style="border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;background:#0f172a;text-align:center;">
+          <img src="${orthophotoDataUrl}" alt="${isEn ? "2D viewport with orthophoto" : "Vista 2D con ortofoto"}" style="max-width:100%;max-height:320px;object-fit:contain;display:block;margin:0 auto;" />
+        </div>
+      </div>`
+    : (includeOrthophoto && orthophotoCorsBlocked
+      ? `<div style="margin-top:8px;padding:6px 10px;background:#fffbeb;border:1px solid #f59e0b;border-radius:4px;font-size:10px;color:#92400e;">${isEn ? "Note: Active external XYZ orthophoto layer could not be embedded due to server CORS restrictions." : "Nota: La capa de ortoimagen XYZ externa activa no pudo incrustarse en el informe por restricciones CORS del servidor de teselas."}</div>`
+      : "");
 
   const mdContent = generateMarkdownTechnicalReport({
     projectName,
@@ -903,6 +1170,7 @@ export function openStructuredTechnicalReport({
     interferenceReport,
     obstacles,
     diligence,
+    reportOptions: { includeNormative },
     lang
   });
 
@@ -1112,7 +1380,10 @@ export function openStructuredTechnicalReport({
     </div>
   </header>
 
+  ${execSummaryHtml}
+
   <h2>${isEn ? "1. Design vehicle and parameter traceability" : "1. Vehículo de diseño y trazabilidad de parámetros"}</h2>
+  ${vehicleSchemaSvg}
   <p style="margin:4px 0 8px 0;">
     <strong>${isEn ? "Selected combination:" : "Conjunto seleccionado:"}</strong> ${vehicle.name} (${vehicle.modelVariant || ""})
     &nbsp;<span class="badge-verified">${vehicle.verificationBadge}</span>
@@ -1182,6 +1453,10 @@ export function openStructuredTechnicalReport({
       </tr>
     </tbody>
   </table>
+  ${pkCurvesSvg ? `<div style="page-break-inside:avoid;">
+    <h3 style="font-size:12px;margin:8px 0 4px 0;color:#0369a1;">${isEn ? "2.1 Kinematic telemetry curves along path (PK)" : "2.1 Curvas de telemetría cinemática a lo largo del recorrido (PK)"}</h3>
+    ${pkCurvesSvg}
+  </div>` : ""}
 
   <h2>${isEn ? "3. Technical plan of trajectory, wheel tracks and swept envelope" : "3. Planta técnica de la trayectoria, huellas de ruedas y envolvente de barrido"}</h2>
   <div class="diagram-wrapper">
@@ -1195,6 +1470,7 @@ export function openStructuredTechnicalReport({
     <span><strong>${isEn ? "Legend:" : "Leyenda:"}</strong> ${isEn ? `Red outline = Physical swept envelope &bull; Yellow band = Safety margin (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Blue = Front steer axle &bull; Green = Tractor ref. drive axle &bull; Orange = Fifth wheel &bull; Purple = Semi-trailer bogie center &bull; Dashed gray = Wheel tracks.` : `Contorno rojo = Envolvente física barrida &bull; Banda amarilla = Margen de seguridad (${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)} m) &bull; Azul = Eje directriz &bull; Verde = Eje motriz ref. &bull; Naranja = Quinta rueda &bull; Morado = Centro trídem semirremolque &bull; Gris discontinuo = Huellas de ruedas.`}</span>
     <span>${isEn ? "Units: meters (SI)" : "Unidades: metros (SI)"}</span>
   </div>
+  ${orthophotoSectionHtml}
 
   <h2>${isEn ? "4. Obstacle check, minimum clearances and interference verdict" : "4. Comprobación de obstáculos, distancias mínimas y dictamen de interferencias"}</h2>
   <p style="margin:4px 0 6px 0;">
@@ -1211,7 +1487,7 @@ export function openStructuredTechnicalReport({
     <tbody>${obstaclesRows}</tbody>
   </table>
 
-  <h2>${isEn ? "5. Regulatory compliance justification and verdict (Norma 3.1-IC, Guía de nudos viarios & EU regulations)" : "5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)"}</h2>
+  ${includeNormative ? `<h2>${isEn ? "5. Regulatory compliance justification and verdict (Norma 3.1-IC, Guía de nudos viarios & EU regulations)" : "5. Justificación y dictamen de conformidad normativa (Norma 3.1-IC, Guía de nudos viarios y reglamentación UE)"}</h2>
   <table>
     <thead>
       <tr>
@@ -1273,7 +1549,7 @@ export function openStructuredTechnicalReport({
             : "La maniobra analizada presenta OBSERVACIONES O RESTRICCIONES en radios de curvatura o distancias de seguridad respecto a los márgenes normativos recomendados. Se aconseja revisar los sobreanchos y radios de acuerdo con el pliego técnico.")
       }
     </div>
-  </div>
+  </div>` : ""}
 
   ${diligenceSectionHtml}
 
@@ -1696,7 +1972,7 @@ export function exportGraphicViewSnapshot({
     <div class="img-wrap"><img src="${dataUrl}" alt="${isEn ? "Simulator view" : "Vista del simulador"}" /></div>
     <div class="title-block">
       <div><strong>${isEn ? "Vehicle:" : "Vehículo:"}</strong> ${vehicle.name}<br><strong>${isEn ? "Scenario:" : "Escenario:"}</strong> ${scenarioName}</div>
-      <div><strong>${isEn ? "Max. swept width:" : "Anchura máx. barrida:"}</strong> ${fmtNumEs(simResult.summary.maxSweptWidthM, 2, lang)} m &bull; <strong>${isEn ? "Distance:" : "Recorrido:"}</strong> ${fmtNumEs(simResult.summary.totalDistanceM, 2, lang)} m<br><strong>${isEn ? "Interference status:" : "Estado interferencias:"}</strong> ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "Verified" : "Verificado")}</div>
+      <div><strong>${isEn ? "Max. swept width:" : "Anchura máx. barrida:"}</strong> ${fmtNumEs(simResult?.summary?.maxSweptWidthM ?? 0, 2, lang)} m &bull; <strong>${isEn ? "Distance:" : "Recorrido:"}</strong> ${fmtNumEs(simResult?.summary?.totalDistanceM ?? 0, 2, lang)} m<br><strong>${isEn ? "Interference status:" : "Estado interferencias:"}</strong> ${interferenceReport ? translateReportStatus(interferenceReport.globalStatus, interferenceReport.globalStatusLabel, lang) : (isEn ? "Verified" : "Verificado")}</div>
       <div style="text-align:right;"><strong>${isEn ? "View:" : "Vista:"}</strong> ${viewModeLabel}<br><strong>${isEn ? "Date:" : "Fecha:"}</strong> ${nowStr}</div>
     </div>
     <div style="margin-top:8px;padding-top:6px;border-top:1px solid #cbd5e1;font-size:10px;color:#334155;">

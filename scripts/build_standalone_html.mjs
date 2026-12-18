@@ -186,59 +186,77 @@ ${cssContent}
       </div>
 
       <!-- STEPPER COMPACTO DE 6 ETAPAS -->
-      <nav class="header-stepper">
-        <div class="stepper-pill active" data-stage="1" id="step-node-1">
-          <div class="step-dot">1</div>
-          <span data-i18n="step_1">1. Escenario</span>
-        </div>
-        <span class="stepper-sep">▶</span>
-        <div class="stepper-pill" data-stage="2" id="step-node-2">
-          <div class="step-dot">2</div>
-          <span data-i18n="step_2">2. Vehículo</span>
-        </div>
-        <span class="stepper-sep">▶</span>
-        <div class="stepper-pill" data-stage="3" id="step-node-3">
-          <div class="step-dot">3</div>
-          <span data-i18n="step_3">3. Maniobra</span>
-        </div>
-        <span class="stepper-sep">▶</span>
-        <div class="stepper-pill" data-stage="4" id="step-node-4">
-          <div class="step-dot">4</div>
-          <span data-i18n="step_4">4. Simulación</span>
-        </div>
-        <span class="stepper-sep">▶</span>
-        <div class="stepper-pill" data-stage="5" id="step-node-5">
-          <div class="step-dot">5</div>
-          <span data-i18n="step_5">5. Análisis</span>
-        </div>
-        <span class="stepper-sep">▶</span>
-        <div class="stepper-pill" data-stage="6" id="step-node-6">
-          <div class="step-dot">6</div>
-          <span data-i18n="step_6">6. Exportar</span>
-        </div>
+      <nav class="header-stepper" aria-label="Etapas del flujo de trabajo">
+        <button type="button" class="stepper-pill active" data-stage="1" id="step-node-1" aria-current="step" title="1. Escenario y entorno CAD / GIS">
+          <span class="step-dot">1</span>
+          <span data-i18n="step_1">Escenario</span>
+        </button>
+        <span class="stepper-sep" aria-hidden="true">▶</span>
+        <button type="button" class="stepper-pill" data-stage="2" id="step-node-2" title="2. Selección y cotas de vehículo">
+          <span class="step-dot">2</span>
+          <span data-i18n="step_2">Vehículo</span>
+        </button>
+        <span class="stepper-sep" aria-hidden="true">▶</span>
+        <button type="button" class="stepper-pill" data-stage="3" id="step-node-3" title="3. Trazado y tramos de maniobra">
+          <span class="step-dot">3</span>
+          <span data-i18n="step_3">Maniobra</span>
+        </button>
+        <span class="stepper-sep" aria-hidden="true">▶</span>
+        <button type="button" class="stepper-pill" data-stage="4" id="step-node-4" title="4. Simulación cinemática y capas">
+          <span class="step-dot">4</span>
+          <span data-i18n="step_4">Simulación</span>
+        </button>
+        <span class="stepper-sep" aria-hidden="true">▶</span>
+        <button type="button" class="stepper-pill" data-stage="5" id="step-node-5" title="5. Análisis de resguardo y obstáculos">
+          <span class="step-dot">5</span>
+          <span data-i18n="step_5">Análisis</span>
+        </button>
+        <span class="stepper-sep" aria-hidden="true">▶</span>
+        <button type="button" class="stepper-pill" data-stage="6" id="step-node-6" title="6. Informes técnicos y exportación">
+          <span class="step-dot">6</span>
+          <span data-i18n="step_6">Exportar</span>
+        </button>
       </nav>
 
       <!-- ACCIONES RÁPIDAS DE CABECERA -->
       <div class="header-actions">
         <button type="button" id="btn-jump-critical-pk" class="status-alert-badge" title="Situar la simulación en el punto de máxima proximidad u obstáculo crítico">
           <span>⚠️</span>
-          <span id="btn-jump-critical-text">Ir al PK crítico</span>
+          <span id="btn-jump-critical-text">PK crítico</span>
         </button>
-        <span id="global-interference-badge" class="status-banner-pill status-CLEAR">VERIFICANDO...</span>
+        <span id="global-interference-badge" class="status-banner-pill status-CLEAR">SIN SIMULACIÓN</span>
         <button type="button" id="btn-undo" class="hdr-btn" title="Deshacer última acción (Ctrl+Z)" disabled>↩️</button>
         <button type="button" id="btn-redo" class="hdr-btn" title="Rehacer última acción (Ctrl+Y)" disabled>↪️</button>
         <button type="button" id="btn-save-project-top" class="hdr-btn" title="Guardar proyecto (.turnsim.json)">💾</button>
         <button type="button" id="btn-load-project-top" class="hdr-btn" title="Cargar proyecto (.turnsim.json)">📂</button>
         <button type="button" id="btn-lang-toggle" class="hdr-btn" title="Cambiar idioma / Switch language">🌐 EN</button>
         <button type="button" id="btn-theme-toggle" class="hdr-btn" title="Cambiar a modo claro">☀️</button>
+        <button type="button" id="btn-shortcuts-help" class="hdr-btn" title="Atajos de teclado (?)">?</button>
         <button type="button" id="btn-open-methodology" class="hdr-btn" title="Consultar guía técnica, formulación cinemática RK4 y normativa">📘</button>
       </div>
     </header>
 
+    <!-- Popover de atajos de teclado (EV-5) -->
+    <div id="shortcuts-popover" class="shortcuts-popover" style="display:none;" role="dialog" aria-label="Atajos de teclado">
+      <div class="shortcuts-popover-header">
+        <span data-i18n="shortcuts_title">⌨️ Atajos de teclado</span>
+        <button type="button" id="btn-close-shortcuts" class="drawer-close-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="shortcuts-popover-body" class="shortcuts-popover-body">
+        <div class="shortcut-row"><kbd>Espacio</kbd><span>Reproducir / Pausar simulación</span></div>
+        <div class="shortcut-row"><kbd>R</kbd><span>Alternar Avance / Marcha atrás al trazar</span></div>
+        <div class="shortcut-row"><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd><span>Deshacer / Rehacer</span></div>
+        <div class="shortcut-row"><kbd>Ctrl+B</kbd><span>Plegar / desplegar panel lateral</span></div>
+        <div class="shortcut-row"><kbd>Shift</kbd> + <span>Arrastrar</span><span>Mover obstáculo en vista 2D</span></div>
+        <div class="shortcut-row"><kbd>Alt</kbd> + <span>Arrastrar</span><span>Desactivar snap temporalmente</span></div>
+        <div class="shortcut-row"><kbd>Esc</kbd><span>Cancelar herramienta o cerrar</span></div>
+      </div>
+    </div>
+
     <!-- Banner flotante de recuperación de guardado automático (UX-07) -->
     <div id="autosave-banner" class="autosave-banner" style="display:none;">
-      <span class="autosave-text">💾 Sesión previa guardada detectada. ¿Desea recuperarla?</span>
-      <button type="button" id="btn-restore-autosave" class="btn btn-primary btn-sm">Restaurar</button>
+      <span class="autosave-text" data-i18n="autosave_banner_text">💾 Sesión previa guardada detectada. ¿Desea recuperarla?</span>
+      <button type="button" id="btn-restore-autosave" class="btn btn-primary btn-sm" data-i18n="btn_restore_autosave">Restaurar</button>
       <button type="button" id="btn-dismiss-autosave" class="btn btn-outline btn-sm">✕</button>
     </div>
 
@@ -328,15 +346,49 @@ ${cssContent}
             <details class="panel-section">
               <summary><h2 data-i18n="section_b_title">B. Personalización geométrica</h2></summary>
               <div class="section-body">
+                <div id="vehicle-diagram-box" class="vehicle-diagram-box">
+                  <svg id="vehicle-diagram-svg" viewBox="0 0 300 84" class="vehicle-diagram-svg" aria-hidden="true">
+                    <!-- Suelo -->
+                    <line x1="8" y1="64" x2="292" y2="64" stroke="var(--border-color)" stroke-width="1" />
+                    <!-- Semirremolque (izquierda) -->
+                    <rect x="26" y="16" width="166" height="36" rx="2" fill="rgba(56,189,248,0.08)" stroke="var(--text-secondary)" stroke-width="1.2" />
+                    <!-- Tractora (derecha) -->
+                    <path d="M188,52 L188,44 L220,44 L220,18 L254,18 L268,36 L268,52 Z" fill="rgba(2,132,199,0.16)" stroke="var(--accent-cyan)" stroke-width="1.3" />
+                    <!-- Ruedas remolque (trídem) -->
+                    <circle cx="58" cy="58" r="6" fill="var(--bg-card)" stroke="var(--text-secondary)" stroke-width="1.4" />
+                    <circle cx="74" cy="58" r="6" fill="var(--bg-card)" stroke="var(--text-secondary)" stroke-width="1.4" />
+                    <circle cx="90" cy="58" r="6" fill="var(--bg-card)" stroke="var(--text-secondary)" stroke-width="1.4" />
+                    <!-- Ruedas tractora -->
+                    <circle cx="192" cy="58" r="6" fill="var(--bg-card)" stroke="var(--accent-cyan)" stroke-width="1.4" />
+                    <circle cx="250" cy="58" r="6" fill="var(--bg-card)" stroke="var(--accent-cyan)" stroke-width="1.4" />
+                    <!-- Kingpin -->
+                    <circle cx="184" cy="48" r="3" fill="#f59e0b" />
+                    <!-- Cotas interactivas -->
+                    <g class="vdim" data-dim="inp-tr-wb"><line x1="192" y1="73" x2="250" y2="73" /><line x1="192" y1="66" x2="192" y2="77" /><line x1="250" y1="66" x2="250" y2="77" /><text x="221" y="82">Lwb</text></g>
+                    <g class="vdim" data-dim="inp-tr-fo"><line x1="250" y1="73" x2="268" y2="73" /><line x1="268" y1="54" x2="268" y2="77" /><text x="259" y="82">Fo</text></g>
+                    <g class="vdim" data-dim="inp-tr-ro"><line x1="176" y1="73" x2="192" y2="73" /><line x1="176" y1="54" x2="176" y2="77" /><text x="184" y="82">Ro</text></g>
+                    <g class="vdim" data-dim="inp-tr-hitch"><circle cx="184" cy="48" r="6" fill="none" /><text x="184" y="40">h</text></g>
+                    <g class="vdim" data-dim="inp-tr-steer"><path d="M250,58 L263,52" /><text x="276" y="54">δ</text></g>
+                    <g class="vdim" data-dim="inp-tr-w"><rect x="220" y="18" width="48" height="34" fill="none" /><text x="242" y="13">W</text></g>
+                    <g class="vdim" data-dim="inp-tl-wb"><line x1="74" y1="10" x2="184" y2="10" /><line x1="74" y1="7" x2="74" y2="16" /><line x1="184" y1="7" x2="184" y2="44" /><text x="129" y="8">Lt</text></g>
+                    <g class="vdim" data-dim="inp-tl-fo"><line x1="184" y1="10" x2="192" y2="10" /><line x1="192" y1="7" x2="192" y2="16" /><text x="188" y="8">Fot</text></g>
+                    <g class="vdim" data-dim="inp-tl-ro"><line x1="26" y1="10" x2="74" y2="10" /><line x1="26" y1="7" x2="26" y2="16" /><text x="50" y="8">Rot</text></g>
+                    <g class="vdim" data-dim="inp-tl-w"><rect x="26" y="16" width="166" height="36" fill="none" /><text x="109" y="38">Wt</text></g>
+                    <g class="vdim" data-dim="inp-tl-spacing"><line x1="58" y1="73" x2="90" y2="73" /><text x="74" y="82">e</text></g>
+                    <g class="vdim" data-dim="inp-lim-artic"><path d="M174,34 A14,14 0 0,1 196,34" fill="none" /><text x="184" y="29">γmáx</text></g>
+                  </svg>
+                  <div id="vehicle-diagram-caption" class="vehicle-diagram-caption" data-i18n="vehicle_diagram_hint">Seleccione un campo inferior para resaltar su cota en el esquema.</div>
+                </div>
+                <div id="vehicle-inline-validation"></div>
                 <div class="subtitle-divider" data-i18n="sub_tractor_params">Cabeza tractora (4x2)</div>
                 <div class="form-row">
                   <div>
                     <label class="form-label" for="inp-tr-wb" data-i18n="lbl_tr_wb">Batalla L<sub>wb</sub> (m)</label>
-                    <input type="number" id="inp-tr-wb" step="0.05" min="2.5" max="6.5" />
+                    <input type="number" id="inp-tr-wb" step="0.05" min="2.0" max="6.5" />
                   </div>
                   <div>
                     <label class="form-label" for="inp-tr-w" data-i18n="lbl_tr_w">Anchura W (m)</label>
-                    <input type="number" id="inp-tr-w" step="0.02" min="2.0" max="3.0" />
+                    <input type="number" id="inp-tr-w" step="0.02" min="1.8" max="3.2" />
                   </div>
                 </div>
                 <div class="form-row-3">
@@ -346,7 +398,7 @@ ${cssContent}
                   </div>
                   <div>
                     <label class="form-label" for="inp-tr-ro" data-i18n="lbl_tr_ro">Vol. tras. (m)</label>
-                    <input type="number" id="inp-tr-ro" step="0.02" min="0.4" max="2.5" />
+                    <input type="number" id="inp-tr-ro" step="0.02" min="0.3" max="2.5" />
                   </div>
                   <div>
                     <label class="form-label" for="inp-tr-track" data-i18n="lbl_tr_track">Vía ejes (m)</label>
@@ -356,11 +408,11 @@ ${cssContent}
                 <div class="form-row">
                   <div>
                     <label class="form-label" for="inp-tr-hitch" title="Positivo = por delante del eje motriz trasero" data-i18n="lbl_tr_hitch">Avance 5.ª rueda h (m)</label>
-                    <input type="number" id="inp-tr-hitch" step="0.02" min="-1.5" max="1.5" />
+                    <input type="number" id="inp-tr-hitch" step="0.02" min="-1.5" max="2.0" />
                   </div>
                   <div>
                     <label class="form-label" for="inp-tr-steer" data-i18n="lbl_tr_steer">Ángulo máx. dir. δ (°)</label>
-                    <input type="number" id="inp-tr-steer" step="0.5" min="25" max="55" />
+                    <input type="number" id="inp-tr-steer" step="0.5" min="15" max="60" />
                   </div>
                 </div>
 
@@ -370,21 +422,21 @@ ${cssContent}
                   <div class="form-row">
                     <div>
                       <label class="form-label" for="inp-tl-wb" data-i18n="lbl_tl_wb">Kingpin a trídem L<sub>t</sub> (m)</label>
-                      <input type="number" id="inp-tl-wb" step="0.05" min="4.5" max="11.0" />
+                      <input type="number" id="inp-tl-wb" step="0.05" min="3.0" max="12.0" />
                     </div>
                     <div>
                       <label class="form-label" for="inp-tl-w" data-i18n="lbl_tl_w">Anchura W<sub>t</sub> (m)</label>
-                      <input type="number" id="inp-tl-w" step="0.02" min="2.0" max="3.0" />
+                      <input type="number" id="inp-tl-w" step="0.02" min="1.8" max="3.2" />
                     </div>
                   </div>
                   <div class="form-row-3">
                     <div>
                       <label class="form-label" for="inp-tl-fo" data-i18n="lbl_tl_fo">Vol. del. (m)</label>
-                      <input type="number" id="inp-tl-fo" step="0.05" min="0.5" max="2.5" />
+                      <input type="number" id="inp-tl-fo" step="0.05" min="0.5" max="3.0" />
                     </div>
                     <div>
                       <label class="form-label" for="inp-tl-ro" data-i18n="lbl_tl_ro">Vol. tras. (m)</label>
-                      <input type="number" id="inp-tl-ro" step="0.05" min="0.5" max="4.5" />
+                      <input type="number" id="inp-tl-ro" step="0.05" min="0.5" max="6.0" />
                     </div>
                     <div>
                       <label class="form-label" for="inp-tl-spacing" data-i18n="lbl_tl_spacing">Sep. ejes (m)</label>
@@ -506,16 +558,14 @@ ${cssContent}
           <div class="stage-section-block" id="stage-block-4" style="display:none;">
             <!-- SECCIÓN D1: CAPAS Y VISUALIZACIÓN -->
             <details class="panel-section" open>
-              <summary><h2>D. Capas técnicas visibles</h2></summary>
+              <summary><h2 data-i18n="section_layers_title">D. Capas técnicas visibles</h2></summary>
               <div class="section-body">
-                <label class="form-label" data-i18n="lbl_view_mode">Modo de visualización principal</label>
-                <div class="view-mode-tabs">
-                  <button type="button" class="view-mode-btn active" data-mode="2d" data-i18n="btn_view_2d">Planta 2D</button>
-                  <button type="button" class="view-mode-btn" data-mode="3d" data-i18n="btn_view_3d">Visor 3D</button>
-                  <button type="button" class="view-mode-btn" data-mode="split" data-i18n="btn_view_split">Dividida 2D+3D</button>
+                <div class="subtitle-divider" style="margin-top:0;" data-i18n="sub_visible_layers">Capas técnicas visibles</div>
+                <div class="layer-presets-row" role="group" aria-label="Presets de capas">
+                  <button type="button" class="btn btn-outline btn-sm btn-layer-preset" data-preset="envelope" data-i18n="preset_envelope">🎯 Envolvente</button>
+                  <button type="button" class="btn btn-outline btn-sm btn-layer-preset" data-preset="audit" data-i18n="preset_audit">🔍 Auditoría</button>
+                  <button type="button" class="btn btn-outline btn-sm btn-layer-preset" data-preset="clean" data-i18n="preset_clean">🖼️ Vista limpia</button>
                 </div>
-
-                <div class="subtitle-divider" data-i18n="sub_visible_layers">Capas técnicas visibles</div>
                 <div class="layers-grid">
                   <label class="layer-check"><input type="checkbox" id="chk-layer-envelope" checked /> <span data-i18n="chk_envelope">Envolvente física</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-margin" checked /> <span data-i18n="chk_margin">Margen seguridad</span></label>
@@ -542,6 +592,30 @@ ${cssContent}
 
           <!-- ETAPA 5: ANÁLISIS Y COLISIONES -->
           <div class="stage-section-block" id="stage-block-5" style="display:none;">
+            <!-- TARJETA RESUMEN DE RESULTADOS Y DICTAMEN (C1) -->
+            <details class="panel-section" open>
+              <summary><h2 data-i18n="section_analysis_summary_title">Resumen de resultados y dictamen</h2></summary>
+              <div class="section-body">
+                <div id="analysis-summary-card" class="analysis-summary-card"></div>
+              </div>
+            </details>
+
+            <!-- COMPARACIÓN VISUAL A/B DE SIMULACIONES (EV-1) -->
+            <details class="panel-section">
+              <summary><h2 data-i18n="section_ab_title">Comparación visual A/B (Referencia)</h2></summary>
+              <div class="section-body">
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                  <button type="button" id="btn-ab-save-ref" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_ab_save_ref">📌 Fijar referencia (A)</button>
+                  <button type="button" id="btn-ab-clear-ref" class="btn btn-outline btn-sm" disabled title="Eliminar envolvente de referencia (A)" data-i18n="btn_ab_clear_ref">🗑️ Limpiar</button>
+                </div>
+                <label class="layer-check" style="margin-bottom:6px;">
+                  <input type="checkbox" id="chk-ab-visible" checked />
+                  <span data-i18n="chk_ab_visible">Mostrar envolvente de referencia (A)</span>
+                </label>
+                <div id="ab-comparison-status" style="font-size:11px;color:var(--text-muted);"></div>
+              </div>
+            </details>
+
             <!-- SECCIÓN D2: MARGEN Y OBSTÁCULOS -->
             <details class="panel-section" open>
               <summary><h2 data-i18n="section_d_title">E. Margen y obstáculos viarios</h2></summary>
@@ -577,22 +651,28 @@ ${cssContent}
               <div class="section-body">
                 <div class="subsection-title" style="margin-top:0;" data-i18n="diligence_section_title">Diligencia técnica del proyecto</div>
                 <div class="form-group">
-                  <label for="inp-diligence-author" data-i18n="lbl_diligence_author">Autor del estudio</label>
+                  <label class="form-label" for="inp-diligence-author" data-i18n="lbl_diligence_author">Autor del estudio</label>
                   <input type="text" id="inp-diligence-author" placeholder="Nombre y apellidos del técnico" />
                 </div>
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="inp-diligence-collegiate" data-i18n="lbl_diligence_collegiate">Colegiado n.º</label>
+                    <label class="form-label" for="inp-diligence-collegiate" data-i18n="lbl_diligence_collegiate">Colegiado n.º</label>
                     <input type="text" id="inp-diligence-collegiate" placeholder="N.º colegiado" />
                   </div>
                   <div class="form-group">
-                    <label for="inp-diligence-date" data-i18n="lbl_diligence_date">Fecha</label>
+                    <label class="form-label" for="inp-diligence-date" data-i18n="lbl_diligence_date">Fecha</label>
                     <input type="text" id="inp-diligence-date" placeholder="Ej. 23/11/2026" />
                   </div>
                 </div>
                 <div class="form-group" style="margin-bottom:10px;">
-                  <label for="inp-diligence-organization" data-i18n="lbl_diligence_organization">Organismo o consultora</label>
+                  <label class="form-label" for="inp-diligence-organization" data-i18n="lbl_diligence_organization">Organismo o consultora</label>
                   <input type="text" id="inp-diligence-organization" placeholder="Empresa, consultora u organismo" />
+                </div>
+
+                <div style="background:var(--bg-input);border:1px solid var(--border-color);border-radius:6px;padding:7px 9px;margin-bottom:10px;display:flex;flex-direction:column;gap:4px;">
+                  <label class="layer-check"><input type="checkbox" id="chk-rep-include-curves" checked /> <span data-i18n="chk_rep_curves">Incluir curvas de telemetría PK</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-rep-include-orthophoto" checked /> <span data-i18n="chk_rep_orthophoto">Incluir lámina con ortofoto (si está activa)</span></label>
+                  <label class="layer-check"><input type="checkbox" id="chk-rep-include-normative" checked /> <span data-i18n="chk_rep_normative">Incluir anexo normativo detallado</span></label>
                 </div>
 
                 <button type="button" id="btn-export-report-pdf" class="btn btn-primary btn-block" data-i18n="btn_export_pdf">
@@ -600,6 +680,9 @@ ${cssContent}
                 </button>
                 <button type="button" id="btn-export-snapshot" class="btn btn-outline btn-block" data-i18n="btn_export_snapshot">
                   🖼️ 2. Exportación gráfica del visor (PDF / PNG)
+                </button>
+                <button type="button" id="btn-export-report-md" class="btn btn-outline btn-block" data-i18n="btn_export_md">
+                  📝 3. Descargar informe en Markdown (.md)
                 </button>
                 <div class="form-row" style="margin-top:4px;">
                   <button type="button" id="btn-export-dxf" class="btn btn-outline btn-sm" data-i18n="btn_export_dxf">📐 Descargar DXF (CAD)</button>
@@ -643,15 +726,17 @@ ${cssContent}
           <!-- Panel 2D (Planta técnica principal) -->
           <div id="pane-2d" class="viewport-pane">
             <div class="pane-badge" data-i18n="badge_pane_2d">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>
-            <div class="pane-toolbar">
-              <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)" data-i18n="btn_draw_route">✏️ Trazar/Editar ruta</button>
-              <button type="button" id="btn-toggle-draw-dir" class="btn btn-sm btn-outline" style="display:none;background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Alternar sentido de trazado desde el último vértice (Atajo: tecla R)">▶ Avance (D)</button>
-              <button type="button" id="btn-toggle-spline-mode" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);font-size:11px;color:#38bdf8;border-color:#0284c7;" title="Alternar entre Spline CAD continua (sin quiebros en vértices) y Polilínea tradicional con acuerdos fijos">⚡ Spline CAD</button>
-              <button type="button" id="btn-clear-path" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
-              <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
-              <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
-              <span id="measure-result-pill" class="badge" style="display:none;background:rgba(14,165,233,0.18);color:#38bdf8;border:1px solid #0284c7;font-family:monospace;font-size:11px;padding:3px 9px;border-radius:4px;align-self:center;"></span>
-              <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
+            <div class="pane-toolbar-stack">
+              <div class="pane-toolbar">
+                <button type="button" id="btn-draw-waypoints" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Activar trazado / edición interactiva de ruta por puntos de paso (clic en plano para añadir o mover waypoints)" data-i18n="btn_draw_route">✏️ Trazar/Editar ruta</button>
+                <button type="button" id="btn-toggle-draw-dir" class="btn btn-sm btn-outline" style="display:none;background:rgba(15,23,42,0.85);color:#38bdf8;border-color:#0284c7;font-weight:600;" title="Alternar sentido de trazado desde el último vértice (Atajo: tecla R)">▶ Avance (D)</button>
+                <button type="button" id="btn-toggle-spline-mode" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);font-size:11px;color:#38bdf8;border-color:#0284c7;" title="Alternar entre Spline CAD continua (sin quiebros en vértices) y Polilínea tradicional con acuerdos fijos">⚡ Spline CAD</button>
+                <button type="button" id="btn-clear-path" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);color:#f87171;border-color:#ef4444;" title="Borrar el trazado del vehículo y reiniciar la maniobra para empezar de nuevo" data-i18n="btn_clear_path">🗑️ Borrar trazado</button>
+                <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
+                <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
+                <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
+              </div>
+              <span id="measure-result-pill" class="measure-result-floating" style="display:none;"></span>
             </div>
 
             <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
@@ -678,11 +763,13 @@ ${cssContent}
           <!-- Panel 3D (Three.js complementario) -->
           <div id="pane-3d" class="viewport-pane">
             <div class="pane-badge" data-i18n="badge_pane_3d">PERSPECTIVA 3D SINCRONIZADA (THREE.JS)</div>
-            <div class="pane-toolbar" style="right:14px;">
-              <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación" data-i18n="btn_follow_3d">🎥 Seguir vehículo</button>
-              <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
-              <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
-              <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
+            <div class="pane-toolbar-stack">
+              <div class="pane-toolbar">
+                <button type="button" id="btn-follow-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Seguir suavemente al vehículo durante la simulación" data-i18n="btn_follow_3d">🎥 Seguir vehículo</button>
+                <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
+                <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
+                <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
+              </div>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>
           </div>
@@ -759,6 +846,10 @@ ${cssContent}
                 <span class="pk-legend-line pk-legend-artic"></span>
                 <span data-i18n="curves_artic_label">Ángulo de articulación γ(s)</span>
               </div>
+              <div id="pk-legend-alerts-item" class="pk-legend-item" style="display:none;">
+                <span class="pk-legend-alert-dot"></span>
+                <span data-i18n="curves_alerts_label">Alertas</span>
+              </div>
               <button type="button" id="btn-close-curves" class="btn btn-sm btn-outline" style="padding:1px 6px;margin-left:8px;" title="Cerrar panel de curvas de telemetría">✕</button>
             </div>
           </div>
@@ -787,11 +878,11 @@ ${cssContent}
 
           <!-- Microindicadores de telemetría en vivo -->
           <div class="capsule-kpis">
-            <div class="kpi-micro">Barrido: <span id="kpi-swept-width">—</span></div>
-            <div class="kpi-micro" style="display:none;">Recorrido: <span id="kpi-total-dist">—</span></div>
+            <div class="kpi-micro"><span data-i18n="kpi_short_swept" style="color:inherit;font-weight:inherit;">Barrido:</span> <span id="kpi-swept-width">—</span></div>
+            <div class="kpi-micro" style="display:none;"><span data-i18n="kpi_short_dist" style="color:inherit;font-weight:inherit;">Recorrido:</span> <span id="kpi-total-dist">—</span></div>
             <div class="kpi-micro">δ: <span id="kpi-max-steer">—</span></div>
             <div class="kpi-micro">γ: <span id="kpi-max-artic">—</span></div>
-            <div class="kpi-micro warn">Holgura: <span id="kpi-min-clearance">—</span></div>
+            <div class="kpi-micro warn"><span data-i18n="kpi_short_clearance" style="color:inherit;font-weight:inherit;">Holgura:</span> <span id="kpi-min-clearance">—</span></div>
           </div>
         </footer>
 
@@ -799,10 +890,10 @@ ${cssContent}
         <footer class="cad-statusbar">
           <div id="cad-cursor-coords" class="cad-coords">COORD: X = 0.00 m | Y = 0.00 m | Z = 0.00 m</div>
           <div class="cad-flags">
-            <span class="cad-flag-pill on">🧲 SNAP [VÉRTICES ON]</span>
-            <span class="cad-flag-pill on">▦ REJILLA [5.0m]</span>
-            <span class="cad-flag-pill">ESCALA 1:500</span>
-            <span class="cad-flag-pill ok">✓ DIRECTIVA 96/53/CE</span>
+            <button type="button" id="cad-flag-snap" class="cad-flag-pill cad-flag-btn on" title="Activar o desactivar ajuste magnético (snap) a vértices y ejes">🧲 SNAP [ON]</button>
+            <button type="button" id="cad-flag-grid" class="cad-flag-pill cad-flag-btn on" title="Mostrar u ocultar cuadrícula métrica">▦ REJILLA [5m]</button>
+            <span id="cad-flag-scale" class="cad-flag-pill" title="Escala aproximada actual del visor 2D (96 DPI)">ESCALA 1:210</span>
+            <span id="cad-flag-norm" class="cad-flag-pill ok" title="Cumplimiento de gálibos y maniobra (Directiva 96/53/CE / RD 2822/1998)">✓ DIRECTIVA 96/53/CE</span>
           </div>
         </footer>
       </main>
@@ -983,7 +1074,7 @@ ${cssContent}
       <h2 style="margin:0;font-size:18px;color:var(--accent-cyan);font-weight:700;" data-i18n="dialog_methodology_title">Guía técnica, metodología cinemática y normativa</h2>
       <button type="button" id="btn-close-methodology" class="btn btn-sm btn-outline" aria-label="Cerrar modal">✕</button>
     </div>
-    <article style="line-height:1.6;font-size:13px;color:var(--text-secondary);">
+    <article id="methodology-article-es" style="line-height:1.6;font-size:13px;color:var(--text-secondary);">
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">1. Modelo cinemático de tractriz e integración Runge-Kutta 4 (RK4)</h3>
       <p>TurnSim modela el arrastre cinemático de conjuntos articulados mediante las ecuaciones diferenciales no holónomas de la curva tractriz generalizada. La orientación instantánea de la tractora y la geometría de la quinta rueda definen la trayectoria del kingpin, transmitiendo el arrastre al eje virtual del semirremolque mediante la formulación:</p>
       <p style="font-family:monospace;background:var(--bg-card);padding:8px 12px;border-radius:4px;border-left:3px solid var(--accent-cyan);">dθ_t / ds = -sin(θ_t - θ_tr) / L_t</p>
@@ -1013,6 +1104,37 @@ ${cssContent}
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Preguntas frecuentes técnicas (FAQ)</h3>
       <p><strong>¿Requiere conexión a un servidor para procesar planos DXF?</strong> No. El parser DXF, el motor de cálculo cinemático y los algoritmos de detección de colisiones se ejecutan íntegramente en el navegador web (100 % local en cliente), garantizando la total privacidad de planos técnicos e instalaciones industriales.</p>
       <p><strong>¿Qué formatos vectoriales permite exportar?</strong> Informes de auditoría técnica en PDF estructurado, planos vectoriales multicapa en CAD DXF con capas independientes para envolventes y cotas de barrido, e ilustraciones vectoriales SVG a escala métrica 1:1.</p>
+    </article>
+    <article id="methodology-article-en" style="display:none;line-height:1.6;font-size:13px;color:var(--text-secondary);">
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">1. Generalized Tractrix Kinematic Model &amp; Runge-Kutta 4 (RK4) Integration</h3>
+      <p>TurnSim models articulated vehicle tracking using the non-holonomic differential equations of the generalized tractrix curve. The tractor heading and fifth-wheel geometry define the kingpin path, transmitting drag to the semi-trailer virtual axle via:</p>
+      <p style="font-family:monospace;background:var(--bg-card);padding:8px 12px;border-radius:4px;border-left:3px solid var(--accent-cyan);">dθ_t / ds = -sin(θ_t - θ_tr) / L_t</p>
+      <p>Spatial integration along the path uses a 4th-order Runge-Kutta (RK4) scheme, ensuring convergence within 1 mm against continuous analytical solutions.</p>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">2. European Directive 96/53/EC &amp; Turning Circle Standards</h3>
+      <p>In accordance with EU Council Directive 96/53/EC and Spanish Road Vehicle Regulations (RD 2822/1998 Annex IX):</p>
+      <ul style="padding-left:20px;">
+        <li><strong>Statutory turning annulus:</strong> Articulated combinations up to 16.50 m must turn within a concentric annulus of outer radius R_ext = 12.50 m and minimum inner radius R_int = 5.30 m without encroachment.</li>
+        <li><strong>Maximum swept width:</strong> Total swept width during a 360° statutory turn must not exceed 7.20 m.</li>
+        <li><strong>Admissible articulation angle:</strong> Jackknifing risk is evaluated whenever the relative articulation angle γ approaches cab-trailer geometric interference limits.</li>
+      </ul>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">3. Swept Path Envelopes &amp; Safety Margin</h3>
+      <p>The physical swept envelope represents the horizontal projection of the area swept by both tractor and trailer bodies throughout the maneuver. TurnSim also computes a parametric lateral safety margin (0.30 m by default) for road access, loading docks, and tight curve design.</p>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">4. Technical Specification &amp; CAD DXF Layer Catalog</h3>
+      <p>The CAD importer parses DXF entities (R12 through R2018) and automatically classifies layers:</p>
+      <ul style="padding-left:20px;">
+        <li><strong>Trajectory axis:</strong> EJE_TRAZADO, TURNSIM_TRAYECTORIA, AXIS, PATH, CENTERLINE.</li>
+        <li><strong>Obstacles &amp; buildings:</strong> EDIFICIOS, MUROS, PILARES, COLUMNAS, VALLADO_PERIMETRAL, FENCE, OBSTACULOS.</li>
+        <li><strong>Curbs &amp; road edges:</strong> CALZADA, VIALES, BORDILLOS, KERB, CURB, ROAD_EDGES.</li>
+        <li><strong>Loading docks:</strong> MUELLES_CARGA, DOCK, PLATAFORMA.</li>
+        <li><strong>Restricted / pedestrian zones:</strong> PEATONAL, ISLETAS, RESTRICTED, ACERAS.</li>
+      </ul>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Technical FAQ</h3>
+      <p><strong>Does DXF processing require a backend server?</strong> No. The DXF parser, kinematic solver, and collision detector run 100% locally in your browser, keeping industrial and civil engineering drawings completely private.</p>
+      <p><strong>Which export formats are supported?</strong> Structured printable/PDF technical audit reports, Markdown reports, multi-layer CAD DXF drawings, and true 1:1 metric scale SVG diagrams.</p>
     </article>
   </dialog>
 

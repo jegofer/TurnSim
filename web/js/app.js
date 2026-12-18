@@ -22,6 +22,7 @@ import {
 import {
   generateSVGDiagram,
   generateDXFContent,
+  buildNormativeComplianceSummary,
   openStructuredTechnicalReport,
   exportGraphicViewSnapshot,
   downloadMarkdownTechnicalReport,
@@ -106,6 +107,7 @@ export class SweptPathApp {
     // Historial acotado a 30 estados para Deshacer / Rehacer (UX-07)
     this.history = new CommandHistory(30);
     this._autosaveTimer = null;
+    this.referenceComparison = null;
     this.isCurvesPanelOpen = false;
 
     // Estado activo
@@ -165,6 +167,9 @@ export class SweptPathApp {
       this._renderObstaclesListUI();
       this.history.pushState(this.getSnapshot());
       this._updateUndoRedoButtonsUI();
+    };
+    this.viewer2D.onStatusChange = () => {
+      this._updateCadStatusBar();
     };
 
     // Callbacks para trazado y edición de waypoints interactivos (UX-04)
@@ -263,7 +268,8 @@ export class SweptPathApp {
     const badge = document.getElementById("global-interference-badge");
     if (badge && computing) {
       badge.className = "status-banner-pill status-COMPUTING";
-      badge.textContent = "⏳ CALCULANDO TRAYECTORIA...";
+      badge.textContent = "⏳ CALCULANDO...";
+      badge.title = "Calculando trayectoria y envolventes de barrido...";
     }
   }
 
@@ -621,6 +627,10 @@ export class SweptPathApp {
     const isCurrentlyOpen = !panel.classList.contains("collapsed");
     const nextOpen = typeof force === "boolean" ? force : !isCurrentlyOpen;
     panel.classList.toggle("collapsed", !nextOpen);
+    const workspace = panel.closest(".workspace-main");
+    if (workspace) {
+      workspace.classList.toggle("curves-open", nextOpen);
+    }
     this.isCurvesPanelOpen = nextOpen;
     if (btn) {
       btn.classList.toggle("active", nextOpen);
@@ -629,6 +639,10 @@ export class SweptPathApp {
     if (nextOpen) {
       this._renderPKCurves();
     }
+    requestAnimationFrame(() => {
+      this.viewer2D?.resize?.();
+      this.viewer3D?.resize?.();
+    });
   }
 
   _renderPKCurves() {
@@ -655,12 +669,14 @@ export class SweptPathApp {
       legendArticEl.style.display = hasTrailer ? "flex" : "none";
     }
 
-    const W = 1000;
-    const H = 120;
-    const padL = 50;
-    const padR = 25;
-    const padT = 15;
-    const padB = 25;
+    const rect = container.getBoundingClientRect();
+    const W = Math.max(360, Math.round(rect.width || 1000));
+    const H = Math.max(100, Math.round(rect.height || 120));
+    const padL = 48;
+    const padR = 24;
+    const padT = 16;
+    const padB = 30;
+    this._pkChartDims = { W, H, padL, padR, padT, padB };
 
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -679,24 +695,25 @@ export class SweptPathApp {
     gridSvg += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#475569" stroke-width="1.2" />`;
     gridSvg += `<line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#475569" stroke-width="1.2" />`;
 
-    // Rótulos de ejes en español técnico
-    gridSvg += `<text x="${padL}" y="${padT - 4}" fill="#38bdf8" font-size="9" text-anchor="start" font-weight="600">Ángulo (°)</text>`;
-    gridSvg += `<text x="${padL + plotW}" y="${padT + plotH + 18}" fill="#94a3b8" font-size="9" text-anchor="end">PK / Distancia s (m)</text>`;
+    const isEnAxis = this.i18n?.currentLang === "en";
+    gridSvg += `<text x="${padL}" y="${padT - 5}" fill="#38bdf8" font-size="9.5" text-anchor="start" font-weight="600">${isEnAxis ? "Angle (°)" : "Ángulo (°)"}</text>`;
+    gridSvg += `<text x="${padL + plotW}" y="${padT + plotH + 25}" fill="#94a3b8" font-size="9.5" text-anchor="end">${isEnAxis ? "PK / Distance s (m)" : "PK / Distancia s (m)"}</text>`;
 
     const yTicks = [-maxAngle, -maxAngle / 2, 0, maxAngle / 2, maxAngle];
     for (const yt of yTicks) {
       const y = scaleY(yt);
-      gridSvg += `<text x="${padL - 6}" y="${y + 3.5}" fill="#94a3b8" font-size="9" text-anchor="end" font-family="monospace">${yt.toFixed(0)}°</text>`;
+      gridSvg += `<text x="${padL - 6}" y="${y + 3.5}" fill="#94a3b8" font-size="9.5" text-anchor="end" font-family="monospace">${yt.toFixed(0)}°</text>`;
       if (yt !== 0) {
         gridSvg += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="#1e293b" stroke-width="1" />`;
       }
     }
 
-    const xStep = totalDist > 40 ? 10 : 5;
+    const niceSteps = [5, 10, 20, 25, 50, 100, 200, 500];
+    const xStep = niceSteps.find((st) => (st / totalDist) * plotW >= 55) || 500;
     for (let d = 0; d <= totalDist; d += xStep) {
       const x = scaleX(d);
       gridSvg += `<line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${padT + plotH + 4}" stroke="#475569" stroke-width="1" />`;
-      gridSvg += `<text x="${x}" y="${padT + plotH + 15}" fill="#94a3b8" font-size="9" text-anchor="middle" font-family="monospace">${d} m</text>`;
+      gridSvg += `<text x="${x}" y="${padT + plotH + 13}" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">${d} m</text>`;
     }
 
     let steerPath = "";
@@ -724,14 +741,67 @@ export class SweptPathApp {
       ${hasTrailer ? `<circle id="pk-cursor-circle-artic" cx="${curX}" cy="${scaleY(curState.articulationAngleDeg).toFixed(1)}" r="3.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2" />` : ""}
     `;
 
+    // Marcas de alertas de interferencia / margen sobre la curva PK
+    const isEn = this.i18n?.currentLang === "en";
+    const reports = this.interferenceReport?.obstacleReports || [];
+    const activeIncidents = reports.filter(
+      (r) =>
+        (r.status === "COLLISION" || r.status === "RESTRICTED_INVASION" || r.status === "MARGIN_VIOLATION") &&
+        Number.isFinite(r.stepIndex)
+    );
+    const legendAlertsEl = document.getElementById("pk-legend-alerts-item");
+    if (legendAlertsEl) {
+      legendAlertsEl.style.display = activeIncidents.length > 0 ? "flex" : "none";
+    }
+
+    let alertsSvg = "";
+    for (const r of activeIncidents) {
+      const clampedStep = Math.min(states.length - 1, Math.max(0, r.stepIndex));
+      const incDist = Number.isFinite(r.distAlongPathM) ? r.distAlongPathM : getStateDist(states[clampedStep]);
+      const ax = scaleX(incDist);
+      const isCol = r.status === "COLLISION" || r.status === "RESTRICTED_INVASION";
+      const color = isCol ? "#ef4444" : "#f59e0b";
+      const bandFill = isCol ? "rgba(239,68,68,0.18)" : "rgba(245,158,11,0.18)";
+      const obsObj = this.obstacles?.find((o) => o.id === r.obstacleId);
+      const obsName = r.obstacleName || obsObj?.name || `#${r.obstacleId}`;
+      const statusText = isCol ? (isEn ? "Collision" : "Colisión") : (isEn ? "Margin" : "Margen");
+      const tip = `${statusText}: ${obsName} (PK ${incDist.toFixed(2)} m)`;
+      alertsSvg += `
+        <g class="pk-alert-marker" data-step="${clampedStep}" data-obs-id="${escapeHTML(String(r.obstacleId))}">
+          <title>${escapeHTML(tip)}</title>
+          <rect x="${(ax - 5).toFixed(1)}" y="${padT}" width="10" height="${plotH}" fill="${bandFill}" />
+          <line x1="${ax.toFixed(1)}" y1="${padT}" x2="${ax.toFixed(1)}" y2="${padT + plotH}" stroke="${color}" stroke-width="1.5" />
+          <polygon points="${(ax - 4.5).toFixed(1)},${padT - 1} ${(ax + 4.5).toFixed(1)},${padT - 1} ${ax.toFixed(1)},${padT + 6}" fill="${color}" />
+        </g>
+      `;
+    }
+
     container.innerHTML = `
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
         ${gridSvg}
+        ${alertsSvg}
         <path d="${steerPath}" fill="none" stroke="#38bdf8" stroke-width="2" />
         ${hasTrailer ? `<path d="${articPath}" fill="none" stroke="#f59e0b" stroke-width="1.8" />` : ""}
         ${curIndicator}
       </svg>
     `;
+
+    container.querySelectorAll(".pk-alert-marker").forEach((marker) => {
+      marker.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const stepIdx = parseInt(marker.dataset.step, 10);
+        const obsId = marker.dataset.obsId;
+        const rep = activeIncidents.find((item) => String(item.obstacleId) === obsId);
+        const isCol = rep && (rep.status === "COLLISION" || rep.status === "RESTRICTED_INVASION");
+        if (Number.isFinite(stepIdx)) {
+          this.jumpToFrame(stepIdx, rep?.pointOnVehicle || rep?.pointOnObstacle || null, {
+            zoomToPoint: true,
+            flash: true,
+            flashColor: isCol ? "#ef4444" : "#f59e0b"
+          });
+        }
+      });
+    });
 
     container.onclick = (e) => {
       const rect = container.getBoundingClientRect();
@@ -766,12 +836,14 @@ export class SweptPathApp {
     const sDist = getStateDist(st);
     const hasTrailer = Boolean(this.vehicle && this.vehicle.hasTrailer);
 
-    const W = 1000;
-    const H = 120;
-    const padL = 50;
-    const padR = 25;
-    const padT = 15;
-    const padB = 25;
+    const { W, H, padL, padR, padT, padB } = this._pkChartDims || {
+      W: 1000,
+      H: 120,
+      padL: 48,
+      padR: 24,
+      padT: 16,
+      padB: 30
+    };
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -1323,31 +1395,42 @@ export class SweptPathApp {
 
     // Inputs numéricos de personalización geométrica (Sección B)
     const vehicleInputBindings = [
-      ["inp-tr-wb", ["tractor", "wheelbase"]],
-      ["inp-tr-fo", ["tractor", "frontOverhang"]],
-      ["inp-tr-ro", ["tractor", "rearOverhang"]],
-      ["inp-tr-w", ["tractor", "width"]],
-      ["inp-tr-track", ["tractor", "trackWidth"]],
-      ["inp-tr-hitch", ["tractor", "hitchOffset"]],
-      ["inp-tr-steer", ["tractor", "maxSteerAngleDeg"]],
-      ["inp-tl-wb", ["trailer", "wheelbase"]],
-      ["inp-tl-fo", ["trailer", "frontOverhang"]],
-      ["inp-tl-ro", ["trailer", "rearOverhang"]],
-      ["inp-tl-w", ["trailer", "width"]],
-      ["inp-tl-spacing", ["trailer", "axleSpacing"]],
-      ["inp-lim-artic", ["limits", "maxArticulationAngleDeg"]]
+      ["inp-tr-wb", ["tractor", "wheelbase"], "Batalla"],
+      ["inp-tr-fo", ["tractor", "frontOverhang"], "Vol. del. tractora"],
+      ["inp-tr-ro", ["tractor", "rearOverhang"], "Vol. tras. tractora"],
+      ["inp-tr-w", ["tractor", "width"], "Anchura tractora"],
+      ["inp-tr-track", ["tractor", "trackWidth"], "Vía ejes"],
+      ["inp-tr-hitch", ["tractor", "hitchOffset"], "Avance 5.ª rueda"],
+      ["inp-tr-steer", ["tractor", "maxSteerAngleDeg"], "Ángulo máx. dirección"],
+      ["inp-tl-wb", ["trailer", "wheelbase"], "Kingpin a trídem"],
+      ["inp-tl-fo", ["trailer", "frontOverhang"], "Vol. del. semirremolque"],
+      ["inp-tl-ro", ["trailer", "rearOverhang"], "Vol. tras. semirremolque"],
+      ["inp-tl-w", ["trailer", "width"], "Anchura semirremolque"],
+      ["inp-tl-spacing", ["trailer", "axleSpacing"], "Separación ejes"],
+      ["inp-lim-artic", ["limits", "maxArticulationAngleDeg"], "Límite tijera"]
     ];
+
+    this._vehicleInputBindings = vehicleInputBindings;
 
     for (const [elId, path] of vehicleInputBindings) {
       const el = document.getElementById(elId);
       if (!el) continue;
       el.addEventListener("input", () => {
+        const inlineErrors = this._validateVehicleInputsUI();
         const val = parseFloat(el.value);
-        if (!Number.isFinite(val)) return;
+        const minAttr = el.min !== "" ? parseFloat(el.min) : -Infinity;
+        const maxAttr = el.max !== "" ? parseFloat(el.max) : Infinity;
+        if (!Number.isFinite(val) || val < minAttr || val > maxAttr) {
+          this._renderInlineVehicleErrors(inlineErrors);
+          return;
+        }
         this.vehicle[path[0]][path[1]] = val;
         this.isCustomModified = true;
         this.scheduleRecompute(120, false);
       });
+      el.addEventListener("focus", () => this._highlightVehicleDiagramDim(elId));
+      el.addEventListener("mouseenter", () => this._highlightVehicleDiagramDim(elId));
+      el.addEventListener("blur", () => this._highlightVehicleDiagramDim(null));
     }
 
     // 3. Selector de escenarios preconfigurados (Sección C)
@@ -1648,6 +1731,8 @@ export class SweptPathApp {
     if (btnLang) {
       btnLang.addEventListener("click", () => {
         this.i18n.toggleLanguage();
+        this._syncMethodologyLanguageUI();
+        this._syncShortcutsLanguageUI();
         this._updateStageTitlesUI();
         this._updateVehicleSummaryAndValidationUI();
         this._updateTopTelemetryBar();
@@ -1659,6 +1744,9 @@ export class SweptPathApp {
       });
     }
     this.i18n.updateDOM();
+    this._syncMethodologyLanguageUI();
+    this._syncShortcutsLanguageUI();
+    this._setupShortcutsPopover();
 
     // Panel de curvas PK (UX-09)
     const btnCurves = document.getElementById("btn-toggle-curves");
@@ -1669,6 +1757,11 @@ export class SweptPathApp {
     if (btnCloseCurves) {
       btnCloseCurves.addEventListener("click", () => this.toggleCurvesPanel(false));
     }
+    window.addEventListener("resize", () => {
+      if (this.isCurvesPanelOpen) {
+        requestAnimationFrame(() => this._renderPKCurves());
+      }
+    });
 
     // Herramienta de medición interactiva de distancias en planta 2D
     const btnMeasure = document.getElementById("btn-measure-tool");
@@ -1684,6 +1777,51 @@ export class SweptPathApp {
     if (btnClearMeasure) {
       btnClearMeasure.addEventListener("click", () => {
         this.viewer2D.clearMeasurement();
+      });
+    }
+
+    const btnCadSnap = document.getElementById("cad-flag-snap");
+    if (btnCadSnap) {
+      btnCadSnap.addEventListener("click", () => {
+        if (!this.viewer2D) return;
+        this.viewer2D.snapEnabled = !this.viewer2D.snapEnabled;
+        if (!this.viewer2D.snapEnabled) {
+          this.viewer2D.activeSnap = null;
+        }
+        this.viewer2D.render();
+      });
+    }
+
+    const btnCadGrid = document.getElementById("cad-flag-grid");
+    if (btnCadGrid) {
+      btnCadGrid.addEventListener("click", () => {
+        if (!this.viewer2D) return;
+        const nextGrid = !this.viewer2D.layers.grid;
+        this.viewer2D.layers.grid = nextGrid;
+        this.viewer2D.render();
+        if (this.viewer3D?.layers && "grid" in this.viewer3D.layers) {
+          this.viewer3D.layers.grid = nextGrid;
+          this.viewer3D.updateLayerVisibility?.();
+        }
+        const chkGrid = document.getElementById("chk-layer-grid");
+        if (chkGrid) chkGrid.checked = nextGrid;
+        this._updateCadStatusBar();
+      });
+    }
+
+    // Comparación visual A/B de envolventes (EV-1)
+    const btnAbSave = document.getElementById("btn-ab-save-ref");
+    const btnAbClear = document.getElementById("btn-ab-clear-ref");
+    const chkAbVis = document.getElementById("chk-ab-visible");
+    if (btnAbSave) {
+      btnAbSave.addEventListener("click", () => this.saveReferenceComparison());
+    }
+    if (btnAbClear) {
+      btnAbClear.addEventListener("click", () => this.clearReferenceComparison());
+    }
+    if (chkAbVis) {
+      chkAbVis.addEventListener("change", () => {
+        this.viewer2D?.setComparisonVisible(chkAbVis.checked);
       });
     }
 
@@ -1898,6 +2036,46 @@ export class SweptPathApp {
       });
     }
 
+    // EV-2: Presets rápidos de capas por objetivo
+    const layerPresets = {
+      envelope: {
+        envelope: true, margin: true, wheelTraces: false, refTraces: false,
+        ghosts: false, obstacles: true, referenceAxes: true, cadBackground: true,
+        dimensions: false, axlesAndPoints: false, grid: true
+      },
+      audit: {
+        envelope: true, margin: true, wheelTraces: true, refTraces: true,
+        ghosts: true, obstacles: true, referenceAxes: true, cadBackground: true,
+        dimensions: true, axlesAndPoints: true, grid: true
+      },
+      clean: {
+        envelope: true, margin: false, wheelTraces: false, refTraces: false,
+        ghosts: false, obstacles: true, referenceAxes: false, cadBackground: true,
+        dimensions: false, axlesAndPoints: false, grid: true
+      }
+    };
+    document.querySelectorAll(".btn-layer-preset").forEach((presetBtn) => {
+      presetBtn.addEventListener("click", () => {
+        const key = presetBtn.dataset.preset;
+        const cfg = layerPresets[key];
+        if (!cfg) return;
+        document.querySelectorAll(".btn-layer-preset").forEach((b) => b.classList.toggle("active", b === presetBtn));
+        for (const [chkId, layerName] of layerCheckBindings) {
+          if (!(layerName in cfg)) continue;
+          const visible = Boolean(cfg[layerName]);
+          const chk = document.getElementById(chkId);
+          if (chk) chk.checked = visible;
+          this.viewer2D.layers[layerName] = visible;
+          if (layerName in this.viewer3D.layers) {
+            this.viewer3D.layers[layerName] = visible;
+          }
+        }
+        this.viewer3D.updateLayerVisibility();
+        this.viewer2D.render();
+        this._updateCadStatusBar();
+      });
+    });
+
     this._updateCadBackgroundLayerUI();
 
     // Configuración y gestión de capa PNOA (IGN)
@@ -1973,6 +2151,23 @@ export class SweptPathApp {
         document.getElementById("inp-project-name").value.trim() ||
         (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
       const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
+      const includeCurves = document.getElementById("chk-rep-include-curves")?.checked ?? true;
+      const includeOrthophoto = document.getElementById("chk-rep-include-orthophoto")?.checked ?? true;
+      const includeNormative = document.getElementById("chk-rep-include-normative")?.checked ?? true;
+      const hasBasemap = Boolean(this.viewer2D?.layers?.pnoa || this.viewer2D?.layers?.xyz);
+      let orthophotoDataUrl = "";
+      let orthophotoCorsBlocked = false;
+      if (includeOrthophoto && hasBasemap) {
+        try {
+          const canvas2d = document.getElementById("canvas-2d");
+          if (canvas2d) {
+            orthophotoDataUrl = canvas2d.toDataURL("image/png");
+          }
+        } catch (_err) {
+          orthophotoCorsBlocked = true;
+        }
+      }
+
       openStructuredTechnicalReport({
         projectName,
         scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
@@ -1985,6 +2180,13 @@ export class SweptPathApp {
         cadBackgroundEntities: this.cadBackgroundEntities,
         referenceAxes: this.referenceAxes,
         diligence: this._getDiligenceData(),
+        reportOptions: {
+          includeCurves,
+          includeOrthophoto,
+          includeNormative,
+          orthophotoDataUrl,
+          orthophotoCorsBlocked
+        },
         lang
       });
     });
@@ -1998,16 +2200,28 @@ export class SweptPathApp {
         this.viewer3D.renderer.render(this.viewer3D.scene, this.viewer3D.camera);
         canvasEl = this.viewer3D.renderer.domElement;
         label = lang === "en" ? "3D Perspective (Three.js)" : "Perspectiva 3D (Three.js)";
+      } else if (this.viewMode === "split") {
+        this.showToast(
+          lang === "en"
+            ? "Exporting 2D plan view (switch to 3D View to capture the 3D perspective)."
+            : "Exportando la vista Planta 2D (cambie a Visor 3D para capturar la perspectiva 3D).",
+          "info",
+          3500
+        );
       }
-      exportGraphicViewSnapshot({
-        canvasElement: canvasEl,
-        viewModeLabel: label,
-        vehicle: this.vehicle,
-        scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
-        simResult: this.simResult,
-        interferenceReport: this.interferenceReport,
-        lang
-      });
+      try {
+        exportGraphicViewSnapshot({
+          canvasElement: canvasEl,
+          viewModeLabel: label,
+          vehicle: this.vehicle,
+          scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
+          simResult: this.simResult,
+          interferenceReport: this.interferenceReport,
+          lang
+        });
+      } catch (err) {
+        this.showToast(err?.message || (lang === "en" ? "Error exporting graphic snapshot." : "Error al exportar la captura gráfica."), "danger", 5000);
+      }
     });
 
     const btnExportReportMd = document.getElementById("btn-export-report-md");
@@ -2018,6 +2232,7 @@ export class SweptPathApp {
           document.getElementById("inp-project-name").value.trim() ||
           (lang === "en" ? "Road safety study: swept path simulation" : "Estudio de seguridad vial: simulación de barrido");
         const scenarioObj = PRESET_SCENARIOS[this.selectedScenarioId];
+        const includeNormative = document.getElementById("chk-rep-include-normative")?.checked ?? true;
         downloadMarkdownTechnicalReport({
           projectName,
           scenarioName: scenarioObj ? scenarioObj.name : (lang === "en" ? "Custom maneuver" : "Maniobra personalizada"),
@@ -2027,6 +2242,7 @@ export class SweptPathApp {
           interferenceReport: this.interferenceReport,
           obstacles: this.obstacles,
           diligence: this._getDiligenceData(),
+          reportOptions: { includeNormative },
           lang
         });
       });
@@ -2101,20 +2317,8 @@ export class SweptPathApp {
     const activateStage = (stageNum) => {
       this.currentStage = stageNum;
 
-      // Actualizar píldoras del stepper
-      document.querySelectorAll(".stepper-pill").forEach((pill) => {
-        const s = parseInt(pill.dataset.stage, 10);
-        pill.classList.toggle("active", s === stageNum);
-        if (s < stageNum) {
-          pill.classList.add("completed");
-          const dot = pill.querySelector(".step-dot");
-          if (dot) dot.textContent = "✓";
-        } else {
-          pill.classList.remove("completed");
-          const dot = pill.querySelector(".step-dot");
-          if (dot) dot.textContent = String(s);
-        }
-      });
+      // Actualizar píldoras del stepper (B1: progreso real)
+      this._updateStepperProgressUI();
 
       // Actualizar botones de la barra de actividades
       document.querySelectorAll(".act-btn[data-stage]").forEach((btn) => {
@@ -2386,6 +2590,45 @@ export class SweptPathApp {
       msgs.push(`<div class="validation-box validation-warn">⚠️ ${warn}</div>`);
     }
     valBox.innerHTML = msgs.join("");
+
+    const inlineErrors = this._validateVehicleInputsUI();
+    this._renderInlineVehicleErrors(inlineErrors.length > 0 ? inlineErrors : validation.errors, validation.warnings);
+  }
+
+  _validateVehicleInputsUI() {
+    const inlineErrors = [];
+    const bindings = this._vehicleInputBindings || [];
+    for (const [elId, , label] of bindings) {
+      const el = document.getElementById(elId);
+      if (!el || el.disabled) continue;
+      const val = parseFloat(el.value);
+      const minAttr = el.min !== "" ? parseFloat(el.min) : -Infinity;
+      const maxAttr = el.max !== "" ? parseFloat(el.max) : Infinity;
+      const valid = Number.isFinite(val) && val >= minAttr && val <= maxAttr;
+      el.classList.toggle("is-invalid", !valid);
+      el.setAttribute("aria-invalid", !valid ? "true" : "false");
+      if (!valid) {
+        const rangeStr = `${minAttr}–${maxAttr}`;
+        el.title = `${label}: valor fuera de rango (${rangeStr})`;
+        inlineErrors.push(`${label} (${el.value || "vacío"}): debe estar entre ${minAttr} y ${maxAttr}.`);
+      } else {
+        el.removeAttribute("title");
+      }
+    }
+    return inlineErrors;
+  }
+
+  _renderInlineVehicleErrors(errors = [], warnings = []) {
+    const inlineBox = document.getElementById("vehicle-inline-validation");
+    if (!inlineBox) return;
+    const msgs = [];
+    for (const err of errors) {
+      msgs.push(`<div class="validation-box validation-error">⛔ ${err}</div>`);
+    }
+    for (const warn of warnings) {
+      msgs.push(`<div class="validation-box validation-warn">⚠️ ${warn}</div>`);
+    }
+    inlineBox.innerHTML = msgs.join("");
   }
 
   _populateManeuverInputs() {
@@ -2464,12 +2707,13 @@ export class SweptPathApp {
       body.className = "form-row-3";
 
       // Selector de sentido (Avance / Marcha atrás)
+      const isEnSeg = this.i18n?.currentLang === "en";
       const dirWrap = document.createElement("div");
       dirWrap.innerHTML = `
-        <label class="form-label">Sentido</label>
+        <label class="form-label">${isEnSeg ? "Direction" : "Sentido"}</label>
         <select class="seg-dir">
-          <option value="1" ${seg.direction !== -1 ? "selected" : ""}>Avance</option>
-          <option value="-1" ${seg.direction === -1 ? "selected" : ""}>Atrás (R)</option>
+          <option value="1" ${seg.direction !== -1 ? "selected" : ""}>${isEnSeg ? "Forward" : "Avance"}</option>
+          <option value="-1" ${seg.direction === -1 ? "selected" : ""}>${isEnSeg ? "Reverse (R)" : "Atrás (R)"}</option>
         </select>
       `;
       dirWrap.querySelector(".seg-dir").addEventListener("change", (e) => {
@@ -2482,7 +2726,7 @@ export class SweptPathApp {
         const lenWrap = document.createElement("div");
         lenWrap.style.gridColumn = "span 2";
         lenWrap.innerHTML = `
-          <label class="form-label">Longitud L (m)</label>
+          <label class="form-label">${isEnSeg ? "Length L (m)" : "Longitud L (m)"}</label>
           <input type="number" step="0.5" min="0.5" max="200" value="${seg.length}" />
         `;
         lenWrap.querySelector("input").addEventListener("input", (e) => {
@@ -2498,7 +2742,7 @@ export class SweptPathApp {
         splineInfoWrap.style.gridColumn = "span 2";
         const rMinStr = Number.isFinite(seg.minRadius) ? `${seg.minRadius.toFixed(2)} m` : "—";
         splineInfoWrap.innerHTML = `
-          <label class="form-label">Curvatura y longitud</label>
+          <label class="form-label">${isEnSeg ? "Curvature & length" : "Curvatura y longitud"}</label>
           <div style="font-size:11px;color:#94a3b8;padding-top:6px;line-height:1.4;">
             L = <b>${(seg.totalLength || 0).toFixed(2)} m</b> · R<sub>mín</sub> = <b style="color:#38bdf8;">${rMinStr}</b>
           </div>
@@ -2510,12 +2754,12 @@ export class SweptPathApp {
         const isFront = (seg.steeringReferencePoint || globalRef) === "front_axle";
         const Lwb = this.vehicle?.tractor?.wheelbase || 3.8;
         const eqInfo = isFront && seg.radius > Lwb
-          ? ` (Eje motriz calculado: ${Math.sqrt(seg.radius * seg.radius - Lwb * Lwb).toFixed(2)} m)`
+          ? ` (${isEnSeg ? "Computed drive axle" : "Eje motriz calculado"}: ${Math.sqrt(seg.radius * seg.radius - Lwb * Lwb).toFixed(2)} m)`
           : "";
 
         radWrap.innerHTML = `
-          <label class="form-label" title="${isFront ? 'Radio referido al centro del eje director delantero (Norma 3.1-IC / Guía Nudos)' : 'Radio referido al centro del eje motriz trasero'}">Radio R (m)${isFront ? ' [Directriz]' : ''}</label>
-          <input type="number" step="0.25" min="2.0" max="200" value="${seg.radius}" title="${isFront ? `Radio eje director = ${seg.radius} m${eqInfo}` : `Radio eje motriz = ${seg.radius} m`}" />
+          <label class="form-label" title="${isFront ? (isEnSeg ? 'Radius at front steer axle center' : 'Radio referido al centro del eje director delantero (Norma 3.1-IC / Guía Nudos)') : (isEnSeg ? 'Radius at rear drive axle center' : 'Radio referido al centro del eje motriz trasero')}">${isEnSeg ? "Radius R (m)" : "Radio R (m)"}${isFront ? (isEnSeg ? " [Steer]" : " [Directriz]") : ""}</label>
+          <input type="number" step="0.25" min="2.0" max="200" value="${seg.radius}" title="${isFront ? `${isEnSeg ? 'Steer axle radius' : 'Radio eje director'} = ${seg.radius} m${eqInfo}` : `${isEnSeg ? 'Drive axle radius' : 'Radio eje motriz'} = ${seg.radius} m`}" />
         `;
         radWrap.querySelector("input").addEventListener("input", (e) => {
           const val = parseFloat(e.target.value);
@@ -2527,7 +2771,7 @@ export class SweptPathApp {
 
         const angWrap = document.createElement("div");
         angWrap.innerHTML = `
-          <label class="form-label">Ángulo (° +Izq/-Der)</label>
+          <label class="form-label">${isEnSeg ? "Angle (° +L/-R)" : "Ángulo (° +Izq/-Der)"}</label>
           <input type="number" step="5" min="-360" max="360" value="${seg.angle}" />
         `;
         angWrap.querySelector("input").addEventListener("input", (e) => {
@@ -3057,6 +3301,11 @@ export class SweptPathApp {
       }
       this._updateTimelineInterferenceTrack();
       this._updateTimelineLiveAlert(0);
+      this._updateCadStatusBar();
+      this._renderAnalysisSummaryCard();
+      this._updateExportButtonsState();
+      this._updateStepperProgressUI();
+      this._updateABComparisonUI();
       return;
     }
 
@@ -3080,12 +3329,12 @@ export class SweptPathApp {
     if (btnJump) {
       const isEn = this.i18n.currentLang === "en";
       if (rep && rep.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined) {
-        btnJump.textContent = `${this.i18n.t("obs_jump_pk", "📍 Ir al PK")} (${rep.criticalInteraction.distAlongPathM.toFixed(1)} m)`;
+        btnJump.textContent = `${this.i18n.t("obs_jump_pk", "📍 PK")} (${rep.criticalInteraction.distAlongPathM.toFixed(1)} m)`;
         btnJump.title = isEn
           ? `Jump simulation to closest approach point (PK ${rep.criticalInteraction.distAlongPathM.toFixed(2)} m · ${rep.criticalInteraction.name})`
           : `Situar simulación en el punto de máxima proximidad (PK ${rep.criticalInteraction.distAlongPathM.toFixed(2)} m · ${rep.criticalInteraction.name})`;
       } else {
-        btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 Ir al PK crítico");
+        btnJump.textContent = this.i18n.t("nav_jump_critical", "📍 PK crítico");
         btnJump.title = isEn
           ? "Jump simulation to the closest approach point or critical obstacle"
           : "Situar la simulación en el punto de máxima proximidad u obstáculo crítico";
@@ -3095,9 +3344,10 @@ export class SweptPathApp {
     if (statusBadge && rep) {
       statusBadge.className = `status-banner-pill status-${rep.globalStatus}`;
       statusBadge.textContent = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
+      const detailLabel = rep.globalStatusLabel || statusBadge.textContent;
       if (rep.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined && rep.globalStatus !== "CLEAR") {
         statusBadge.style.cursor = "pointer";
-        statusBadge.title = `Haga clic para saltar al punto crítico en PK ${rep.criticalInteraction.distAlongPathM?.toFixed(2) ?? 0} m`;
+        statusBadge.title = `${detailLabel} · Clic para saltar al PK ${rep.criticalInteraction.distAlongPathM?.toFixed(2) ?? 0} m`;
         statusBadge.onclick = () => {
           const crit = rep.criticalInteraction;
           const flashColor = rep.globalStatus === "COLLISION" || rep.globalStatus === "RESTRICTED_INVASION"
@@ -3113,7 +3363,7 @@ export class SweptPathApp {
         };
       } else {
         statusBadge.style.cursor = "default";
-        statusBadge.title = "";
+        statusBadge.title = detailLabel;
         statusBadge.onclick = null;
       }
     } else if (statusBadge && !rep) {
@@ -3127,6 +3377,518 @@ export class SweptPathApp {
 
     this._updateTimelineInterferenceTrack();
     this._updateTimelineLiveAlert(Math.floor(this.currentFrameFloat || 0));
+    this._updateCadStatusBar();
+    this._renderAnalysisSummaryCard();
+    this._updateExportButtonsState();
+    this._updateStepperProgressUI();
+    this._updateABComparisonUI();
+  }
+
+  saveReferenceComparison() {
+    const isEn = this.i18n?.currentLang === "en";
+    if (!this.simResult || !this.simResult.summary) {
+      this.showToast(
+        isEn ? "Run a simulation first to pin a reference." : "Ejecute una simulación primero para fijar una referencia.",
+        "warning"
+      );
+      return;
+    }
+    const islands = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+      ? this.simResult.envelopePolygons
+      : (this.simResult.envelope && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+    this.referenceComparison = {
+      label: this.vehicle?.name || (isEn ? "Reference (A)" : "Referencia (A)"),
+      maxSweptWidthM: this.simResult.summary.maxSweptWidthM ?? 0,
+      totalDistanceM: this.simResult.summary.totalDistanceM ?? 0,
+      envelopePolygons: JSON.parse(JSON.stringify(islands)),
+      envelopeHoles: JSON.parse(JSON.stringify(this.simResult.envelopeHoles || []))
+    };
+    const chkAbVis = document.getElementById("chk-ab-visible");
+    if (chkAbVis) chkAbVis.checked = true;
+    this.viewer2D?.setComparisonVisible(true);
+    this.viewer2D?.setComparisonEnvelope(this.referenceComparison);
+    this._updateABComparisonUI();
+    this.showToast(
+      isEn ? "Reference envelope (A) pinned in dashed violet." : "Envolvente de referencia (A) fijada en trazo discontinuo violeta.",
+      "success",
+      2800
+    );
+  }
+
+  clearReferenceComparison() {
+    this.referenceComparison = null;
+    this.viewer2D?.setComparisonEnvelope(null);
+    this._updateABComparisonUI();
+  }
+
+  _updateABComparisonUI() {
+    const statusEl = document.getElementById("ab-comparison-status");
+    const btnSave = document.getElementById("btn-ab-save-ref");
+    const btnClear = document.getElementById("btn-ab-clear-ref");
+    const isEn = this.i18n?.currentLang === "en";
+
+    if (btnSave) {
+      btnSave.disabled = !(this.simResult && this.simResult.summary);
+    }
+    if (btnClear) {
+      btnClear.disabled = !this.referenceComparison;
+    }
+    if (!statusEl) return;
+
+    if (!this.referenceComparison) {
+      statusEl.innerHTML = isEn
+        ? "No reference pinned. Pin a simulation (A), then change vehicle or maneuver to compare (B)."
+        : "Sin referencia fijada. Fije una simulación (A) y modifique el vehículo o maniobra para comparar (B).";
+      return;
+    }
+
+    const refW = this.referenceComparison.maxSweptWidthM;
+    const curW = this.simResult?.summary?.maxSweptWidthM;
+    if (Number.isFinite(curW)) {
+      const deltaW = curW - refW;
+      const sign = deltaW > 0 ? "+" : "";
+      const deltaColor = deltaW < -0.01 ? "var(--status-ok)" : deltaW > 0.01 ? "var(--status-danger)" : "var(--text-secondary)";
+      statusEl.innerHTML = `
+        <div style="background:var(--bg-input);border:1px solid var(--border-color);border-radius:5px;padding:6px 8px;line-height:1.45;">
+          <div><strong>A:</strong> ${escapeHTML(this.referenceComparison.label)}</div>
+          <div>${isEn ? "Swept A" : "Barrido A"}: <b>${refW.toFixed(2)} m</b> · ${isEn ? "Swept B" : "Barrido B"}: <b>${curW.toFixed(2)} m</b></div>
+          <div>${isEn ? "Delta" : "Diferencia"}: <strong style="color:${deltaColor};">${sign}${deltaW.toFixed(2)} m</strong></div>
+        </div>`;
+    } else {
+      statusEl.innerHTML = `<div><strong>A:</strong> ${escapeHTML(this.referenceComparison.label)} (${refW.toFixed(2)} m)</div>`;
+    }
+  }
+
+  _updateStepperProgressUI() {
+    const hasScenario = Boolean(
+      this.selectedScenarioId ||
+      (this.cadBackgroundEntities && this.cadBackgroundEntities.length > 0) ||
+      (this.obstacles && this.obstacles.length > 0) ||
+      this.viewer2D?.pnoaConfig?.enabled ||
+      this.viewer2D?.xyzConfig?.enabled
+    );
+    const hasValidVehicle = Boolean(this.vehicle && validateVehicleParams(this.vehicle).valid);
+    const hasManeuver = Boolean(this.maneuver?.segments && this.maneuver.segments.length > 0);
+    const hasSimulation = Boolean(this.simResult?.states && this.simResult.states.length > 1);
+    const hasAnalysis = Boolean(hasSimulation && this.interferenceReport);
+
+    const completionMap = {
+      1: hasScenario,
+      2: hasValidVehicle,
+      3: hasManeuver,
+      4: hasSimulation,
+      5: hasAnalysis,
+      6: false
+    };
+
+    document.querySelectorAll(".stepper-pill").forEach((pill) => {
+      const s = parseInt(pill.dataset.stage, 10);
+      const isActive = s === this.currentStage;
+      const isDone = Boolean(completionMap[s]);
+      pill.classList.toggle("active", isActive);
+      pill.classList.toggle("completed", isDone);
+      if (isActive) {
+        pill.setAttribute("aria-current", "step");
+      } else {
+        pill.removeAttribute("aria-current");
+      }
+      const dot = pill.querySelector(".step-dot");
+      if (dot) {
+        dot.textContent = isDone && !isActive ? "✓" : String(s);
+      }
+    });
+  }
+
+  _updateExportButtonsState() {
+    const hasSim = Boolean(this.simResult && this.simResult.states && this.simResult.states.length > 0);
+    const isEn = this.i18n?.currentLang === "en";
+    const disabledHint = isEn
+      ? "Run or trace a maneuver first to enable export"
+      : "Defina o simule una maniobra primero para habilitar la exportación";
+    const exportIds = [
+      "btn-export-report-pdf",
+      "btn-export-snapshot",
+      "btn-export-report-md",
+      "btn-export-dxf",
+      "btn-export-svg"
+    ];
+    for (const id of exportIds) {
+      const btn = document.getElementById(id);
+      if (!btn) continue;
+      btn.disabled = !hasSim;
+      if (!hasSim) {
+        btn.title = disabledHint;
+      } else {
+        btn.removeAttribute("title");
+      }
+    }
+  }
+
+  _renderAnalysisSummaryCard() {
+    const card = document.getElementById("analysis-summary-card");
+    if (!card) return;
+    const isEn = this.i18n?.currentLang === "en";
+
+    if (!this.simResult || !this.simResult.summary) {
+      card.innerHTML = `
+        <div class="analysis-verdict-banner is-idle">
+          <span>ℹ️ ${isEn ? "No active simulation" : "Sin simulación activa"}</span>
+          <span class="analysis-verdict-sub">${isEn
+            ? "Define or trace a maneuver in Stage 3 to view swept-path results and clearance verdict."
+            : "Defina o trace una maniobra en la Etapa 3 para ver el dictamen de barrido y holguras."}</span>
+        </div>`;
+      return;
+    }
+
+    const sum = this.simResult.summary;
+    const rep = this.interferenceReport;
+    const comp = buildNormativeComplianceSummary({
+      vehicle: this.vehicle,
+      maneuver: this.maneuver,
+      simResult: this.simResult,
+      interferenceReport: rep
+    });
+
+    let verdictClass = "is-ok";
+    let verdictTitle = isEn ? "✓ PASS — Clear maneuver" : "✓ APTO — Maniobra sin interferencias";
+    let verdictSub = comp.globalCompliant
+      ? (isEn ? "Compliant with 96/53/EC envelope & clearance." : "Cumple gálibos y resguardos (Directiva 96/53/CE).")
+      : (isEn ? "Clear of obstacles; check vehicle/radius dimensions." : "Libre de obstáculos; revisar gálibos o radio normativo.");
+
+    if (rep) {
+      if (rep.globalStatus === "COLLISION" || rep.globalStatus === "RESTRICTED_INVASION") {
+        verdictClass = "is-danger";
+        verdictTitle = isEn ? "⛔ FAIL — Collision / Invasion" : "⛔ NO APTO — Colisión / Invasión";
+        verdictSub = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
+      } else if (rep.globalStatus === "MARGIN_VIOLATION") {
+        verdictClass = "is-warn";
+        verdictTitle = isEn ? "⚠ WARNING — Safety margin" : "⚠ ALERTA — Invasión de margen";
+        verdictSub = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
+      } else if (rep.globalStatus === "NOT_EVALUABLE") {
+        verdictClass = "is-warn";
+        verdictTitle = isEn ? "⚠ NOT EVALUABLE" : "⚠ NO EVALUABLE";
+        verdictSub = this._translateStatus(rep.globalStatus, rep.globalStatusLabel);
+      }
+    }
+
+    const hasClearance = rep && rep.minClearanceM !== null && Number.isFinite(rep.minClearanceM);
+    const clearanceText = hasClearance ? `${rep.minClearanceM.toFixed(2)} m` : (isEn ? "No obstacles" : "Sin obstáculos");
+    const clearanceClass = !hasClearance
+      ? ""
+      : rep.globalStatus === "COLLISION" || rep.globalStatus === "RESTRICTED_INVASION"
+        ? "is-danger"
+        : rep.globalStatus === "MARGIN_VIOLATION"
+          ? "is-warn"
+          : "";
+
+    const articText = this.vehicle?.hasTrailer
+      ? `${sum.maxArticulationAngleDeg.toFixed(1)}° / ${this.vehicle.limits?.maxArticulationAngleDeg || 85}°`
+      : (isEn ? "N/A (Rigid)" : "N/A (Rígido)");
+
+    let critHtml = "";
+    if (rep?.criticalInteraction && rep.criticalInteraction.stepIndex !== undefined) {
+      const crit = rep.criticalInteraction;
+      const critClear = crit.minClearanceM ?? crit.clearanceM ?? rep.minClearanceM;
+      const critClearStr = Number.isFinite(critClear) ? `${critClear.toFixed(2)} m` : "—";
+      critHtml = `
+        <div class="analysis-critical-box">
+          <div style="min-width:0;">
+            <div style="font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(crit.name || (isEn ? "Critical obstacle" : "Obstáculo crítico"))}</div>
+            <div style="font-size:10px;color:var(--text-muted);">PK ${crit.distAlongPathM.toFixed(2)} m · ${isEn ? "Clearance" : "Holgura"} ${critClearStr}</div>
+          </div>
+          <button type="button" id="btn-analysis-jump-critical" class="btn btn-outline btn-sm" style="flex-shrink:0;">📍 ${isEn ? "Go to PK" : "Ir al PK"}</button>
+        </div>`;
+    }
+
+    let tableHtml = "";
+    const obsReports = Array.isArray(rep?.obstacleReports) ? [...rep.obstacleReports] : [];
+    if (obsReports.length > 0) {
+      const severityOrder = {
+        COLLISION: 0,
+        RESTRICTED_INVASION: 1,
+        MARGIN_VIOLATION: 2,
+        NOT_EVALUABLE: 3,
+        CLEAR: 4
+      };
+      obsReports.sort((a, b) => {
+        const sa = severityOrder[a.status] ?? 5;
+        const sb = severityOrder[b.status] ?? 5;
+        if (sa !== sb) return sa - sb;
+        const da = Number.isFinite(a.minDistanceM) ? a.minDistanceM : Infinity;
+        const db = Number.isFinite(b.minDistanceM) ? b.minDistanceM : Infinity;
+        return da - db;
+      });
+
+      const shortStatusLabel = (st) => {
+        if (st === "COLLISION") return isEn ? "COLLISION" : "COLISIÓN";
+        if (st === "RESTRICTED_INVASION") return isEn ? "INVASION" : "INVASIÓN";
+        if (st === "MARGIN_VIOLATION") return isEn ? "MARGIN" : "MARGEN";
+        if (st === "CLEAR") return isEn ? "CLEAR" : "LIBRE";
+        return "N/E";
+      };
+
+      const rowsHtml = obsReports
+        .map((r) => {
+          const obsObj = this.obstacles?.find((o) => o.id === r.obstacleId);
+          const obsName = r.obstacleName || obsObj?.name || `#${r.obstacleId}`;
+          const distStr = Number.isFinite(r.minDistanceM) ? `${r.minDistanceM.toFixed(2)} m` : "—";
+          const canJump = r.stepIndex !== undefined && Number.isFinite(r.distAlongPathM);
+          const jumpCell = canJump
+            ? `<button type="button" class="btn btn-outline btn-sm btn-ev4-jump" data-obs-id="${escapeHTML(String(r.obstacleId))}" style="padding:1px 5px;font-size:10px;white-space:nowrap;" title="${isEn ? "Jump to closest PK" : "Ir al PK más próximo"}">📍 ${r.distAlongPathM.toFixed(1)}m</button>`
+            : "—";
+          return `
+            <tr>
+              <td><div class="analysis-obs-name" title="${escapeHTML(obsName)}">${escapeHTML(obsName)}</div></td>
+              <td><span class="analysis-status-pill status-${escapeHTML(r.status || "NOT_EVALUABLE")}">${shortStatusLabel(r.status)}</span></td>
+              <td style="font-family:monospace;white-space:nowrap;">${distStr}</td>
+              <td style="text-align:right;">${jumpCell}</td>
+            </tr>`;
+        })
+        .join("");
+
+      tableHtml = `
+        <div class="analysis-table-wrap" id="analysis-interferences-table">
+          <table class="analysis-interference-table">
+            <thead>
+              <tr>
+                <th>${isEn ? "Obstacle" : "Obstáculo"}</th>
+                <th>${isEn ? "Status" : "Estado"}</th>
+                <th>${isEn ? "Clear." : "Holg."}</th>
+                <th style="text-align:right;">PK</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+    }
+
+    card.innerHTML = `
+      <div class="analysis-verdict-banner ${verdictClass}">
+        <span>${verdictTitle}</span>
+        <span class="analysis-verdict-sub">${escapeHTML(verdictSub)}</span>
+      </div>
+      <div class="analysis-metrics-grid">
+        <div class="analysis-metric-cell">
+          <span class="analysis-metric-lbl">${isEn ? "Max swept width" : "Ancho máx. barrido"}</span>
+          <span class="analysis-metric-val">${sum.maxSweptWidthM.toFixed(2)} m</span>
+        </div>
+        <div class="analysis-metric-cell">
+          <span class="analysis-metric-lbl">${isEn ? "Total distance" : "Recorrido total"}</span>
+          <span class="analysis-metric-val">${sum.totalDistanceM.toFixed(2)} m</span>
+        </div>
+        <div class="analysis-metric-cell">
+          <span class="analysis-metric-lbl">${isEn ? "Max steer (δ)" : "Dirección máx. (δ)"}</span>
+          <span class="analysis-metric-val">${sum.maxSteerAngleDeg.toFixed(1)}° / ${this.vehicle?.tractor?.maxSteerAngleDeg || 38}°</span>
+        </div>
+        <div class="analysis-metric-cell">
+          <span class="analysis-metric-lbl">${isEn ? "Max artic. (γ)" : "Articulación máx. (γ)"}</span>
+          <span class="analysis-metric-val">${articText}</span>
+        </div>
+        <div class="analysis-metric-cell ${clearanceClass}" style="grid-column:1 / -1;">
+          <span class="analysis-metric-lbl">${isEn ? "Min obstacle clearance" : "Holgura mínima a obstáculos"}</span>
+          <span class="analysis-metric-val">${clearanceText}</span>
+        </div>
+      </div>
+      ${critHtml}
+      ${tableHtml}
+    `;
+
+    card.querySelectorAll(".btn-ev4-jump").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const obsId = btn.dataset.obsId;
+        const r = rep?.obstacleReports?.find((item) => String(item.obstacleId) === obsId);
+        if (!r || r.stepIndex === undefined) return;
+        const flashColor =
+          r.status === "COLLISION" || r.status === "RESTRICTED_INVASION"
+            ? "#ef4444"
+            : r.status === "MARGIN_VIOLATION"
+              ? "#f59e0b"
+              : "#38bdf8";
+        this.jumpToFrame(r.stepIndex, r.pointOnVehicle || r.pointOnObstacle, {
+          zoomToPoint: true,
+          flash: true,
+          flashColor
+        });
+      });
+    });
+
+    const btnCrit = document.getElementById("btn-analysis-jump-critical");
+    if (btnCrit && rep?.criticalInteraction) {
+      btnCrit.addEventListener("click", () => {
+        const crit = rep.criticalInteraction;
+        const flashColor = rep.globalStatus === "COLLISION" || rep.globalStatus === "RESTRICTED_INVASION" ? "#ef4444" : "#f59e0b";
+        this.jumpToFrame(crit.stepIndex, crit.pointOnVehicle || crit.pointOnObstacle, {
+          zoomToPoint: true,
+          flash: true,
+          flashColor
+        });
+      });
+    }
+  }
+
+  _syncMethodologyLanguageUI() {
+    const isEn = this.i18n?.currentLang === "en";
+    const esEl = document.getElementById("methodology-article-es");
+    const enEl = document.getElementById("methodology-article-en");
+    if (esEl) esEl.style.display = isEn ? "none" : "block";
+    if (enEl) enEl.style.display = isEn ? "block" : "none";
+  }
+
+  _highlightVehicleDiagramDim(dimId) {
+    const svg = document.getElementById("vehicle-diagram-svg");
+    const caption = document.getElementById("vehicle-diagram-caption");
+    const isEn = this.i18n?.currentLang === "en";
+    if (svg) {
+      svg.querySelectorAll(".vdim").forEach((g) => {
+        g.classList.toggle("is-highlighted", Boolean(dimId && g.dataset.dim === dimId));
+      });
+    }
+    if (!caption) return;
+    if (!dimId) {
+      caption.textContent = this.i18n.t(
+        "vehicle_diagram_hint",
+        isEn ? "Focus any field below to highlight its dimension in the diagram." : "Seleccione un campo inferior para resaltar su cota en el esquema."
+      );
+      return;
+    }
+    const hints = {
+      "inp-tr-wb": isEn ? "Lwb: Tractor wheelbase (front steer to rear drive axle)" : "Lwb: Batalla tractora (eje delantero a eje motriz trasero)",
+      "inp-tr-w": isEn ? "W: Tractor overall body width" : "W: Anchura total de la cabeza tractora",
+      "inp-tr-fo": isEn ? "Fo: Tractor front overhang ahead of steer axle" : "Fo: Voladizo delantero por delante del eje directriz",
+      "inp-tr-ro": isEn ? "Ro: Tractor rear overhang behind drive axle" : "Ro: Voladizo trasero detrás del eje motriz",
+      "inp-tr-track": isEn ? "Track: Lateral distance between left/right wheels" : "Vía: Separación transversal entre ruedas izq./der.",
+      "inp-tr-hitch": isEn ? "h: Fifth-wheel kingpin offset (+ ahead of drive axle)" : "h: Avance 5.ª rueda (+ delante del eje motriz)",
+      "inp-tr-steer": isEn ? "δ: Maximum front wheel steering angle" : "δ: Ángulo máximo de giro de ruedas directrices",
+      "inp-tl-wb": isEn ? "Lt: Kingpin to semi-trailer tridem center distance" : "Lt: Distancia kingpin al centro del trídem trasero",
+      "inp-tl-w": isEn ? "Wt: Semi-trailer overall body width" : "Wt: Anchura total del semirremolque",
+      "inp-tl-fo": isEn ? "Fot: Semi-trailer front overhang ahead of kingpin" : "Fot: Voladizo delantero por delante del kingpin",
+      "inp-tl-ro": isEn ? "Rot: Semi-trailer rear overhang behind tridem center" : "Rot: Voladizo trasero detrás del centro del trídem",
+      "inp-tl-spacing": isEn ? "e: Spacing between tridem trailer axles" : "e: Separación entre ejes del grupo trídem",
+      "inp-lim-artic": isEn ? "γmáx: Maximum articulation angle before jackknife warning" : "γmáx: Límite angular de tijera tractora-remolque"
+    };
+    caption.textContent = hints[dimId] || "";
+  }
+
+  _syncShortcutsLanguageUI() {
+    const body = document.getElementById("shortcuts-popover-body");
+    if (!body) return;
+    const isEn = this.i18n?.currentLang === "en";
+    const rows = isEn
+      ? [
+          ["Space", "Play / Pause simulation"],
+          ["R", "Toggle Forward / Reverse while tracing"],
+          ["Ctrl+Z / Ctrl+Y", "Undo / Redo"],
+          ["Ctrl+B", "Collapse / expand side panel"],
+          ["Shift + Drag", "Move obstacle in 2D view"],
+          ["Alt + Drag", "Temporarily disable snap"],
+          ["Esc", "Cancel active tool or close"]
+        ]
+      : [
+          ["Espacio", "Reproducir / Pausar simulación"],
+          ["R", "Alternar Avance / Marcha atrás al trazar"],
+          ["Ctrl+Z / Ctrl+Y", "Deshacer / Rehacer"],
+          ["Ctrl+B", "Plegar / desplegar panel lateral"],
+          ["Shift + Arrastrar", "Mover obstáculo en vista 2D"],
+          ["Alt + Arrastrar", "Desactivar snap temporalmente"],
+          ["Esc", "Cancelar herramienta o cerrar"]
+        ];
+    body.innerHTML = rows
+      .map(([k, desc]) => `<div class="shortcut-row"><kbd>${k}</kbd><span>${desc}</span></div>`)
+      .join("");
+  }
+
+  _setupShortcutsPopover() {
+    const btn = document.getElementById("btn-shortcuts-help");
+    const popover = document.getElementById("shortcuts-popover");
+    const btnClose = document.getElementById("btn-close-shortcuts");
+    if (!btn || !popover) return;
+
+    const toggle = (force) => {
+      const next = typeof force === "boolean" ? force : popover.style.display === "none";
+      popover.style.display = next ? "block" : "none";
+      btn.classList.toggle("active", next);
+    };
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggle();
+    });
+    if (btnClose) {
+      btnClose.addEventListener("click", () => toggle(false));
+    }
+    document.addEventListener("click", (e) => {
+      if (popover.style.display === "none") return;
+      if (!popover.contains(e.target) && e.target !== btn) {
+        toggle(false);
+      }
+    });
+    window.addEventListener("keydown", (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      const inInput = tag === "input" || tag === "textarea" || tag === "select";
+      if (e.key === "?" && !inInput) {
+        e.preventDefault();
+        toggle();
+      } else if (e.key === "Escape" && popover.style.display !== "none") {
+        toggle(false);
+      }
+    });
+  }
+
+  _updateCadStatusBar() {
+    const isEn = this.i18n?.currentLang === "en";
+    const snapEl = document.getElementById("cad-flag-snap");
+    const gridEl = document.getElementById("cad-flag-grid");
+    const scaleEl = document.getElementById("cad-flag-scale");
+    const normEl = document.getElementById("cad-flag-norm");
+
+    if (this.viewer2D && typeof this.viewer2D.getStatusInfo === "function") {
+      const info = this.viewer2D.getStatusInfo();
+      if (snapEl) {
+        snapEl.textContent = info.snapEnabled ? "🧲 SNAP [ON]" : "🧲 SNAP [OFF]";
+        snapEl.classList.toggle("on", info.snapEnabled);
+      }
+      if (gridEl) {
+        const stepLabel = info.gridStep >= 1000 ? `${info.gridStep / 1000}km` : `${info.gridStep}m`;
+        const gridPrefix = isEn ? "GRID" : "REJILLA";
+        gridEl.textContent = info.gridVisible ? `▦ ${gridPrefix} [${stepLabel}]` : `▦ ${gridPrefix} [OFF]`;
+        gridEl.classList.toggle("on", info.gridVisible);
+      }
+      if (scaleEl) {
+        scaleEl.textContent = `${isEn ? "SCALE" : "ESCALA"} 1:${info.scaleDenom}`;
+      }
+    }
+
+    if (normEl && this.vehicle) {
+      const comp = buildNormativeComplianceSummary({
+        vehicle: this.vehicle,
+        maneuver: this.maneuver,
+        simResult: this.simResult,
+        interferenceReport: this.interferenceReport
+      });
+      normEl.classList.remove("ok", "warn", "danger");
+      const issues = [];
+      if (!comp.lengthCompliant) issues.push(`${isEn ? "Length" : "Longitud"} ${comp.totalLength.toFixed(2)} m > ${comp.maxPermissibleLength.toFixed(2)} m`);
+      if (!comp.widthCompliant) issues.push(`${isEn ? "Width" : "Anchura"} ${comp.maxWidth.toFixed(2)} m > ${comp.maxPermissibleWidth.toFixed(2)} m`);
+      if (!comp.radiusCompliant) issues.push(`${isEn ? "Min radius" : "Radio mín."} ${comp.minRfObserved?.toFixed(2)} m < ${comp.minNormRf.toFixed(2)} m`);
+      if (!comp.clearanceCompliant) issues.push(`${isEn ? "Interference" : "Interferencia"}: ${comp.clearanceStatus}`);
+
+      if (!comp.lengthCompliant || !comp.widthCompliant || !comp.radiusCompliant) {
+        normEl.textContent = isEn ? "⚠ OUT OF 96/53/EC" : "⚠ FUERA DE 96/53/CE";
+        normEl.classList.add("danger");
+        normEl.title = `${isEn ? "Non-compliant" : "Incumplimiento normativo"} (${comp.patternCode}): ${issues.join(" · ")}`;
+      } else if (!comp.clearanceCompliant) {
+        const isCol = comp.clearanceStatus === "COLLISION" || comp.clearanceStatus === "RESTRICTED_INVASION";
+        normEl.textContent = isCol
+          ? (isEn ? "⚠ 96/53/EC (COLLISION)" : "⚠ 96/53/CE (COLISIÓN)")
+          : (isEn ? "⚠ 96/53/EC (MARGIN)" : "⚠ 96/53/CE (MARGEN)");
+        normEl.classList.add(isCol ? "danger" : "warn");
+        normEl.title = `${isEn ? "Vehicle envelope compliant, but clearance alert" : "Gálibo del vehículo conforme, pero con alerta de resguardo"}: ${issues.join(" · ")}`;
+      } else {
+        normEl.textContent = isEn ? "✓ DIRECTIVE 96/53/EC" : "✓ DIRECTIVA 96/53/CE";
+        normEl.classList.add("ok");
+        normEl.title = `${isEn ? "Compliant with" : "Conforme a"} ${comp.patternCode} (L=${comp.totalLength.toFixed(2)} m, W=${comp.maxWidth.toFixed(2)} m)`;
+      }
+    }
   }
 
   _syncFrameToViewers(frameIdx) {

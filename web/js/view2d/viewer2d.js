@@ -221,6 +221,10 @@ export class Viewer2D {
     this.flashCircle = null;
     this._flashRafId = null;
     this.isComputing = false;
+    this.snapEnabled = true;
+    this.onStatusChange = null;
+    this.comparisonEnvelope = null;
+    this.showComparisonEnvelope = true;
     this.theme = "dark";
     this.i18n = null;
 
@@ -873,6 +877,7 @@ export class Viewer2D {
   }
 
   _findSnapPoint(wx, wy, tolPx = 14) {
+    if (!this.snapEnabled) return null;
     const candidates = [];
 
     // 1. Ejes viales de referencia (vértices y punto más cercano sobre tramo)
@@ -1162,6 +1167,16 @@ export class Viewer2D {
     this.render();
   }
 
+  setComparisonEnvelope(refData) {
+    this.comparisonEnvelope = refData || null;
+    this.render();
+  }
+
+  setComparisonVisible(visible) {
+    this.showComparisonEnvelope = Boolean(visible);
+    this.render();
+  }
+
   setFrameIndex(stateIdx) {
     if (!this.simResult || !this.simResult.states.length) return;
     this.currentStateIndex = Math.max(0, Math.min(this.simResult.states.length - 1, Math.floor(stateIdx)));
@@ -1299,6 +1314,18 @@ export class Viewer2D {
       }
     }
 
+    // 2.5 Envolvente de referencia A/B en trazo discontinuo violeta (EV-1)
+    if (this.showComparisonEnvelope && this.comparisonEnvelope?.envelopePolygons?.length > 0) {
+      const isLightRef = this.theme === "light";
+      const refIslands = this.comparisonEnvelope.envelopePolygons;
+      const refHoles = this.comparisonEnvelope.envelopeHoles || [];
+      const refFill = isLightRef ? "rgba(124, 58, 237, 0.08)" : "rgba(192, 132, 252, 0.09)";
+      const refStroke = isLightRef ? "#7c3aed" : "#c084fc";
+      for (let k = 0; k < refIslands.length; k++) {
+        this._drawSweptEnvelope(ctx, refIslands[k], k === 0 ? refHoles : [], refFill, refStroke, 2.2, [8, 5]);
+      }
+    }
+
     // 3. Huellas de las ruedas
     if (this.layers.wheelTraces && this.simResult.traces && this.simResult.traces.wheels) {
       const wt = this.simResult.traces.wheels;
@@ -1369,6 +1396,26 @@ export class Viewer2D {
 
     // 11. Escala gráfica, rosa de los vientos y coordenadas
     this._drawHUD(ctx, w, h);
+
+    if (typeof this.onStatusChange === "function") {
+      this.onStatusChange(this.getStatusInfo());
+    }
+  }
+
+  getStatusInfo() {
+    let gridStep = 5;
+    if (this.scale < 0.02) gridStep = 5000;
+    else if (this.scale < 0.1) gridStep = 1000;
+    else if (this.scale < 0.5) gridStep = 200;
+    else if (this.scale < 1.5) gridStep = 50;
+    else if (this.scale < 4.0) gridStep = 20;
+
+    return {
+      scaleDenom: Math.max(1, Math.round(96 / (this.scale * 0.0254))),
+      gridStep,
+      gridVisible: Boolean(this.layers?.grid),
+      snapEnabled: Boolean(this.snapEnabled)
+    };
   }
 
   /**
