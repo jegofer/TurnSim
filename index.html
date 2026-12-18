@@ -19587,20 +19587,26 @@ function openStructuredTechnicalReport({
   ].filter(Boolean);
   const hasDiligenceTech = diligenceLinesHtml.length > 0;
   const hasSignatureBlock = Boolean(safeDiligenceDate || safeAuthor);
-  const diligenceSectionHtml = `<div class="grid-2" style="margin-top:14px; page-break-inside:avoid;">
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
+  const diligenceTechCardHtml = hasDiligenceTech
+    ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px;">
       <strong>${isEn ? "Project technical sign-off:" : "Diligencia técnica del proyecto:"}</strong><br>
-      ${hasDiligenceTech
-        ? diligenceLinesHtml.join("<br>\n      ")
-        : `<span style="color:#64748b;">${isEn ? "Author / Registration / Organization: ________________________" : "Autor / Colegiado / Organismo: ________________________"}</span>`}
-    </div>
-    <div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
+      ${diligenceLinesHtml.join("<br>\n      ")}
+    </div>`
+    : "";
+  const diligenceSignCardHtml = hasSignatureBlock
+    ? `<div style="border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px; font-size:10.5px; text-align:center;">
       <strong>${isEn ? "Conformity date, stamp and signature:" : "Firma, sello y fecha de conformidad:"}</strong>
-      ${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : `<br><span style="color:#64748b;">${isEn ? "Date: ____ / ____ / ________" : "Fecha: ____ / ____ / ________"}</span>`}
+      ${safeDiligenceDate ? `<br><span style="color:#334155;">${isEn ? "Date:" : "Fecha:"} ${safeDiligenceDate}</span>` : ""}
       <div style="height:26px;"></div>
       <span>${safeAuthor ? `${isEn ? "Signed:" : "Fdo.:"} ${safeAuthor}` : (isEn ? "Signed: ________________________" : "Fdo.: ________________________")}</span>
-    </div>
-  </div>`;
+    </div>`
+    : "";
+  const diligenceSectionHtml = (hasDiligenceTech || hasSignatureBlock)
+    ? `<div class="${hasDiligenceTech && hasSignatureBlock ? "grid-2" : ""}" style="margin-top:14px; page-break-inside:avoid;">
+    ${diligenceTechCardHtml}
+    ${diligenceSignCardHtml}
+  </div>`
+    : "";
 
   const vehicleSchemaSvg = generateVehicleSchemaSVG(vehicle, metrics, lang);
   const pkCurvesSvg = includeCurves ? generatePKCurvesSVG(simResult, vehicle, interferenceReport, lang) : "";
