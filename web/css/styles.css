@@ -2296,12 +2296,23 @@ body[data-theme="light"] .timeline-live-alert.is-margin {
   color: #b45309;
 }
 
+.bottom-timeline-bar.simulation-capsule .btn-play-capsule {
+  min-width: 108px;
+  justify-content: center;
+}
+
 .timeline-readout-capsule {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
   flex-shrink: 0;
+  width: 52ch;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
 }
 
 .capsule-kpis {
