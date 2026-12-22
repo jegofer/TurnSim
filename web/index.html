@@ -19564,6 +19564,128 @@ function buildNormativeComplianceSummary({ vehicle, maneuver, simResult, interfe
   };
 }
 
+/**
+ * Genera notas interpretativas dinámicas para los dictámenes no conformes o equivalentes
+ * del cuadro normativo, explicando su alcance normativo, mecánico y operativo.
+ */
+function buildNormativeVerdictNotes({ compliance, vehicle, simResult, interferenceReport, lang = "es" }) {
+  const isEn = lang === "en";
+  const notes = [];
+  if (!compliance) return notes;
+
+  if (!compliance.isStandardSpain) {
+    notes.push({
+      badgeText: isEn ? "EQUIVALENT" : "EQUIVALENTE",
+      badgeClass: "MARGIN_VIOLATION",
+      label: isEn ? "Design vehicle" : "Vehículo de diseño",
+      body: isEn
+        ? "The simulated vehicle is a commercial or custom configuration rather than an official Norma 3.1-IC design vehicle (Table A3.1). Its dimensions and swept envelope are evaluated against equivalent statutory limits under RD 2822/1998 and Directive 96/53/EC."
+        : "El vehículo analizado corresponde a una configuración comercial o personalizada en lugar de un vehículo patrón oficial de la Norma 3.1-IC (Tabla A3.1). Sus dimensiones y envolvente se evalúan frente a los límites legales equivalentes del Reglamento General de Vehículos (RD 2822/1998) y la Directiva 96/53/CE."
+    });
+  }
+
+  if (!compliance.lengthCompliant) {
+    const lSim = fmtNumEs(compliance.totalLength, 2, lang);
+    const lLim = fmtNumEs(compliance.maxPermissibleLength, 2, lang);
+    notes.push({
+      badgeText: isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE",
+      badgeClass: "COLLISION",
+      label: isEn ? "Total length" : "Longitud total",
+      body: isEn
+        ? `Total coupled length (L = ${lSim} m) exceeds the statutory reference maximum (${lLim} m under RD 2822/1998, Annex IX). Circulation on ordinary public roads requires a special transport permit or selecting a shorter vehicle combination.`
+        : `La longitud total del conjunto (L = ${lSim} m) supera el límite reglamentario de referencia (${lLim} m según el RD 2822/1998, Anexo IX). Circular por vías públicas ordinarias requiere autorización complementaria de circulación o emplear un conjunto más corto.`
+    });
+  }
+
+  if (!compliance.widthCompliant) {
+    const wSim = fmtNumEs(compliance.maxWidth, 2, lang);
+    const wLim = fmtNumEs(compliance.maxPermissibleWidth, 2, lang);
+    notes.push({
+      badgeText: isEn ? "EXCEEDS LIMIT" : "EXCEDE LÍMITE",
+      badgeClass: "COLLISION",
+      label: isEn ? "Body width" : "Anchura de carrocería",
+      body: isEn
+        ? `Maximum body width (W = ${wSim} m) exceeds the ordinary statutory limit (${wLim} m under RD 2822/1998, Annex IX). This requires a special permit and closer verification of lateral clearances in constrained passages.`
+        : `La anchura máxima de carrocería (W = ${wSim} m) supera el máximo ordinario permitido (${wLim} m según el RD 2822/1998, Anexo IX). Requiere autorización especial y revisar con detalle los resguardos laterales en pasos estrechos.`
+    });
+  }
+
+  if (!compliance.radiusCompliant && compliance.hasArcs) {
+    const rfSim = fmtNumEs(compliance.minRfObserved, 2, lang);
+    const rfLim = fmtNumEs(compliance.minNormRf, 2, lang);
+    const maxSteerSim = fmtNumEs(simResult?.summary?.maxSteerAngleDeg ?? 0, 1, lang);
+    const maxSteerLim = fmtNumEs(vehicle?.tractor?.maxSteerAngleDeg ?? 40, 0, lang);
+    const maxArtSim = fmtNumEs(simResult?.summary?.maxArticulationAngleDeg ?? 0, 1, lang);
+    const maxArtLim = fmtNumEs(vehicle?.limits?.maxArticulationAngleDeg ?? 85, 0, lang);
+    const kinExceeded = Boolean(simResult?.summary?.anySteerExceeded || simResult?.summary?.anyArticulationExceeded);
+
+    const mechPart = kinExceeded
+      ? (isEn
+          ? `In addition, the path exceeds the vehicle's mechanical steering or articulation limits (δ_max = ${maxSteerSim}° / ${maxSteerLim}°, γ_max = ${maxArtSim}° / ${maxArtLim}°), so widening the curve radius is mandatory for the maneuver to be physically executable.`
+          : `Además, el trazado supera los límites mecánicos de dirección o articulación del vehículo (δ_máx = ${maxSteerSim}° / ${maxSteerLim}°, γ_máx = ${maxArtSim}° / ${maxArtLim}°), por lo que resulta imprescindible ampliar el radio de giro para que la maniobra sea físicamente ejecutable.`)
+      : (isEn
+          ? `Mechanically, the vehicle can still complete the turn within its steering and articulation limits (δ_max = ${maxSteerSim}° / ${maxSteerLim}°, γ_max = ${maxArtSim}° / ${maxArtLim}°), so it does not imply a collision by itself. Operationally, it involves maneuvering at very low speed with reduced driver margin and higher trailer axle scrub; widening the radius is advised where space allows, or justifying it with reinforced pavement and clear marking.`
+          : `Mecánicamente el vehículo puede realizar el giro dentro de sus topes de dirección y articulación (δ_máx = ${maxSteerSim}° / ${maxSteerLim}°, γ_máx = ${maxArtSim}° / ${maxArtLim}°), por lo que no implica colisión por sí mismo. Operativamente supone maniobrar a muy baja velocidad, con menor margen de corrección para el conductor y mayor arrastre lateral de los ejes del remolque; conviene suavizar el radio si el espacio lo permite o justificar la maniobra con firme resistente y balizamiento.`);
+
+    notes.push({
+      badgeText: isEn ? "TIGHT TURN" : "GIRO CERRADO",
+      badgeClass: "MARGIN_VIOLATION",
+      label: isEn ? "Minimum turning radius" : "Radio mínimo de giro",
+      body: isEn
+        ? `The minimum front steer axle radius (R_f,min = ${rfSim} m) is tighter than the highway design radius recommended by Guía de Nudos Viarios (OC 32/2012, Table 2.3-D: ≥ ${rfLim} m). ${mechPart}`
+        : `El radio mínimo trazado en el eje director delantero (R_f,mín = ${rfSim} m) es inferior al radio mínimo de diseño recomendado por la Guía de Nudos Viarios (OC 32/2012, Tabla 2.3-D: ≥ ${rfLim} m). ${mechPart}`
+    });
+  }
+
+  if (!compliance.clearanceCompliant && interferenceReport) {
+    const st = compliance.clearanceStatus;
+    const minD = interferenceReport.minClearanceM !== null && interferenceReport.minClearanceM !== undefined
+      ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m`
+      : (isEn ? "N/A" : "N/D");
+    const marginStr = `${fmtNumEs(interferenceReport.safetyMarginM ?? 0.30, 2, lang)} m`;
+
+    if (st === "COLLISION") {
+      notes.push({
+        badgeText: isEn ? "COLLISION" : "COLISIÓN",
+        badgeClass: "COLLISION",
+        label: isEn ? "Obstacle clearance" : "Resguardo a obstáculos",
+        body: isEn
+          ? `Direct geometric contact occurs between the vehicle body and at least one enabled obstacle (d_min = ${minD}). The maneuver is not feasible as traced and requires modifying the alignment or relocating the obstacle.`
+          : `Se produce contacto geométrico directo entre la carrocería del vehículo y al menos un obstáculo habilitado (d_mín = ${minD}). La maniobra no es viable en su trazado actual y exige modificar la trayectoria o desplazar el obstáculo.`
+      });
+    } else if (st === "RESTRICTED_INVASION") {
+      notes.push({
+        badgeText: isEn ? "RESTRICTED ZONE" : "ZONA RESTRINGIDA",
+        badgeClass: "RESTRICTED_INVASION",
+        label: isEn ? "Obstacle clearance" : "Resguardo a obstáculos",
+        body: isEn
+          ? "The vehicle swept envelope encroaches into an area designated as restricted or excluded from circulation. Adjust the trajectory or verify the boundary of the restricted zone."
+          : "La envolvente de barrido invade una zona clasificada como restringida o excluida a la circulación. Es necesario reajustar la trayectoria o revisar la delimitación de dicha zona."
+      });
+    } else if (st === "MARGIN_VIOLATION") {
+      notes.push({
+        badgeText: isEn ? "INSUFFICIENT MARGIN" : "MARGEN INSUFICIENTE",
+        badgeClass: "MARGIN_VIOLATION",
+        label: isEn ? "Obstacle clearance" : "Resguardo a obstáculos",
+        body: isEn
+          ? `No direct physical contact occurs, but the minimum free clearance (d_min = ${minD}) falls below the configured safety margin (${marginStr}). Increasing lateral clearance is advised to absorb normal driving deviations.`
+          : `No existe contacto físico directo, pero la distancia libre mínima (d_mín = ${minD}) queda por debajo del margen de seguridad configurado (${marginStr}). Se aconseja ampliar el resguardo lateral para absorber desviaciones habituales de conducción.`
+      });
+    } else if (st === "NOT_EVALUABLE") {
+      notes.push({
+        badgeText: isEn ? "NOT EVALUABLE" : "NO EVALUABLE",
+        badgeClass: "NOT_EVALUABLE",
+        label: isEn ? "Obstacle clearance" : "Resguardo a obstáculos",
+        body: isEn
+          ? "Clearance compliance is marked inconclusive because a steering or articulation limit is exceeded somewhere along the path (or an obstacle requires 3D overhead clearance verification). Review the full alignment to remove any kinematic exceedance before validating clearances."
+          : "El dictamen de resguardo figura como no concluyente porque en algún punto del recorrido se supera el límite de dirección o articulación del vehículo (o existe un obstáculo que requiere comprobación de gálibo vertical 3D). Conviene revisar el trazado completo para eliminar el exceso cinemático antes de validar las holguras."
+      });
+    }
+  }
+
+  return notes;
+}
+
 function generateVehicleSchemaSVG(vehicle, metrics, lang = "es") {
   const isEn = lang === "en";
   const isRigid = Boolean(vehicle?.isRigid || vehicle?.hasTrailer === false || !vehicle?.trailer);
@@ -19748,6 +19870,15 @@ function openStructuredTechnicalReport({
   });
   const metrics = computeDerivedVehicleMetrics(vehicle);
   const compliance = buildNormativeComplianceSummary({ vehicle, maneuver, simResult, interferenceReport });
+  const verdictNotes = buildNormativeVerdictNotes({ compliance, vehicle, simResult, interferenceReport, lang });
+  const verdictNotesHtml = verdictNotes.length > 0
+    ? `<div style="margin-top:10px; padding:10px 14px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:4px; page-break-inside:avoid;">
+        <div style="font-weight:700; color:#334155; font-size:11.5px; margin-bottom:6px;">${isEn ? "Interpretative notes on technical verdicts:" : "Notas interpretativas de los dictámenes:"}</div>
+        <ul style="margin:0; padding-left:16px; font-size:10.5px; color:#334155; line-height:1.45;">
+          ${verdictNotes.map((n) => `<li style="margin-bottom:5px;"><span class="status-pill status-${escapeHTML(n.badgeClass)}" style="margin-right:5px;">${escapeHTML(n.badgeText)}</span><strong>${escapeHTML(n.label)}:</strong> ${escapeHTML(n.body)}</li>`).join("")}
+        </ul>
+      </div>`
+    : "";
   const detailBbox = computeTrajectoryBbox(simResult, 2.0);
   const svgDiagram = generateSVGDiagram(
     simResult,
@@ -20311,6 +20442,8 @@ function openStructuredTechnicalReport({
     </tbody>
   </table>
 
+  ${verdictNotesHtml}
+
   <div style="margin-top:12px; padding:10px 14px; border:1px solid #0284c7; background:#f0f9ff; border-radius:4px; page-break-inside:avoid;">
     <div style="font-weight:700; color:#0369a1; font-size:12px; margin-bottom:4px;">${isEn ? "Project engineer overall verdict:" : "Dictamen global del ingeniero proyectista:"}</div>
     <div style="font-size:11px; color:#0f172a;">
@@ -20451,6 +20584,10 @@ function generateMarkdownTechnicalReport({
   });
   const metrics = computeDerivedVehicleMetrics(vehicle);
   const compliance = buildNormativeComplianceSummary({ vehicle, maneuver, simResult, interferenceReport });
+  const verdictNotesMdList = buildNormativeVerdictNotes({ compliance, vehicle, simResult, interferenceReport, lang });
+  const verdictNotesMdBlock = verdictNotesMdList.length > 0
+    ? `\n### ${isEn ? "Interpretative notes on technical verdicts" : "Notas interpretativas de los dictámenes"}\n${verdictNotesMdList.map((n) => `- **[${n.badgeText}] ${n.label}:** ${n.body}`).join("\n")}\n`
+    : "";
 
   const segmentsMd = (maneuver?.segments || [])
     .map((seg, idx) => {
@@ -20564,7 +20701,7 @@ ${obstaclesMd}
 | **Maximum exterior width** | RD 2822/1998 Anexo IX | $W \\le ${fmtNumEs(compliance.maxPermissibleWidth, 2, lang)}\\text{ m}$ | $W = ${fmtNumEs(compliance.maxWidth, 2, lang)}\\text{ m}$ | **${compliance.widthCompliant ? "COMPLIANT" : "EXCEEDS LIMIT"}** |
 | **Min. front steer axle radius** | Guía Nudos Viarios (Tabla 2.3-D) | $R_{f,min} \\ge ${fmtNumEs(compliance.minNormRf, 2, lang)}\\text{ m}$ | ${compliance.hasArcs ? `R_{f,min} = ${fmtNumEs(compliance.minRfObserved, 2, lang)} m` : "Straight alignment"} | **${compliance.radiusCompliant ? "COMPLIANT" : "TIGHT TURN"}** |
 | **Roadside element clearance** | Instrucción de Carreteras | Free clearance $\\ge ${fmtNumEs(interferenceReport?.safetyMarginM ?? 0.30, 2, lang)}\\text{ m}$ | $d_{min} = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${fmtNumEs(interferenceReport.minClearanceM, 3, lang)} m` : "N/A"}$ | **${compliance.clearanceCompliant ? "COMPLIANT" : "REVIEW MARGIN"}** |
-
+${verdictNotesMdBlock}
 ### 4.1. Final geometric feasibility verdict
 ${compliance.globalCompliant
   ? "> **FAVORABLE VERDICT:** The tested maneuver is **GEOMETRICALLY FEASIBLE AND COMPLIANT** with the technical parameters and recommendations of **Norma 3.1-IC** and **Guía de Nudos Viarios (OC 32/2012)**, respecting legal swept envelopes and required roadside clearances."
@@ -20660,7 +20797,7 @@ ${obstaclesMd}
 | **Anchura máxima exterior** | RD 2822/1998 Anexo IX | $W \\le ${compliance.maxPermissibleWidth.toFixed(2)}\\text{ m}$ | $W = ${compliance.maxWidth.toFixed(2)}\\text{ m}$ | **${compliance.widthCompliant ? "CONFORME" : "EXCEDE LÍMITE"}** |
 | **Radio mín. eje director delantero** | Guía Nudos Viarios (Tabla 2.3-D) | $R_{f,min} \\ge ${compliance.minNormRf.toFixed(2)}\\text{ m}$ | ${compliance.hasArcs ? `R_{f,min} = ${compliance.minRfObserved.toFixed(2)} m` : "Alineación recta"} | **${compliance.radiusCompliant ? "CONFORME" : "GIRO CERRADO"}** |
 | **Resguardo a elementos viarios** | Instrucción de Carreteras | Holgura libre $\\ge ${(interferenceReport?.safetyMarginM ?? 0.30).toFixed(2)}\\text{ m}$ | $d_{min} = ${interferenceReport && interferenceReport.minClearanceM !== null ? `${interferenceReport.minClearanceM.toFixed(3)} m` : "N/A"}$ | **${compliance.clearanceCompliant ? "CONFORME" : "REVISAR MARGEN"}** |
-
+${verdictNotesMdBlock}
 ### 4.1. Dictamen final de viabilidad geométrica
 ${compliance.globalCompliant
   ? "> **DICTAMEN FAVORABLE:** Se dictamina que la maniobra ensayada resulta **GEOMÉTRICAMENTE VIABLE Y CONFORME** con los parámetros y recomendaciones técnicas de la **Norma 3.1-IC de Trazado de Carreteras** y de la **Guía de Nudos Viarios (OC 32/2012)** del Ministerio de Transportes, respetando los gálibos legales y las holguras de resguardo viario exigibles."
