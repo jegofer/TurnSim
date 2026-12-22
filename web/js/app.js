@@ -456,6 +456,7 @@ export class SweptPathApp {
       referenceAxes: this.referenceAxes,
       cadBackgroundEntities: this.cadBackgroundEntities,
       importedLayers: this.importedLayers,
+      activeGeoOrigin: this.activeGeoOrigin || null,
       safetyMarginM: this.safetyMarginM,
       discretization: this.discretization,
       viewMode: this.viewMode,
@@ -524,6 +525,22 @@ export class SweptPathApp {
         this.importedLayers = Array.isArray(data.importedLayers) ? data.importedLayers : [];
         if (this.importedLayers.length === 0) {
           this._reconstructImportedLayersIfMissing();
+        }
+        if (data.activeGeoOrigin && typeof data.activeGeoOrigin === "object") {
+          this.activeGeoOrigin = data.activeGeoOrigin;
+        } else if (
+          data.pnoaConfig &&
+          Number.isFinite(Number(data.pnoaConfig.centerLat)) &&
+          Number.isFinite(Number(data.pnoaConfig.centerLon))
+        ) {
+          this.activeGeoOrigin = {
+            isUtm: false,
+            utmZone: Number(data.pnoaConfig.utmZone || 30),
+            utmCenterX: null,
+            utmCenterY: null,
+            centerLon: Number(data.pnoaConfig.centerLon),
+            centerLat: Number(data.pnoaConfig.centerLat)
+          };
         }
         if (typeof data.safetyMarginM === "number") {
           this.safetyMarginM = data.safetyMarginM;
@@ -4481,11 +4498,33 @@ export class SweptPathApp {
     backdrop.setAttribute("aria-labelledby", "modal-geojson-title");
 
     const hasAnyUtm = inspectedFiles.some((f) => f.isUtm);
+    const effectiveGeoOrigin =
+      this.activeGeoOrigin ||
+      (this.viewer2D?.pnoaConfig &&
+       Number.isFinite(Number(this.viewer2D.pnoaConfig.centerLat)) &&
+       Number.isFinite(Number(this.viewer2D.pnoaConfig.centerLon)) &&
+       (this.viewer2D.pnoaConfig.enabled ||
+        (this.maneuver?.segments?.length > 0) ||
+        (this.viewer2D?.waypoints?.length > 0))
+        ? {
+            isUtm: false,
+            utmZone: Number(this.viewer2D.pnoaConfig.utmZone || 30),
+            utmCenterX: null,
+            utmCenterY: null,
+            centerLon: Number(this.viewer2D.pnoaConfig.centerLon),
+            centerLat: Number(this.viewer2D.pnoaConfig.centerLat)
+          }
+        : null);
+
     const canAppend = Boolean(
-      this.activeGeoOrigin &&
+      effectiveGeoOrigin &&
       ((this.obstacles && this.obstacles.length > 0) ||
        (this.referenceAxes && this.referenceAxes.length > 0) ||
-       (this.cadBackgroundEntities && this.cadBackgroundEntities.length > 0))
+       (this.cadBackgroundEntities && this.cadBackgroundEntities.length > 0) ||
+       (this.maneuver && Array.isArray(this.maneuver.segments) && this.maneuver.segments.length > 0) ||
+       (this.viewer2D && Array.isArray(this.viewer2D.waypoints) && this.viewer2D.waypoints.length > 0) ||
+       Boolean(this.viewer2D?.layers?.pnoa && this.viewer2D?.pnoaConfig?.enabled) ||
+       Boolean(this.viewer2D?.layers?.xyz && this.viewer2D?.xyzConfig?.enabled))
     );
 
     const roleOptions = [
@@ -4545,7 +4584,7 @@ export class SweptPathApp {
             <div style="margin-top:10px;padding:8px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.35);border-radius:6px;">
               <label style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#e2e8f0;cursor:pointer;">
                 <input type="checkbox" id="modal-geojson-append" checked />
-                <span>Añadir a la escena actual (conservar capas y origen georreferenciado existentes)</span>
+                <span>Añadir a la escena actual (conservar trazado, capas y origen georreferenciado existentes)</span>
               </label>
             </div>
           ` : ""}
@@ -4576,7 +4615,10 @@ export class SweptPathApp {
         const utmZoneEl = document.getElementById("modal-geojson-utm-zone");
         const utmZone = utmZoneEl ? parseInt(utmZoneEl.value, 10) || 30 : 30;
         const appendEl = document.getElementById("modal-geojson-append");
-        const appendMode = Boolean(appendEl && appendEl.checked && this.activeGeoOrigin);
+        const appendMode = Boolean(appendEl && appendEl.checked && effectiveGeoOrigin);
+        if (appendMode && !this.activeGeoOrigin) {
+          this.activeGeoOrigin = effectiveGeoOrigin;
+        }
 
         const entries = inspectedFiles.map((info, idx) => ({
           fileName: info.fileName,
@@ -4586,7 +4628,7 @@ export class SweptPathApp {
 
         const scenario = buildScenarioFromGeoJSONFiles(entries, {
           utmZone,
-          sharedOrigin: appendMode ? this.activeGeoOrigin : null
+          sharedOrigin: appendMode ? effectiveGeoOrigin : null
         });
 
         this._applyGeoJsonScenario(scenario, inspectedFiles.map((f) => f.fileName), appendMode);
