@@ -3812,6 +3812,14 @@ body[data-theme="light"] .imported-layer-fmt.fmt-dxf {
         <li><strong>Colisión geométrica (<code>COLLISION</code>):</strong> Existe solape físico directo entre la carrocería de la tractora o del remolque y un obstáculo sólido habilitado.</li>
       </ul>
       <p><strong>Indicador inferior de norma (<code>96/53/CE</code>):</strong> En la barra de estado inferior, el aviso «Fuera de 96/53/CE» indica que la geometría o el giro evaluado sobrepasa alguno de los parámetros de referencia de la corona europea (<code>R_ext = 12,50 m</code>, <code>R_int = 5,30 m</code> o anchura de barrido <code>7,20 m</code>); se refiere a la conformidad reglamentaria del conjunto/maniobra, no necesariamente a un choque.</p>
+      <p><strong>Dictámenes técnicos del cuadro normativo del informe (PDF / Markdown):</strong></p>
+      <ul style="padding-left:20px;">
+        <li><strong><code>PATRÓN OFICIAL</code> / <code>EQUIVALENTE</code>:</strong> Indica si el vehículo analizado es un vehículo patrón oficial de la Norma 3.1-IC (Tabla A3.1) o un modelo comercial/personalizado evaluado frente a los límites equivalentes del RD 2822/1998.</li>
+        <li><strong><code>CONFORME</code>:</strong> El criterio evaluado (longitud, anchura, radio mínimo de giro o resguardo frente a obstáculos) cumple el valor prescrito o recomendado.</li>
+        <li><strong><code>EXCEDE LÍMITE</code>:</strong> La longitud total o la anchura de carrocería supera el máximo reglamentario del RD 2822/1998 (Anexo IX) para circulación ordinaria.</li>
+        <li><strong><code>GIRO CERRADO</code> (amarillo):</strong> El radio mínimo trazado en el eje director delantero (<code>R_f,mín</code>) es inferior al radio mínimo de diseño recomendado por la Guía de Nudos Viarios (OC 32/2012, Tabla 2.3-D). No implica necesariamente colisión ni imposibilidad mecánica si <code>δ</code> y <code>γ</code> permanecen dentro de sus límites, pero advierte de que el giro es más cerrado que el estándar viario y conviene suavizarlo o justificarlo técnicamente (p. ej., maniobra a muy baja velocidad en recinto industrial).</li>
+        <li><strong>Dictamen global del ingeniero proyectista:</strong> Solo resulta plenamente <em>viable y conforme</em> cuando se cumplen a la vez las dimensiones legales, el radio mínimo recomendado y la holgura libre frente a obstáculos; en caso contrario, señala <em>observaciones o restricciones</em> para su revisión o justificación en el pliego técnico.</li>
+      </ul>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">6. Preguntas frecuentes técnicas (FAQ)</h3>
       <p><strong>¿Requiere conexión a un servidor para procesar planos DXF?</strong> No. El parser DXF, el motor de cálculo cinemático y los algoritmos de detección de colisiones se ejecutan íntegramente en el navegador web (100 % local en cliente), garantizando la total privacidad de planos técnicos e instalaciones industriales.</p>
@@ -3859,6 +3867,14 @@ body[data-theme="light"] .imported-layer-fmt.fmt-dxf {
         <li><strong>Geometric collision (<code>COLLISION</code>):</strong> Direct physical overlap occurs between the tractor or trailer body and an enabled solid obstacle.</li>
       </ul>
       <p><strong>Bottom regulatory indicator (<code>96/53/EC</code>):</strong> In the bottom status bar, «Out of 96/53/EC» means the vehicle geometry or evaluated turn exceeds one of the European turning-annulus reference values (<code>R_ext = 12.50 m</code>, <code>R_int = 5.30 m</code>, or swept width <code>7.20 m</code>); it relates to regulatory compliance rather than necessarily indicating a collision.</p>
+      <p><strong>Technical verdicts in the report compliance table (PDF / Markdown):</strong></p>
+      <ul style="padding-left:20px;">
+        <li><strong><code>OFFICIAL PATTERN</code> / <code>EQUIVALENT</code>:</strong> Indicates whether the selected vehicle is an official Norma 3.1-IC design vehicle (Table A3.1) or a commercial/custom model evaluated against equivalent RD 2822/1998 limits.</li>
+        <li><strong><code>COMPLIANT</code>:</strong> The evaluated criterion (length, width, minimum turning radius, or obstacle clearance) meets the prescribed or recommended threshold.</li>
+        <li><strong><code>EXCEEDS LIMIT</code>:</strong> Total coupled length or body width exceeds the statutory RD 2822/1998 (Annex IX) maximum for standard road circulation.</li>
+        <li><strong><code>TIGHT TURN</code> (amber):</strong> The minimum front steering axle radius (<code>R_f,min</code>) is tighter than the design radius recommended by Guía de Nudos Viarios (OC 32/2012, Table 2.3-D). It does not necessarily mean a collision or mechanical impossibility if <code>δ</code> and <code>γ</code> stay within vehicle limits, but warns that the turn is tighter than standard highway geometry and should be widened or technically justified (e.g., low-speed private industrial yard maneuver).</li>
+        <li><strong>Project engineer overall verdict:</strong> Marked fully <em>feasible and compliant</em> only when legal dimensions, recommended minimum radius, and obstacle clearances all pass simultaneously; otherwise it flags <em>observations or restrictions</em> for review or technical justification.</li>
+      </ul>
 
       <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">6. Technical FAQ</h3>
       <p><strong>Does DXF processing require a backend server?</strong> No. The DXF parser, kinematic solver, and collision detector run 100% locally in your browser, keeping industrial and civil engineering drawings completely private.</p>
