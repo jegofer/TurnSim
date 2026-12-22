@@ -264,6 +264,7 @@ export const LOCALES = {
     // Mensajes generales
     toast_autosave_restored: "Sesión anterior restaurada desde el guardado automático.",
     toast_session_saved: "Proyecto TurnSim exportado correctamente.",
+    toast_session_overwritten: "Proyecto actualizado en {name}.",
     toast_session_loaded: "Proyecto TurnSim cargado con éxito.",
     toast_undo: "Acción deshecha (Ctrl+Z).",
     toast_redo: "Acción rehecha (Ctrl+Y).",
@@ -528,6 +529,7 @@ export const LOCALES = {
     // General Messages
     toast_autosave_restored: "Previous session restored from autosave.",
     toast_session_saved: "TurnSim project exported successfully.",
+    toast_session_overwritten: "Project updated in {name}.",
     toast_session_loaded: "TurnSim project loaded successfully.",
     toast_undo: "Action undone (Ctrl+Z).",
     toast_redo: "Action redone (Ctrl+Y).",

@@ -131,6 +131,7 @@ export class SweptPathApp {
     this.importedLayers = [];
     this.currentParsedDXF = null;
     this.activeGeoOrigin = null;
+    this.currentProjectFileHandle = null;
 
     this.discretization = {
       straightStepM: 0.05,
@@ -439,7 +440,46 @@ export class SweptPathApp {
     setVal("inp-diligence-date", diligence.date ?? "");
   }
 
-  exportSessionJSON() {
+  async openSessionJSON() {
+    if (typeof window !== "undefined" && typeof window.showOpenFilePicker === "function") {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [
+            {
+              description: "Proyecto TurnSim (.turnsim.json)",
+              accept: { "application/json": [".json"] }
+            }
+          ]
+        });
+        if (!handle) return;
+        const file = await handle.getFile();
+        this.importSessionJSON(file, handle);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    const inpSession = document.getElementById("inp-session-file");
+    if (inpSession) inpSession.click();
+  }
+
+  async _writeToProjectFileHandle(handle, jsonStr) {
+    if (!handle || typeof handle.createWritable !== "function") return false;
+    if (typeof handle.queryPermission === "function") {
+      let perm = await handle.queryPermission({ mode: "readwrite" });
+      if (perm !== "granted" && typeof handle.requestPermission === "function") {
+        perm = await handle.requestPermission({ mode: "readwrite" });
+      }
+      if (perm !== "granted") return false;
+    }
+    const writable = await handle.createWritable();
+    await writable.write(jsonStr);
+    await writable.close();
+    return true;
+  }
+
+  async exportSessionJSON() {
     const sessionData = {
       turnsim_version: "1.0.0",
       application: "TurnSim / Open Swept Path Analyzer (OSPA)",
@@ -489,12 +529,57 @@ export class SweptPathApp {
     };
     const jsonStr = JSON.stringify(sessionData, null, 2);
     const dateStr = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`TurnSim_Proyecto_${dateStr}.turnsim.json`, jsonStr, "application/json;charset=utf-8");
+    const defaultFileName = `TurnSim_Proyecto_${dateStr}.turnsim.json`;
+
+    // 1. Si hay un archivo vinculado abierto/guardado previamente, sobrescribirlo directamente
+    if (this.currentProjectFileHandle) {
+      try {
+        const ok = await this._writeToProjectFileHandle(this.currentProjectFileHandle, jsonStr);
+        if (ok) {
+          const fname = this.currentProjectFileHandle.name || defaultFileName;
+          this.showToast(this.i18n.t("toast_session_overwritten").replace("{name}", fname), "success");
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        this.currentProjectFileHandle = null;
+      }
+    }
+
+    // 2. Si el navegador soporta File System Access API, permitir elegir ubicación/sobrescribir y recordar handle
+    if (typeof window !== "undefined" && typeof window.showSaveFilePicker === "function") {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: defaultFileName,
+          types: [
+            {
+              description: "Proyecto TurnSim (.turnsim.json)",
+              accept: { "application/json": [".json"] }
+            }
+          ]
+        });
+        if (handle) {
+          const ok = await this._writeToProjectFileHandle(handle, jsonStr);
+          if (ok) {
+            this.currentProjectFileHandle = handle;
+            const fname = handle.name || defaultFileName;
+            this.showToast(this.i18n.t("toast_session_overwritten").replace("{name}", fname), "success");
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+
+    // 3. Respaldo clásico (Firefox, Safari o entornos sin File System Access API)
+    downloadTextFile(defaultFileName, jsonStr, "application/json;charset=utf-8");
     this.showToast(this.i18n.t("toast_session_saved"), "success");
   }
 
-  importSessionJSON(file) {
+  importSessionJSON(file, fileHandle = null) {
     if (!file) return;
+    this.currentProjectFileHandle = fileHandle || null;
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
@@ -1497,6 +1582,7 @@ export class SweptPathApp {
         this.referenceAxes = [];
         this.cadBackgroundEntities = [];
         this.importedLayers = [];
+        this.currentProjectFileHandle = null;
         this._updateCadBackgroundLayerUI();
         this._renderImportedLayersUI();
         this.activeGeoOrigin = null;
@@ -1756,12 +1842,12 @@ export class SweptPathApp {
     const inpSession = document.getElementById("inp-session-file");
     const btnLoadTop = document.getElementById("btn-load-project-top");
     const btnLoadSec = document.getElementById("btn-import-session");
-    if (btnLoadTop && inpSession) btnLoadTop.addEventListener("click", () => inpSession.click());
-    if (btnLoadSec && inpSession) btnLoadSec.addEventListener("click", () => inpSession.click());
+    if (btnLoadTop) btnLoadTop.addEventListener("click", () => this.openSessionJSON());
+    if (btnLoadSec) btnLoadSec.addEventListener("click", () => this.openSessionJSON());
     if (inpSession) {
       inpSession.addEventListener("change", (e) => {
         if (e.target.files && e.target.files[0]) {
-          this.importSessionJSON(e.target.files[0]);
+          this.importSessionJSON(e.target.files[0], null);
           inpSession.value = "";
         }
       });
@@ -2900,11 +2986,11 @@ export class SweptPathApp {
       const header = document.createElement("div");
       header.className = "obstacle-item-header";
       header.innerHTML = `
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <label class="obstacle-item-label">
           <input type="checkbox" class="obs-toggle" ${obs.enabled !== false ? "checked" : ""} />
-          <span>${escapeHTML(obs.name)}</span>
+          <span class="obstacle-item-name" title="${escapeHTML(obs.name)}">${escapeHTML(obs.name)}</span>
         </label>
-        <div style="display:flex;align-items:center;gap:5px;">
+        <div class="obstacle-item-actions">
           ${jumpBtnHtml}
           <span class="obs-badge-slot">${distBadge}</span>
           <button type="button" class="btn btn-danger btn-sm obs-del" title="Eliminar obstáculo">✕</button>
