@@ -173,6 +173,13 @@ export const LOCALES = {
     btn_iso_3d: "📐 Isométrica",
     btn_top_3d: "🛰️ Cenital",
     lbl_basemaps_dock: "Mapas base",
+    imported_layers_title: "🗂️ Capas CAD / GeoJSON cargadas",
+    imported_layers_empty: "No hay capas CAD / GeoJSON cargadas.",
+    imported_layer_toggle_title: "Mostrar u ocultar esta capa en el mapa",
+    imported_layer_delete_title: "Eliminar esta capa del lienzo",
+    imported_layer_removed: "Capa eliminada del lienzo",
+    imported_layer_hidden: "Capa ocultada",
+    imported_layer_shown: "Capa visible",
 
     // Visores
     badge_pane_2d: "PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)",
@@ -430,6 +437,13 @@ export const LOCALES = {
     btn_iso_3d: "📐 Isometric",
     btn_top_3d: "🛰️ Top-down",
     lbl_basemaps_dock: "Basemaps",
+    imported_layers_title: "🗂️ Loaded CAD / GeoJSON Layers",
+    imported_layers_empty: "No CAD / GeoJSON layers loaded.",
+    imported_layer_toggle_title: "Show or hide this layer on the map",
+    imported_layer_delete_title: "Remove this layer from canvas",
+    imported_layer_removed: "Layer removed from canvas",
+    imported_layer_hidden: "Layer hidden",
+    imported_layer_shown: "Layer shown",
 
     // Viewports
     badge_pane_2d: "2D TECHNICAL PLAN (CAD/GIS METRIC)",

@@ -128,6 +128,7 @@ export class SweptPathApp {
     this.obstacles = [];
     this.referenceAxes = [];
     this.cadBackgroundEntities = [];
+    this.importedLayers = [];
     this.currentParsedDXF = null;
     this.activeGeoOrigin = null;
 
@@ -305,6 +306,7 @@ export class SweptPathApp {
       obstacles: JSON.parse(JSON.stringify(this.obstacles)),
       referenceAxes: JSON.parse(JSON.stringify(this.referenceAxes || [])),
       cadBackgroundEntities: JSON.parse(JSON.stringify(this.cadBackgroundEntities || [])),
+      importedLayers: JSON.parse(JSON.stringify(this.importedLayers || [])),
       activeGeoOrigin: this.activeGeoOrigin ? JSON.parse(JSON.stringify(this.activeGeoOrigin)) : null,
       safetyMarginM: this.safetyMarginM,
       discretization: JSON.parse(JSON.stringify(this.discretization)),
@@ -337,6 +339,12 @@ export class SweptPathApp {
     }
     if (Array.isArray(s.cadBackgroundEntities)) {
       this.cadBackgroundEntities = JSON.parse(JSON.stringify(s.cadBackgroundEntities));
+    }
+    this.importedLayers = Array.isArray(s.importedLayers)
+      ? JSON.parse(JSON.stringify(s.importedLayers))
+      : [];
+    if (this.importedLayers.length === 0) {
+      this._reconstructImportedLayersIfMissing();
     }
     if (s.activeGeoOrigin) {
       this.activeGeoOrigin = JSON.parse(JSON.stringify(s.activeGeoOrigin));
@@ -382,6 +390,7 @@ export class SweptPathApp {
     this._renderSegmentsListUI();
     this._renderObstaclesListUI();
     this._updateCadBackgroundLayerUI();
+    this._renderImportedLayersUI();
     this.recomputeAll(true);
   }
 
@@ -444,6 +453,9 @@ export class SweptPathApp {
       selectedTrailerKey: this.selectedTrailerKey,
       maneuver: this.maneuver,
       obstacles: this.obstacles,
+      referenceAxes: this.referenceAxes,
+      cadBackgroundEntities: this.cadBackgroundEntities,
+      importedLayers: this.importedLayers,
       safetyMarginM: this.safetyMarginM,
       discretization: this.discretization,
       viewMode: this.viewMode,
@@ -507,6 +519,12 @@ export class SweptPathApp {
         if (Array.isArray(data.obstacles)) {
           this.obstacles = data.obstacles;
         }
+        this.referenceAxes = Array.isArray(data.referenceAxes) ? data.referenceAxes : [];
+        this.cadBackgroundEntities = Array.isArray(data.cadBackgroundEntities) ? data.cadBackgroundEntities : [];
+        this.importedLayers = Array.isArray(data.importedLayers) ? data.importedLayers : [];
+        if (this.importedLayers.length === 0) {
+          this._reconstructImportedLayersIfMissing();
+        }
         if (typeof data.safetyMarginM === "number") {
           this.safetyMarginM = data.safetyMarginM;
         }
@@ -534,6 +552,8 @@ export class SweptPathApp {
         this._populateVehicleInputs();
         this._populateManeuverInputs();
         this._renderObstaclesListUI();
+        this._updateCadBackgroundLayerUI();
+        this._renderImportedLayersUI();
         this.history.pushState(this.getSnapshot());
         this._updateUndoRedoButtonsUI();
         this.recomputeAll(true);
@@ -1459,7 +1479,9 @@ export class SweptPathApp {
         this.obstacles = [];
         this.referenceAxes = [];
         this.cadBackgroundEntities = [];
+        this.importedLayers = [];
         this._updateCadBackgroundLayerUI();
+        this._renderImportedLayersUI();
         this.activeGeoOrigin = null;
         this._populateManeuverInputs();
         this._renderSegmentsListUI();
@@ -1474,7 +1496,9 @@ export class SweptPathApp {
       this.obstacles = JSON.parse(JSON.stringify(sc.obstacles));
       this.referenceAxes = [];
       this.cadBackgroundEntities = [];
+      this.importedLayers = [];
       this._updateCadBackgroundLayerUI();
+      this._renderImportedLayersUI();
       this.activeGeoOrigin = null;
       document.getElementById("inp-safety-margin").value = this.safetyMarginM;
       this._populateManeuverInputs();
@@ -1740,6 +1764,7 @@ export class SweptPathApp {
         this._syncFrameToViewers(Math.floor(this.currentFrameFloat || 0));
         this._renderSegmentsListUI();
         this._renderObstaclesListUI();
+        this._renderImportedLayersUI();
         this.viewer2D.render();
       });
     }
@@ -2177,8 +2202,8 @@ export class SweptPathApp {
         interferenceReport: this.interferenceReport,
         obstacles: this.obstacles,
         layerVisibility: this.viewer2D.layers,
-        cadBackgroundEntities: this.cadBackgroundEntities,
-        referenceAxes: this.referenceAxes,
+        cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+        referenceAxes: this._getVisibleReferenceAxes(),
         diligence: this._getDiligenceData(),
         reportOptions: {
           includeCurves,
@@ -2253,9 +2278,9 @@ export class SweptPathApp {
         (this.activeGeoOrigin && Number.isFinite(this.activeGeoOrigin.utmCenterX)
           ? { x: this.activeGeoOrigin.utmCenterX, y: this.activeGeoOrigin.utmCenterY }
           : (this.currentParsedDXF?.originOffset || null));
-      const dxf = generateDXFContent(this.simResult, this.obstacles, this.cadBackgroundEntities, {
+      const dxf = generateDXFContent(this.simResult, this.obstacles, this._getVisibleCadBackgroundEntities(), {
         originOffset: dxfOriginOffset,
-        referenceAxes: this.referenceAxes
+        referenceAxes: this._getVisibleReferenceAxes()
       });
       downloadTextFile(
         `barrido_${this.vehicle.id}_${this.selectedScenarioId}.dxf`,
@@ -2270,7 +2295,7 @@ export class SweptPathApp {
         this.interferenceReport,
         this.obstacles,
         this.viewer2D.layers,
-        this.cadBackgroundEntities
+        this._getVisibleCadBackgroundEntities()
       );
       downloadTextFile(
         `planta_barrido_${this.vehicle.id}_${this.selectedScenarioId}.svg`,
@@ -2282,6 +2307,7 @@ export class SweptPathApp {
     this._populateVehicleInputs();
     this._populateManeuverInputs();
     this._renderObstaclesListUI();
+    this._renderImportedLayersUI();
     this._initHybridWorkflow();
   }
 
@@ -3049,8 +3075,8 @@ export class SweptPathApp {
           simResult: this.simResult,
           obstacles: this.obstacles,
           interferenceReport: this.interferenceReport,
-          cadBackgroundEntities: this.cadBackgroundEntities,
-          referenceAxes: this.referenceAxes
+          cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+          referenceAxes: this._getVisibleReferenceAxes()
         });
         this.viewer3D.updateObstaclesAndInterferences(this.obstacles, this.interferenceReport);
         this._updateTopTelemetryBar();
@@ -3146,8 +3172,8 @@ export class SweptPathApp {
         simResult: this.simResult,
         obstacles: this.obstacles,
         interferenceReport: null,
-        cadBackgroundEntities: this.cadBackgroundEntities,
-        referenceAxes: this.referenceAxes
+        cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+        referenceAxes: this._getVisibleReferenceAxes()
       });
 
       this.viewer3D.setData({
@@ -3155,8 +3181,8 @@ export class SweptPathApp {
         simResult: this.simResult,
         obstacles: this.obstacles,
         interferenceReport: null,
-        cadBackgroundEntities: this.cadBackgroundEntities,
-        referenceAxes: this.referenceAxes,
+        cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+        referenceAxes: this._getVisibleReferenceAxes(),
         waypoints: this.viewer2D?.waypoints
       });
 
@@ -3221,8 +3247,8 @@ export class SweptPathApp {
           simResult: this.simResult,
           obstacles: this.obstacles,
           interferenceReport: this.interferenceReport,
-          cadBackgroundEntities: this.cadBackgroundEntities,
-          referenceAxes: this.referenceAxes
+          cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+          referenceAxes: this._getVisibleReferenceAxes()
         });
 
         const data3D = {
@@ -3230,8 +3256,8 @@ export class SweptPathApp {
           simResult: this.simResult,
           obstacles: this.obstacles,
           interferenceReport: this.interferenceReport,
-          cadBackgroundEntities: this.cadBackgroundEntities,
-          referenceAxes: this.referenceAxes,
+          cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+          referenceAxes: this._getVisibleReferenceAxes(),
           waypoints: this.viewer2D?.waypoints
         };
         if (this.viewMode === "2d") {
@@ -4139,13 +4165,286 @@ export class SweptPathApp {
   _updateCadBackgroundLayerUI() {
     const chk = document.getElementById("chk-layer-cad-bg");
     if (!chk) return;
-    const hasCadBg = Array.isArray(this.cadBackgroundEntities) && this.cadBackgroundEntities.length > 0;
+    const hasCadBg = this._getVisibleCadBackgroundEntities().length > 0;
     chk.disabled = !hasCadBg;
     const label = chk.closest("label.layer-check");
     if (label) {
       label.style.opacity = hasCadBg ? "" : "0.45";
       label.style.cursor = hasCadBg ? "" : "not-allowed";
       label.title = hasCadBg ? "" : "No hay plano de fondo CAD cargado en el mapa";
+    }
+  }
+
+  _isSourceHidden(sourceId) {
+    if (!sourceId || !Array.isArray(this.importedLayers) || this.importedLayers.length === 0) return false;
+    const layer = this.importedLayers.find((l) => l.id === sourceId);
+    return Boolean(layer && layer.visible === false);
+  }
+
+  _getVisibleReferenceAxes() {
+    return (this.referenceAxes || []).filter((a) => !this._isSourceHidden(a?._sourceId));
+  }
+
+  _getVisibleCadBackgroundEntities() {
+    return (this.cadBackgroundEntities || []).filter((e) => !this._isSourceHidden(e?._sourceId));
+  }
+
+  _registerImportedLayer({ name, format, obstacles = [], referenceAxes = [], backgroundEntities = [] }) {
+    const id = `src_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    for (const o of obstacles) if (o) o._sourceId = id;
+    for (const a of referenceAxes) if (a) a._sourceId = id;
+    for (const b of backgroundEntities) if (b) b._sourceId = id;
+    if (!Array.isArray(this.importedLayers)) this.importedLayers = [];
+    this.importedLayers.push({
+      id,
+      name: name || (format === "dxf" ? "plano.dxf" : "escenario.geojson"),
+      format: format === "dxf" ? "dxf" : "geojson",
+      visible: true
+    });
+    return id;
+  }
+
+  _reconstructImportedLayersIfMissing() {
+    if (Array.isArray(this.importedLayers) && this.importedLayers.length > 0) return;
+
+    const groups = new Map();
+    const ensureGroup = (key, name, format) => {
+      if (!groups.has(key)) {
+        groups.set(key, { name, format, obstacles: [], referenceAxes: [], backgroundEntities: [] });
+      }
+      return groups.get(key);
+    };
+
+    const inferSource = (item, kind) => {
+      if (!item) return null;
+      if (item.sourceFile) {
+        const fmt = /\.dxf$/i.test(item.sourceFile) ? "dxf" : "geojson";
+        return { key: `${fmt}:${item.sourceFile}`, name: item.sourceFile, format: fmt };
+      }
+      const idStr = String(item.id || "");
+      const nameStr = String(item.name || "");
+      const isGeo = idStr.startsWith("geo_") || /Obstáculo GIS|Pilar \/ Punto/i.test(nameStr);
+      const isDxf = idStr.startsWith("dxf_") || /Obstáculo CAD|Borde\/Bordillo|Zona Restringida/i.test(nameStr);
+      if (isGeo) {
+        const m = nameStr.match(/\(([^)#]+?)\s*#\d+\)\s*$/);
+        const base = m ? m[1].trim() : "capa_importada";
+        const fname = /\.geojson$/i.test(base) ? base : `${base}.geojson`;
+        return { key: `geojson:${fname}`, name: fname, format: "geojson" };
+      }
+      if (isDxf) {
+        return { key: "dxf:plano_importado.dxf", name: "plano_importado.dxf", format: "dxf" };
+      }
+      if (kind === "bg" || kind === "axis") {
+        const hasGeoObs = (this.obstacles || []).some((o) => String(o?.id || "").startsWith("geo_"));
+        const fmt = hasGeoObs ? "geojson" : "dxf";
+        const fname = fmt === "geojson" ? "capa_importada.geojson" : "plano_importado.dxf";
+        return { key: `${fmt}:${fname}`, name: fname, format: fmt };
+      }
+      if (!PRESET_SCENARIOS[this.selectedScenarioId] && !idStr.startsWith("manual_")) {
+        const hasDxfBg = (this.cadBackgroundEntities || []).some((e) => e?.layer && /dxf|cad/i.test(String(e.layer)));
+        const fmt = hasDxfBg ? "dxf" : "geojson";
+        const fname = fmt === "dxf" ? "plano_importado.dxf" : "capa_importada.geojson";
+        return { key: `${fmt}:${fname}`, name: fname, format: fmt };
+      }
+      return null;
+    };
+
+    for (const o of this.obstacles || []) {
+      const src = inferSource(o, "obs");
+      if (src) ensureGroup(src.key, src.name, src.format).obstacles.push(o);
+    }
+    for (const a of this.referenceAxes || []) {
+      const src = inferSource(a, "axis");
+      if (src) ensureGroup(src.key, src.name, src.format).referenceAxes.push(a);
+    }
+    for (const b of this.cadBackgroundEntities || []) {
+      const src = inferSource(b, "bg");
+      if (src) ensureGroup(src.key, src.name, src.format).backgroundEntities.push(b);
+    }
+
+    for (const grp of groups.values()) {
+      this._registerImportedLayer(grp);
+    }
+  }
+
+  _toggleImportedLayerVisibility(layerId, visible) {
+    if (!Array.isArray(this.importedLayers)) return;
+    const layer = this.importedLayers.find((l) => l.id === layerId);
+    if (!layer) return;
+    layer.visible = Boolean(visible);
+
+    for (const obs of this.obstacles || []) {
+      if (obs && obs._sourceId === layerId) {
+        if (!layer.visible) {
+          if (!obs._hiddenByLayer) {
+            obs._prevEnabled = obs.enabled !== false;
+          }
+          obs._hiddenByLayer = true;
+          obs.enabled = false;
+        } else {
+          obs.enabled = obs._prevEnabled !== false;
+          delete obs._hiddenByLayer;
+          delete obs._prevEnabled;
+        }
+      }
+    }
+
+    this._renderObstaclesListUI();
+    this._updateCadBackgroundLayerUI();
+    this._renderImportedLayersUI();
+
+    const visAxes = this._getVisibleReferenceAxes();
+    const visBg = this._getVisibleCadBackgroundEntities();
+    this.viewer2D.setData({
+      vehicle: this.vehicle,
+      simResult: this.simResult,
+      obstacles: this.obstacles,
+      interferenceReport: this.interferenceReport,
+      cadBackgroundEntities: visBg,
+      referenceAxes: visAxes
+    });
+    const data3D = {
+      vehicle: this.vehicle,
+      simResult: this.simResult,
+      obstacles: this.obstacles,
+      interferenceReport: this.interferenceReport,
+      cadBackgroundEntities: visBg,
+      referenceAxes: visAxes,
+      waypoints: this.viewer2D?.waypoints
+    };
+    if (this.viewMode === "2d") {
+      this._pending3DData = data3D;
+    } else {
+      this._pending3DData = null;
+      this.viewer3D.setData(data3D);
+    }
+
+    if (this.simResult && this.maneuver?.segments?.length > 0) {
+      this._recomputeInterferencesOnly();
+    }
+    this.history.pushState(this.getSnapshot());
+    this._updateUndoRedoButtonsUI();
+    this._scheduleAutosave();
+
+    const msgKey = layer.visible ? "imported_layer_shown" : "imported_layer_hidden";
+    this.showToast(this.i18n.t(msgKey).replace("{name}", layer.name), "info", 2200);
+  }
+
+  _deleteImportedLayer(layerId) {
+    if (!Array.isArray(this.importedLayers)) return;
+    const layer = this.importedLayers.find((l) => l.id === layerId);
+    if (!layer) return;
+
+    this.obstacles = (this.obstacles || []).filter((o) => o?._sourceId !== layerId);
+    this.referenceAxes = (this.referenceAxes || []).filter((a) => a?._sourceId !== layerId);
+    this.cadBackgroundEntities = (this.cadBackgroundEntities || []).filter((b) => b?._sourceId !== layerId);
+    this.importedLayers = this.importedLayers.filter((l) => l.id !== layerId);
+
+    if (this.importedLayers.length === 0 && (this.selectedScenarioId === "custom_geojson" || this.selectedScenarioId === "custom_dxf")) {
+      this.selectedScenarioId = "";
+      const scSel = document.getElementById("select-scenario");
+      if (scSel) scSel.value = "";
+    }
+
+    this._renderObstaclesListUI();
+    this._updateCadBackgroundLayerUI();
+    this._renderImportedLayersUI();
+    this.history.pushState(this.getSnapshot());
+    this._updateUndoRedoButtonsUI();
+    this.recomputeAll(false);
+
+    this.showToast(this.i18n.t("imported_layer_removed").replace("{name}", layer.name), "info", 2600);
+  }
+
+  _renderImportedLayersUI() {
+    if ((!Array.isArray(this.importedLayers) || this.importedLayers.length === 0) &&
+        ((this.obstacles?.length > 0) || (this.referenceAxes?.length > 0) || (this.cadBackgroundEntities?.length > 0))) {
+      this._reconstructImportedLayersIfMissing();
+    }
+    const layers = Array.isArray(this.importedLayers) ? this.importedLayers : [];
+    const isEn = (this.i18n?.currentLang || "es") === "en";
+    const toggleTitle = this.i18n.t("imported_layer_toggle_title");
+    const deleteTitle = this.i18n.t("imported_layer_delete_title");
+    const emptyText = this.i18n.t("imported_layers_empty");
+
+    for (const suffix of ["stage1", "stage4"]) {
+      const panel = document.getElementById(`imported-layers-panel-${suffix}`);
+      const countEl = document.getElementById(`imported-layers-count-${suffix}`);
+      const listEl = document.getElementById(`imported-layers-list-${suffix}`);
+      if (!panel || !listEl) continue;
+
+      panel.style.display = "block";
+      if (countEl) countEl.textContent = String(layers.length);
+      listEl.innerHTML = "";
+
+      if (layers.length === 0) {
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "imported-layer-empty";
+        emptyEl.style.fontSize = "10.5px";
+        emptyEl.style.color = "var(--text-muted)";
+        emptyEl.style.padding = "2px 2px 0";
+        emptyEl.textContent = emptyText;
+        listEl.appendChild(emptyEl);
+        continue;
+      }
+
+      for (const layer of layers) {
+        const obsCount = (this.obstacles || []).filter((o) => o?._sourceId === layer.id).length;
+        const axesCount = (this.referenceAxes || []).filter((a) => a?._sourceId === layer.id).length;
+        const bgCount = (this.cadBackgroundEntities || []).filter((b) => b?._sourceId === layer.id).length;
+        const metaParts = [];
+        if (obsCount > 0) metaParts.push(`${obsCount} ${isEn ? "obs." : "obst."}`);
+        if (axesCount > 0) metaParts.push(`${axesCount} ${isEn ? (axesCount === 1 ? "axis" : "axes") : (axesCount === 1 ? "eje" : "ejes")}`);
+        if (bgCount > 0) metaParts.push(`${bgCount} ${isEn ? "bg" : "fondo"}`);
+        const metaText = metaParts.length > 0 ? metaParts.join(" · ") : (isEn ? "0 items" : "0 elem.");
+
+        const row = document.createElement("div");
+        row.className = `imported-layer-row${layer.visible === false ? " is-hidden" : ""}`;
+
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = layer.visible !== false;
+        chk.title = toggleTitle;
+        chk.setAttribute("aria-label", `${toggleTitle}: ${layer.name}`);
+        chk.addEventListener("change", () => {
+          this._toggleImportedLayerVisibility(layer.id, chk.checked);
+        });
+
+        const badge = document.createElement("span");
+        badge.className = `imported-layer-fmt fmt-${layer.format === "dxf" ? "dxf" : "geojson"}`;
+        badge.textContent = layer.format === "dxf" ? "DXF" : "GEOJSON";
+
+        const info = document.createElement("div");
+        info.className = "imported-layer-info";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "imported-layer-name";
+        nameEl.textContent = layer.name;
+        nameEl.title = layer.name;
+
+        const metaEl = document.createElement("span");
+        metaEl.className = "imported-layer-meta";
+        metaEl.textContent = metaText;
+
+        info.appendChild(nameEl);
+        info.appendChild(metaEl);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "imported-layer-del";
+        delBtn.textContent = "🗑️";
+        delBtn.title = deleteTitle;
+        delBtn.setAttribute("aria-label", `${deleteTitle}: ${layer.name}`);
+        delBtn.addEventListener("click", () => {
+          this._deleteImportedLayer(layer.id);
+        });
+
+        row.appendChild(chk);
+        row.appendChild(badge);
+        row.appendChild(info);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      }
     }
   }
 
@@ -4314,19 +4613,54 @@ export class SweptPathApp {
       scSelect.value = "custom_geojson";
     }
 
+    const newObs = scenario.obstacles || [];
+    const newAxes = scenario.referenceAxes || [];
+    const newBg = scenario.backgroundEntities || [];
+
     if (appendMode) {
-      this.obstacles = [...(this.obstacles || []), ...(scenario.obstacles || [])];
-      this.referenceAxes = [...(this.referenceAxes || []), ...(scenario.referenceAxes || [])];
-      this.cadBackgroundEntities = [...(this.cadBackgroundEntities || []), ...(scenario.backgroundEntities || [])];
+      this.obstacles = [...(this.obstacles || []), ...newObs];
+      this.referenceAxes = [...(this.referenceAxes || []), ...newAxes];
+      this.cadBackgroundEntities = [...(this.cadBackgroundEntities || []), ...newBg];
     } else {
-      this.obstacles = scenario.obstacles || [];
-      this.referenceAxes = scenario.referenceAxes || [];
-      this.cadBackgroundEntities = scenario.backgroundEntities || [];
+      this.obstacles = newObs;
+      this.referenceAxes = newAxes;
+      this.cadBackgroundEntities = newBg;
+      this.importedLayers = [];
       this.activeGeoOrigin = scenario.sharedOrigin || null;
+    }
+
+    const groups = new Map();
+    const defaultName = fileNames[0] || "escenario.geojson";
+    for (const fn of fileNames) {
+      if (fn && !groups.has(fn)) {
+        groups.set(fn, { obstacles: [], referenceAxes: [], backgroundEntities: [] });
+      }
+    }
+    const pushToGroup = (item, key) => {
+      const fname = item?.sourceFile || defaultName;
+      if (!groups.has(fname)) {
+        groups.set(fname, { obstacles: [], referenceAxes: [], backgroundEntities: [] });
+      }
+      groups.get(fname)[key].push(item);
+    };
+    for (const o of newObs) pushToGroup(o, "obstacles");
+    for (const a of newAxes) pushToGroup(a, "referenceAxes");
+    for (const b of newBg) pushToGroup(b, "backgroundEntities");
+    for (const [fname, grp] of groups.entries()) {
+      if (grp.obstacles.length > 0 || grp.referenceAxes.length > 0 || grp.backgroundEntities.length > 0) {
+        this._registerImportedLayer({
+          name: fname,
+          format: "geojson",
+          obstacles: grp.obstacles,
+          referenceAxes: grp.referenceAxes,
+          backgroundEntities: grp.backgroundEntities
+        });
+      }
     }
 
     this._renderObstaclesListUI();
     this._updateCadBackgroundLayerUI();
+    this._renderImportedLayersUI();
 
     if (!appendMode) {
       if (scenario.maneuver && scenario.maneuver.segments && scenario.maneuver.segments.length > 0) {
@@ -4356,8 +4690,8 @@ export class SweptPathApp {
       simResult: this.simResult,
       obstacles: this.obstacles,
       interferenceReport: this.interferenceReport,
-      cadBackgroundEntities: this.cadBackgroundEntities,
-      referenceAxes: this.referenceAxes
+      cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+      referenceAxes: this._getVisibleReferenceAxes()
     });
 
     this.viewer3D.setData({
@@ -4365,8 +4699,8 @@ export class SweptPathApp {
       simResult: this.simResult,
       obstacles: this.obstacles,
       interferenceReport: this.interferenceReport,
-      cadBackgroundEntities: this.cadBackgroundEntities,
-      referenceAxes: this.referenceAxes,
+      cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+      referenceAxes: this._getVisibleReferenceAxes(),
       waypoints: this.viewer2D?.waypoints
     });
 
@@ -4756,8 +5090,17 @@ export class SweptPathApp {
         this.obstacles = scenario.obstacles || [];
         this.referenceAxes = scenario.referenceAxes || [];
         this.cadBackgroundEntities = scenario.backgroundEntities || [];
+        this.importedLayers = [];
+        this._registerImportedLayer({
+          name: parsedDxf?.fileName || this.currentParsedDXF?.fileName || "plano.dxf",
+          format: "dxf",
+          obstacles: this.obstacles,
+          referenceAxes: this.referenceAxes,
+          backgroundEntities: this.cadBackgroundEntities
+        });
         this._renderObstaclesListUI();
         this._updateCadBackgroundLayerUI();
+        this._renderImportedLayersUI();
 
         // Alineación PNOA si el DXF viene en UTM y el usuario la activó
         let pnoaAligned = false;
@@ -4784,8 +5127,8 @@ export class SweptPathApp {
           simResult: this.simResult,
           obstacles: this.obstacles,
           interferenceReport: this.interferenceReport,
-          cadBackgroundEntities: this.cadBackgroundEntities,
-          referenceAxes: this.referenceAxes
+          cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+          referenceAxes: this._getVisibleReferenceAxes()
         });
 
         this.viewer3D.setData({
@@ -4793,8 +5136,8 @@ export class SweptPathApp {
           simResult: this.simResult,
           obstacles: this.obstacles,
           interferenceReport: this.interferenceReport,
-          cadBackgroundEntities: this.cadBackgroundEntities,
-          referenceAxes: this.referenceAxes,
+          cadBackgroundEntities: this._getVisibleCadBackgroundEntities(),
+          referenceAxes: this._getVisibleReferenceAxes(),
           waypoints: this.viewer2D?.waypoints
         });
 

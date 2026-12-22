@@ -478,6 +478,9 @@ export function buildScenarioFromGeoJSONFiles(fileEntries, options = {}) {
   for (const entry of normalizedEntries) {
     const forcedRole = entry.role || "auto";
     const baseLayerName = entry.fileName.replace(/\.[^.]+$/, "");
+    const obsStartIdx = obstacles.length;
+    const axStartIdx = referenceAxes.length;
+    const bgStartIdx = backgroundEntities.length;
 
     for (const feat of entry.features) {
       const props = feat.properties || {};
@@ -777,6 +780,9 @@ export function buildScenarioFromGeoJSONFiles(fileEntries, options = {}) {
         });
       }
     }
+    for (let i = obsStartIdx; i < obstacles.length; i++) obstacles[i].sourceFile = entry.fileName;
+    for (let i = axStartIdx; i < referenceAxes.length; i++) referenceAxes[i].sourceFile = entry.fileName;
+    for (let i = bgStartIdx; i < backgroundEntities.length; i++) backgroundEntities[i].sourceFile = entry.fileName;
   }
 
   let maneuver = null;

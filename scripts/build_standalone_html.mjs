@@ -303,6 +303,15 @@ ${cssContent}
               <input type="file" id="inp-dxf-file" accept=".dxf,.geojson,.json" multiple style="display:none;" />
             </div>
 
+            <!-- Gestor de capas CAD / GeoJSON cargadas (Etapa 1) -->
+            <div id="imported-layers-panel-stage1" class="imported-layers-panel">
+              <div class="imported-layers-header">
+                <span class="imported-layers-title" data-i18n="imported_layers_title">🗂️ Capas CAD / GeoJSON cargadas</span>
+                <span id="imported-layers-count-stage1" class="imported-layers-badge">0</span>
+              </div>
+              <div id="imported-layers-list-stage1" class="imported-layers-list"></div>
+            </div>
+
             <div class="form-group" style="margin-top:10px;">
               <label class="form-label" for="select-scenario" data-i18n="lbl_scenario">🧪 Opción 3: Escenario de ejemplo preconfigurado</label>
               <select id="select-scenario"></select>
@@ -580,6 +589,15 @@ ${cssContent}
                   <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> <span data-i18n="chk_grid">Cuadrícula métrica</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
+                </div>
+
+                <!-- Gestor de capas CAD / GeoJSON cargadas (Etapa 4) -->
+                <div id="imported-layers-panel-stage4" class="imported-layers-panel" style="margin-top:10px;">
+                  <div class="imported-layers-header">
+                    <span class="imported-layers-title" data-i18n="imported_layers_title">🗂️ Capas CAD / GeoJSON cargadas</span>
+                    <span id="imported-layers-count-stage4" class="imported-layers-badge">0</span>
+                  </div>
+                  <div id="imported-layers-list-stage4" class="imported-layers-list"></div>
                 </div>
               </div>
             </details>
