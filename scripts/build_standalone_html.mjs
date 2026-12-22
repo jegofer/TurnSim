@@ -1119,7 +1119,23 @@ ${cssContent}
         <li><strong>Zonas restringidas / peatonales:</strong> PEATONAL, ISLETAS, RESTRICTED, ACERAS.</li>
       </ul>
 
-      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Preguntas frecuentes técnicas (FAQ)</h3>
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Significado de los estados, avisos y dictámenes</h3>
+      <p>TurnSim clasifica cada interacción y el dictamen global de la maniobra según un orden estricto de gravedad conservadora:</p>
+      <ul style="padding-left:20px;">
+        <li><strong>Holgura verificada (<code>CLEAR</code> / <code>CONFORME</code>):</strong> No se produce contacto con obstáculos, no se superan los límites de dirección ni de articulación y la distancia mínima al obstáculo más cercano cumple o supera el margen de seguridad configurado (<code>d_mín ≥ margen</code>).</li>
+        <li><strong>Margen de seguridad insuficiente (<code>MARGIN_VIOLATION</code>):</strong> No existe choque físico directo, pero la distancia mínima entre el vehículo y el obstáculo es inferior al margen de seguridad fijado (<code>0 &lt; d_mín &lt; margen</code>). Conviene ampliar ligeramente la trayectoria o revisar el obstáculo.</li>
+        <li><strong>No evaluable / Límite excedido (<code>NOT_EVALUABLE</code>):</strong> El motor no puede emitir un dictamen concluyente por una de estas dos razones:
+          <ul style="padding-left:18px;margin-top:4px;">
+            <li><em>Límite cinemático excedido:</em> en algún punto del trazado se supera el ángulo máximo de dirección (<code>δ</code>) o de articulación (<code>γ</code>) del vehículo. Aunque el aviso se muestre junto a la interacción más cercana (con su PK y su holgura real), el exceso puede haberse producido en otro PK anterior o posterior. Revise el control deslizante y las curvas de telemetría para suavizar el radio en ese punto.</li>
+            <li><em>Gálibo vertical 3D:</em> el obstáculo requiere comprobar altura libre vertical, análisis que no queda resuelto únicamente con la planta 2D.</li>
+          </ul>
+        </li>
+        <li><strong>Invasión de zona restringida (<code>RESTRICTED_INVASION</code>):</strong> La envolvente del vehículo invade un polígono marcado como zona restringida, peatonal o excluida a la circulación.</li>
+        <li><strong>Colisión geométrica (<code>COLLISION</code>):</strong> Existe solape físico directo entre la carrocería de la tractora o del remolque y un obstáculo sólido habilitado.</li>
+      </ul>
+      <p><strong>Indicador inferior de norma (<code>96/53/CE</code>):</strong> En la barra de estado inferior, el aviso «Fuera de 96/53/CE» indica que la geometría o el giro evaluado sobrepasa alguno de los parámetros de referencia de la corona europea (<code>R_ext = 12,50 m</code>, <code>R_int = 5,30 m</code> o anchura de barrido <code>7,20 m</code>); se refiere a la conformidad reglamentaria del conjunto/maniobra, no necesariamente a un choque.</p>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">6. Preguntas frecuentes técnicas (FAQ)</h3>
       <p><strong>¿Requiere conexión a un servidor para procesar planos DXF?</strong> No. El parser DXF, el motor de cálculo cinemático y los algoritmos de detección de colisiones se ejecutan íntegramente en el navegador web (100 % local en cliente), garantizando la total privacidad de planos técnicos e instalaciones industriales.</p>
       <p><strong>¿Qué formatos vectoriales permite exportar?</strong> Informes de auditoría técnica en PDF estructurado, planos vectoriales multicapa en CAD DXF con capas independientes para envolventes y cotas de barrido, e ilustraciones vectoriales SVG a escala métrica 1:1.</p>
     </article>
@@ -1150,7 +1166,23 @@ ${cssContent}
         <li><strong>Restricted / pedestrian zones:</strong> PEATONAL, ISLETAS, RESTRICTED, ACERAS.</li>
       </ul>
 
-      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Technical FAQ</h3>
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">5. Meaning of Statuses, Warnings, and Findings</h3>
+      <p>TurnSim classifies each obstacle interaction and the overall maneuver verdict using a strict conservative severity order:</p>
+      <ul style="padding-left:20px;">
+        <li><strong>Verified clearance (<code>CLEAR</code> / <code>COMPLIANT</code>):</strong> No obstacle contact occurs, steering and articulation limits are respected, and minimum clearance meets or exceeds the configured safety margin (<code>d_min ≥ margin</code>).</li>
+        <li><strong>Insufficient safety margin (<code>MARGIN_VIOLATION</code>):</strong> There is no direct physical collision, but the minimum distance to an obstacle falls below the configured safety margin (<code>0 &lt; d_min &lt; margin</code>). Consider widening the path slightly or checking the obstacle.</li>
+        <li><strong>Not evaluable / Limit exceeded (<code>NOT_EVALUABLE</code>):</strong> The solver cannot issue a conclusive verdict for one of two reasons:
+          <ul style="padding-left:18px;margin-top:4px;">
+            <li><em>Kinematic limit exceeded:</em> at some station along the path, the vehicle's maximum steering angle (<code>δ</code>) or articulation angle (<code>γ</code>) is exceeded. Even though the message is displayed alongside the closest interaction (with its PK and actual clearance), the exceedance itself may occur at a different PK along the maneuver. Check the timeline slider and telemetry curves to ease the turn radius there.</li>
+            <li><em>3D vertical clearance:</em> the obstacle requires checking vertical overhead clearance, which cannot be resolved from the 2D plan alone.</li>
+          </ul>
+        </li>
+        <li><strong>Restricted zone invasion (<code>RESTRICTED_INVASION</code>):</strong> The vehicle envelope encroaches into a polygon marked as a restricted, pedestrian, or no-go zone.</li>
+        <li><strong>Geometric collision (<code>COLLISION</code>):</strong> Direct physical overlap occurs between the tractor or trailer body and an enabled solid obstacle.</li>
+      </ul>
+      <p><strong>Bottom regulatory indicator (<code>96/53/EC</code>):</strong> In the bottom status bar, «Out of 96/53/EC» means the vehicle geometry or evaluated turn exceeds one of the European turning-annulus reference values (<code>R_ext = 12.50 m</code>, <code>R_int = 5.30 m</code>, or swept width <code>7.20 m</code>); it relates to regulatory compliance rather than necessarily indicating a collision.</p>
+
+      <h3 style="color:#38bdf8;margin-top:16px;margin-bottom:6px;">6. Technical FAQ</h3>
       <p><strong>Does DXF processing require a backend server?</strong> No. The DXF parser, kinematic solver, and collision detector run 100% locally in your browser, keeping industrial and civil engineering drawings completely private.</p>
       <p><strong>Which export formats are supported?</strong> Structured printable/PDF technical audit reports, Markdown reports, multi-layer CAD DXF drawings, and true 1:1 metric scale SVG diagrams.</p>
     </article>
