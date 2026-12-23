@@ -758,6 +758,15 @@ ${cssContent}
             <span id="calc-indicator-text" data-i18n="calc_indicator_text">Calculando trayectoria y envolventes de barrido...</span>
           </div>
 
+          <!-- Superposición visual al arrastrar archivos sobre el visor (2D / 3D / Split) -->
+          <div id="viewport-drop-overlay" class="viewport-drop-overlay" style="display:none;" aria-hidden="true">
+            <div class="viewport-drop-card">
+              <div class="viewport-drop-icon">📂</div>
+              <div class="viewport-drop-title" data-i18n="viewport_drop_title">Suelte aquí para abrir en TurnSim</div>
+              <div class="viewport-drop-hint" data-i18n="viewport_drop_hint">Proyecto de simulación (.turnsim.json), GeoJSON (.geojson) o plano CAD (.dxf)</div>
+            </div>
+          </div>
+
           <!-- Panel 2D (Planta técnica principal) -->
           <div id="pane-2d" class="viewport-pane">
             <div class="pane-badge" data-i18n="badge_pane_2d">PLANTA TÉCNICA 2D (MÉTRICA CAD/GIS)</div>

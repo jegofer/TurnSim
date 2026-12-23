@@ -4216,6 +4216,138 @@ export class SweptPathApp {
         }
       });
     }
+
+    this._initViewportDropUI();
+  }
+
+  _initViewportDropUI() {
+    const viewportsGrid = document.getElementById("viewports-grid");
+    const overlay = document.getElementById("viewport-drop-overlay");
+    if (!viewportsGrid || !overlay) return;
+
+    const hasDraggedFiles = (e) => {
+      const types = e.dataTransfer?.types;
+      if (!types) return false;
+      return Array.from(types).includes("Files");
+    };
+
+    // Evitar que el navegador abra el archivo en una pestaña nueva si se suelta fuera de la zona exacta
+    window.addEventListener("dragover", (e) => {
+      if (hasDraggedFiles(e)) e.preventDefault();
+    });
+    window.addEventListener("drop", (e) => {
+      if (hasDraggedFiles(e)) e.preventDefault();
+    });
+
+    let dragDepth = 0;
+    const hideOverlay = () => {
+      dragDepth = 0;
+      overlay.style.display = "none";
+    };
+
+    viewportsGrid.addEventListener("dragenter", (e) => {
+      if (!hasDraggedFiles(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      overlay.style.display = "flex";
+    });
+
+    viewportsGrid.addEventListener("dragover", (e) => {
+      if (!hasDraggedFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      if (overlay.style.display === "none") overlay.style.display = "flex";
+    });
+
+    viewportsGrid.addEventListener("dragleave", (e) => {
+      if (!hasDraggedFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        overlay.style.display = "none";
+      }
+    });
+
+    viewportsGrid.addEventListener("drop", async (e) => {
+      if (!hasDraggedFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hideOverlay();
+
+      const files = Array.from(e.dataTransfer?.files || []).filter(Boolean);
+      if (files.length === 0) return;
+
+      // Capturar handles sincrónicamente antes de cualquier await (File System Access API en Chrome/Edge)
+      const items = Array.from(e.dataTransfer?.items || []);
+      const handlePromises = items.map((item) => {
+        if (item && item.kind === "file" && typeof item.getAsFileSystemHandle === "function") {
+          return item.getAsFileSystemHandle().catch(() => null);
+        }
+        return Promise.resolve(null);
+      });
+      const handles = await Promise.all(handlePromises);
+      const handleByFile = new Map();
+      files.forEach((f, idx) => {
+        const h = handles[idx];
+        if (h && h.kind === "file") {
+          handleByFile.set(f, h);
+        }
+      });
+
+      await this._handleDroppedFiles(files, handleByFile);
+    });
+  }
+
+  async _handleDroppedFiles(files, handleByFile = new Map()) {
+    if (!Array.isArray(files) || files.length === 0) return;
+
+    // 1. Detectar explícitamente archivos de proyecto TurnSim (.turnsim.json)
+    const explicitProject = files.find((f) => (f.name || "").toLowerCase().endsWith(".turnsim.json"));
+    if (explicitProject) {
+      this.importSessionJSON(explicitProject, handleByFile.get(explicitProject) || null);
+      return;
+    }
+
+    const geoFiles = [];
+    const dxfFiles = [];
+    let detectedProjectFile = null;
+
+    for (const f of files) {
+      const lower = (f.name || "").toLowerCase();
+      if (lower.endsWith(".dxf")) {
+        dxfFiles.push(f);
+      } else if (lower.endsWith(".geojson")) {
+        geoFiles.push(f);
+      } else if (lower.endsWith(".json")) {
+        try {
+          const text = await this._readFileAsText(f);
+          const parsed = JSON.parse(text);
+          if (parsed && typeof parsed === "object" && parsed.vehicle && parsed.maneuver) {
+            detectedProjectFile = f;
+            break;
+          }
+          if (parsed && typeof parsed === "object" && (parsed.type === "FeatureCollection" || parsed.type === "Feature" || parsed.type === "GeometryCollection")) {
+            geoFiles.push(f);
+          }
+        } catch {
+          // Si falla el parseo JSON, se ignora y se informará formato no compatible si no hay otros archivos válidos
+        }
+      }
+    }
+
+    if (detectedProjectFile) {
+      this.importSessionJSON(detectedProjectFile, handleByFile.get(detectedProjectFile) || null);
+      return;
+    }
+    if (geoFiles.length > 0) {
+      this._loadGeoJsonFiles(geoFiles);
+      return;
+    }
+    if (dxfFiles.length > 0) {
+      this._loadDxfFile(dxfFiles[0]);
+      return;
+    }
+
+    this.showToast(this.i18n.t("viewport_drop_unsupported"), "warning", 3500);
   }
 
   _loadVectorFiles(fileList) {
