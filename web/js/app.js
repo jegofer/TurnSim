@@ -17,7 +17,8 @@ import { buildSegmentsFromWaypoints, buildSegmentsFromSplineWaypoints, sampleCat
 import { buildCompleteSimulationResult } from "./engine/envelope.js";
 import {
   PRESET_SCENARIOS,
-  evaluateObstacleInterferences
+  evaluateObstacleInterferences,
+  getObstacleVertices
 } from "./engine/collisions.js";
 import {
   generateSVGDiagram,
@@ -4292,19 +4293,444 @@ export class SweptPathApp {
     return (this.cadBackgroundEntities || []).filter((e) => !this._isSourceHidden(e?._sourceId));
   }
 
-  _registerImportedLayer({ name, format, obstacles = [], referenceAxes = [], backgroundEntities = [] }) {
+  _registerImportedLayer({ name, format, role = null, obstacles = [], referenceAxes = [], backgroundEntities = [] }) {
     const id = `src_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     for (const o of obstacles) if (o) o._sourceId = id;
     for (const a of referenceAxes) if (a) a._sourceId = id;
     for (const b of backgroundEntities) if (b) b._sourceId = id;
     if (!Array.isArray(this.importedLayers)) this.importedLayers = [];
+    const validRoles = new Set(["obstacles", "boundaries", "restricted", "background", "reference_axes"]);
     this.importedLayers.push({
       id,
       name: name || (format === "dxf" ? "plano.dxf" : "escenario.geojson"),
       format: format === "dxf" ? "dxf" : "geojson",
+      role: validRoles.has(role) ? role : null,
       visible: true
     });
     return id;
+  }
+
+  _getImportedLayerRoleMeta(role) {
+    const t = (k) => this.i18n.t(k);
+    const map = {
+      obstacles: {
+        role: "obstacles",
+        shortLabel: t("layer_role_obstacles_short"),
+        label: t("layer_role_obstacles"),
+        desc: t("layer_role_obstacles_desc"),
+        color: "#ef4444"
+      },
+      boundaries: {
+        role: "boundaries",
+        shortLabel: t("layer_role_boundaries_short"),
+        label: t("layer_role_boundaries"),
+        desc: t("layer_role_boundaries_desc"),
+        color: "#f59e0b"
+      },
+      restricted: {
+        role: "restricted",
+        shortLabel: t("layer_role_restricted_short"),
+        label: t("layer_role_restricted"),
+        desc: t("layer_role_restricted_desc"),
+        color: "#eab308"
+      },
+      background: {
+        role: "background",
+        shortLabel: t("layer_role_background_short"),
+        label: t("layer_role_background"),
+        desc: t("layer_role_background_desc"),
+        color: "#64748b"
+      },
+      reference_axes: {
+        role: "reference_axes",
+        shortLabel: t("layer_role_reference_axes_short"),
+        label: t("layer_role_reference_axes"),
+        desc: t("layer_role_reference_axes_desc"),
+        color: "#06b6d4"
+      },
+      mixed: {
+        role: "mixed",
+        shortLabel: t("layer_role_mixed_short"),
+        label: t("layer_role_mixed"),
+        desc: "",
+        color: "#94a3b8"
+      }
+    };
+    return map[role] || map.background;
+  }
+
+  _inferImportedLayerRole(layerId) {
+    const roles = new Set();
+    for (const o of this.obstacles || []) {
+      if (o?._sourceId !== layerId) continue;
+      if (o.type === "road_edge" || o.type === "boundary") {
+        roles.add("boundaries");
+      } else if (o.type === "restricted_zone") {
+        roles.add("restricted");
+      } else {
+        roles.add("obstacles");
+      }
+    }
+    if ((this.referenceAxes || []).some((a) => a?._sourceId === layerId)) {
+      roles.add("reference_axes");
+    }
+    if ((this.cadBackgroundEntities || []).some((b) => b?._sourceId === layerId)) {
+      roles.add("background");
+    }
+    if (roles.size === 1) return [...roles][0];
+    if (roles.size > 1) return "mixed";
+    const layer = (this.importedLayers || []).find((l) => l.id === layerId);
+    return layer?.role || "background";
+  }
+
+  _changeImportedLayerRole(layerId, newRole) {
+    const validRoles = new Set(["obstacles", "boundaries", "restricted", "background", "reference_axes"]);
+    if (!validRoles.has(newRole) || !Array.isArray(this.importedLayers)) return;
+    const layer = this.importedLayers.find((l) => l.id === layerId);
+    if (!layer) return;
+
+    const baseLayerName = (layer.name || "capa").replace(/\.[^.]+$/, "");
+    const circleToRing = (cx, cy, r, segments = 24) => {
+      const pts = [];
+      for (let i = 0; i <= segments; i++) {
+        const ang = (i / segments) * Math.PI * 2;
+        pts.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+      }
+      return pts;
+    };
+    const ensureClosedRing = (verts) => {
+      if (!Array.isArray(verts) || verts.length < 3) return verts;
+      const first = verts[0];
+      const last = verts[verts.length - 1];
+      if (Math.hypot(first[0] - last[0], first[1] - last[1]) > 1e-6) {
+        return [...verts, [first[0], first[1]]];
+      }
+      return verts;
+    };
+
+    const extracted = [];
+    for (const o of this.obstacles || []) {
+      if (o?._sourceId !== layerId) continue;
+      let origCircle = o._origCircle ? { ...o._origCircle } : null;
+      let vertices = [];
+      let origClosed = false;
+      if (o.shape === "circle" || origCircle) {
+        origCircle = origCircle || {
+          x: Number(o.x),
+          y: Number(o.y),
+          radius: Number(o.radius || 0.35),
+          heightM: Number(o.heightM || 3.0)
+        };
+        vertices = circleToRing(origCircle.x, origCircle.y, origCircle.radius);
+        origClosed = true;
+      } else if (Array.isArray(o.vertices) && o.vertices.length >= 2) {
+        vertices = o.vertices.map(([x, y]) => [Number(x), Number(y)]);
+        origClosed = o._origClosed !== undefined ? Boolean(o._origClosed) : (o.shape === "polygon");
+      } else {
+        const fallback = getObstacleVertices(o);
+        if (Array.isArray(fallback) && fallback.length >= 2) {
+          vertices = fallback.map(([x, y]) => [Number(x), Number(y)]);
+          origClosed = o.shape !== "polyline" && o.shape !== "arc_curb";
+        }
+      }
+      if (vertices.length < 2) continue;
+      extracted.push({
+        id: o.id || null,
+        name: o.name || null,
+        cadLayer: o.layer || baseLayerName,
+        sourceFile: o.sourceFile || layer.name,
+        vertices,
+        origClosed,
+        origCircle,
+        origHeightM: o._origHeightM !== undefined ? o._origHeightM : o.heightM,
+        prevEnabled: o._hiddenByLayer ? (o._prevEnabled !== false) : (o.enabled !== false)
+      });
+    }
+
+    for (const a of this.referenceAxes || []) {
+      if (a?._sourceId !== layerId) continue;
+      const origCircle = a._origCircle ? { ...a._origCircle } : null;
+      const vertices = Array.isArray(a.vertices)
+        ? a.vertices.map(([x, y]) => [Number(x), Number(y)])
+        : (origCircle ? circleToRing(origCircle.x, origCircle.y, origCircle.radius) : []);
+      if (vertices.length < 2) continue;
+      extracted.push({
+        id: a.id || null,
+        name: a.name || null,
+        cadLayer: a.layer || baseLayerName,
+        sourceFile: a.sourceFile || layer.name,
+        vertices,
+        origClosed: a._origClosed !== undefined ? Boolean(a._origClosed) : Boolean(a.closed),
+        origCircle,
+        origHeightM: a._origHeightM,
+        prevEnabled: true
+      });
+    }
+
+    for (const b of this.cadBackgroundEntities || []) {
+      if (b?._sourceId !== layerId) continue;
+      const origCircle = b._origCircle ? { ...b._origCircle } : null;
+      const vertices = Array.isArray(b.vertices)
+        ? b.vertices.map(([x, y]) => [Number(x), Number(y)])
+        : (origCircle ? circleToRing(origCircle.x, origCircle.y, origCircle.radius) : []);
+      if (vertices.length < 2) continue;
+      extracted.push({
+        id: b.id || null,
+        name: b.name || null,
+        cadLayer: b.layer || baseLayerName,
+        sourceFile: b.sourceFile || layer.name,
+        vertices,
+        origClosed: b._origClosed !== undefined ? Boolean(b._origClosed) : Boolean(b.closed),
+        origCircle,
+        origHeightM: b._origHeightM,
+        prevEnabled: true
+      });
+    }
+
+    this.obstacles = (this.obstacles || []).filter((o) => o?._sourceId !== layerId);
+    this.referenceAxes = (this.referenceAxes || []).filter((a) => a?._sourceId !== layerId);
+    this.cadBackgroundEntities = (this.cadBackgroundEntities || []).filter((b) => b?._sourceId !== layerId);
+
+    const isHidden = layer.visible === false;
+    const prefix = layer.format === "dxf" ? "dxf" : "geo";
+    const stamp = Date.now().toString(36);
+
+    if (newRole === "obstacles" || newRole === "boundaries" || newRole === "restricted") {
+      const obsType = newRole === "boundaries"
+        ? "road_edge"
+        : (newRole === "restricted" ? "restricted_zone" : "building");
+      const obsColor = newRole === "boundaries"
+        ? "#f59e0b"
+        : (newRole === "restricted" ? "#eab308" : "#ef4444");
+
+      extracted.forEach((item, idx) => {
+        const enabledProps = isHidden
+          ? { enabled: false, _hiddenByLayer: true, _prevEnabled: item.prevEnabled !== false }
+          : { enabled: item.prevEnabled !== false };
+
+        if (item.origCircle) {
+          this.obstacles.push({
+            id: item.id || `${prefix}_pt_${stamp}_${idx + 1}`,
+            name: item.name || `Pilar / Punto (${baseLayerName} #${idx + 1})`,
+            type: newRole === "obstacles" ? "column" : obsType,
+            shape: "circle",
+            x: item.origCircle.x,
+            y: item.origCircle.y,
+            radius: item.origCircle.radius,
+            heightM: Number(item.origCircle.heightM || 3.0),
+            color: newRole === "obstacles" ? "#f97316" : obsColor,
+            layer: item.cadLayer,
+            sourceFile: item.sourceFile,
+            _sourceId: layerId,
+            _origCircle: { ...item.origCircle },
+            _origClosed: true,
+            _origHeightM: item.origHeightM,
+            ...enabledProps
+          });
+          return;
+        }
+
+        const isClosed = newRole === "boundaries" ? false : (item.origClosed && item.vertices.length >= 3);
+        const verts = (newRole === "boundaries" && item.origClosed)
+          ? ensureClosedRing(item.vertices)
+          : item.vertices;
+        const heightM = newRole === "obstacles"
+          ? Number(item.origHeightM || 3.5)
+          : 0.25;
+
+        this.obstacles.push({
+          id: item.id || `${prefix}_obs_${stamp}_${idx + 1}`,
+          name: item.name || `Obstáculo (${baseLayerName} #${idx + 1})`,
+          type: obsType,
+          shape: isClosed ? "polygon" : "polyline",
+          vertices: verts,
+          color: obsColor,
+          heightM,
+          layer: item.cadLayer,
+          sourceFile: item.sourceFile,
+          _sourceId: layerId,
+          _origClosed: Boolean(item.origClosed),
+          _origHeightM: item.origHeightM,
+          ...enabledProps
+        });
+      });
+    } else if (newRole === "background") {
+      extracted.forEach((item) => {
+        this.cadBackgroundEntities.push({
+          id: item.id || undefined,
+          name: item.name || undefined,
+          layer: item.cadLayer,
+          sourceFile: item.sourceFile,
+          vertices: item.vertices,
+          closed: Boolean(item.origClosed),
+          color: "#64748b",
+          _sourceId: layerId,
+          _origClosed: Boolean(item.origClosed),
+          _origCircle: item.origCircle ? { ...item.origCircle } : undefined,
+          _origHeightM: item.origHeightM
+        });
+      });
+    } else if (newRole === "reference_axes") {
+      extracted.forEach((item, idx) => {
+        const verts = item.origClosed ? ensureClosedRing(item.vertices) : item.vertices;
+        this.referenceAxes.push({
+          id: item.id || `${prefix}_axis_${stamp}_${idx + 1}`,
+          name: item.name || `Eje vial (${baseLayerName} #${idx + 1})`,
+          layer: item.cadLayer,
+          sourceFile: item.sourceFile,
+          vertices: verts,
+          closed: Boolean(item.origClosed),
+          _sourceId: layerId,
+          _origClosed: Boolean(item.origClosed),
+          _origCircle: item.origCircle ? { ...item.origCircle } : undefined,
+          _origHeightM: item.origHeightM
+        });
+      });
+    }
+
+    layer.role = newRole;
+
+    this._renderObstaclesListUI();
+    this._updateCadBackgroundLayerUI();
+    this._renderImportedLayersUI();
+
+    const visAxes = this._getVisibleReferenceAxes();
+    const visBg = this._getVisibleCadBackgroundEntities();
+    this.viewer2D.setData({
+      vehicle: this.vehicle,
+      simResult: this.simResult,
+      obstacles: this.obstacles,
+      interferenceReport: this.interferenceReport,
+      cadBackgroundEntities: visBg,
+      referenceAxes: visAxes
+    });
+    const data3D = {
+      vehicle: this.vehicle,
+      simResult: this.simResult,
+      obstacles: this.obstacles,
+      interferenceReport: this.interferenceReport,
+      cadBackgroundEntities: visBg,
+      referenceAxes: visAxes,
+      waypoints: this.viewer2D?.waypoints
+    };
+    if (this.viewMode === "2d") {
+      this._pending3DData = data3D;
+    } else {
+      this._pending3DData = null;
+      this.viewer3D.setData(data3D);
+    }
+
+    if (this.simResult && this.maneuver?.segments?.length > 0) {
+      this._recomputeInterferencesOnly();
+    }
+    this.history.pushState(this.getSnapshot());
+    this._updateUndoRedoButtonsUI();
+    this._scheduleAutosave();
+
+    const meta = this._getImportedLayerRoleMeta(newRole);
+    this.showToast(
+      this.i18n.t("imported_layer_role_updated")
+        .replace("{name}", layer.name)
+        .replace("{role}", meta.label),
+      "success",
+      3000
+    );
+  }
+
+  _showEditImportedLayerModal(layerId) {
+    const layer = (this.importedLayers || []).find((l) => l.id === layerId);
+    if (!layer) return;
+
+    const existing = document.getElementById("layer-role-modal-container");
+    if (existing) existing.remove();
+
+    const currentRole = this._inferImportedLayerRole(layerId);
+    const currentMeta = this._getImportedLayerRoleMeta(currentRole);
+    const defaultSelectRole = currentRole === "mixed" ? "obstacles" : currentRole;
+    const roleKeys = ["obstacles", "boundaries", "restricted", "background", "reference_axes"];
+
+    const obsCount = (this.obstacles || []).filter((o) => o?._sourceId === layerId).length;
+    const axesCount = (this.referenceAxes || []).filter((a) => a?._sourceId === layerId).length;
+    const bgCount = (this.cadBackgroundEntities || []).filter((b) => b?._sourceId === layerId).length;
+    const isEn = (this.i18n?.currentLang || "es") === "en";
+    const countParts = [];
+    if (obsCount > 0) countParts.push(`${obsCount} ${isEn ? "obs." : "obst."}`);
+    if (axesCount > 0) countParts.push(`${axesCount} ${isEn ? (axesCount === 1 ? "axis" : "axes") : (axesCount === 1 ? "eje" : "ejes")}`);
+    if (bgCount > 0) countParts.push(`${bgCount} ${isEn ? "bg" : "fondo"}`);
+    const countSummary = countParts.length > 0 ? countParts.join(" · ") : (isEn ? "0 items" : "0 elem.");
+
+    const optsHtml = roleKeys.map((rk) => {
+      const m = this._getImportedLayerRoleMeta(rk);
+      return `<option value="${rk}" ${rk === defaultSelectRole ? "selected" : ""}>${escapeHTML(m.label)}</option>`;
+    }).join("");
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "layer-role-modal-container";
+    backdrop.className = "modal-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-labelledby", "modal-layer-role-title");
+
+    backdrop.innerHTML = `
+      <div class="modal-dialog" style="max-width:460px;">
+        <div class="modal-header">
+          <h3 id="modal-layer-role-title">${escapeHTML(this.i18n.t("imported_layer_modal_title"))}</h3>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-layer-role-close" aria-label="${escapeHTML(this.i18n.t("imported_layer_modal_cancel"))}">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="layer-field-row" style="margin-bottom:10px;padding:8px 10px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:6px;">
+            <div class="layer-field-label" style="margin-bottom:4px;">
+              <span style="font-weight:600;color:var(--text-main);word-break:break-word;">📄 ${escapeHTML(layer.name)}</span>
+              <span class="imported-layer-fmt fmt-${layer.format === "dxf" ? "dxf" : "geojson"}">${layer.format === "dxf" ? "DXF" : "GEOJSON"}</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-secondary);">
+              ${escapeHTML(this.i18n.t("imported_layer_modal_current"))}: <strong style="color:var(--text-main);">${escapeHTML(currentMeta.label)}</strong> · ${escapeHTML(countSummary)}
+            </div>
+          </div>
+          ${currentRole === "mixed" ? `<div class="layer-mixed-warning">${escapeHTML(this.i18n.t("imported_layer_mixed_warning"))}</div>` : ""}
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="sel-edit-layer-role">${escapeHTML(this.i18n.t("imported_layer_modal_role_lbl"))}</label>
+            <select id="sel-edit-layer-role" style="width:100%;">${optsHtml}</select>
+            <div id="edit-layer-role-desc" class="layer-role-desc-box">${escapeHTML(this._getImportedLayerRoleMeta(defaultSelectRole).desc)}</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-layer-role-cancel">${escapeHTML(this.i18n.t("imported_layer_modal_cancel"))}</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-layer-role-apply">${escapeHTML(this.i18n.t("imported_layer_modal_apply"))}</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    const sel = document.getElementById("sel-edit-layer-role");
+    const descEl = document.getElementById("edit-layer-role-desc");
+    const closeModal = () => {
+      window.removeEventListener("keydown", onKeydown);
+      backdrop.remove();
+    };
+    const onKeydown = (e) => {
+      if (e.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKeydown);
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    sel.addEventListener("change", () => {
+      const m = this._getImportedLayerRoleMeta(sel.value);
+      if (descEl) descEl.textContent = m.desc;
+    });
+    document.getElementById("btn-layer-role-close").addEventListener("click", closeModal);
+    document.getElementById("btn-layer-role-cancel").addEventListener("click", closeModal);
+    document.getElementById("btn-layer-role-apply").addEventListener("click", () => {
+      const chosenRole = sel.value;
+      closeModal();
+      if (chosenRole && chosenRole !== currentRole) {
+        this._changeImportedLayerRole(layerId, chosenRole);
+      }
+    });
+    sel.focus();
   }
 
   _reconstructImportedLayersIfMissing() {
@@ -4467,6 +4893,7 @@ export class SweptPathApp {
     const layers = Array.isArray(this.importedLayers) ? this.importedLayers : [];
     const isEn = (this.i18n?.currentLang || "es") === "en";
     const toggleTitle = this.i18n.t("imported_layer_toggle_title");
+    const editTitle = this.i18n.t("imported_layer_edit_title");
     const deleteTitle = this.i18n.t("imported_layer_delete_title");
     const emptyText = this.i18n.t("imported_layers_empty");
 
@@ -4495,14 +4922,22 @@ export class SweptPathApp {
         const obsCount = (this.obstacles || []).filter((o) => o?._sourceId === layer.id).length;
         const axesCount = (this.referenceAxes || []).filter((a) => a?._sourceId === layer.id).length;
         const bgCount = (this.cadBackgroundEntities || []).filter((b) => b?._sourceId === layer.id).length;
-        const metaParts = [];
+        const roleKey = this._inferImportedLayerRole(layer.id);
+        const roleMeta = this._getImportedLayerRoleMeta(roleKey);
+        const metaParts = [roleMeta.shortLabel];
         if (obsCount > 0) metaParts.push(`${obsCount} ${isEn ? "obs." : "obst."}`);
         if (axesCount > 0) metaParts.push(`${axesCount} ${isEn ? (axesCount === 1 ? "axis" : "axes") : (axesCount === 1 ? "eje" : "ejes")}`);
         if (bgCount > 0) metaParts.push(`${bgCount} ${isEn ? "bg" : "fondo"}`);
-        const metaText = metaParts.length > 0 ? metaParts.join(" · ") : (isEn ? "0 items" : "0 elem.");
+        if (metaParts.length === 1) metaParts.push(isEn ? "0 items" : "0 elem.");
+        const metaText = metaParts.join(" · ");
 
         const row = document.createElement("div");
         row.className = `imported-layer-row${layer.visible === false ? " is-hidden" : ""}`;
+        row.title = editTitle;
+        row.addEventListener("dblclick", (e) => {
+          if (e.target && e.target.closest("input, button")) return;
+          this._showEditImportedLayerModal(layer.id);
+        });
 
         const chk = document.createElement("input");
         chk.type = "checkbox";
@@ -4523,7 +4958,7 @@ export class SweptPathApp {
         const nameEl = document.createElement("span");
         nameEl.className = "imported-layer-name";
         nameEl.textContent = layer.name;
-        nameEl.title = layer.name;
+        nameEl.title = `${layer.name} — ${editTitle}`;
 
         const metaEl = document.createElement("span");
         metaEl.className = "imported-layer-meta";
@@ -4532,19 +4967,32 @@ export class SweptPathApp {
         info.appendChild(nameEl);
         info.appendChild(metaEl);
 
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "imported-layer-edit";
+        editBtn.textContent = "⚙️";
+        editBtn.title = editTitle;
+        editBtn.setAttribute("aria-label", `${editTitle}: ${layer.name}`);
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this._showEditImportedLayerModal(layer.id);
+        });
+
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "imported-layer-del";
         delBtn.textContent = "🗑️";
         delBtn.title = deleteTitle;
         delBtn.setAttribute("aria-label", `${deleteTitle}: ${layer.name}`);
-        delBtn.addEventListener("click", () => {
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
           this._deleteImportedLayer(layer.id);
         });
 
         row.appendChild(chk);
         row.appendChild(badge);
         row.appendChild(info);
+        row.appendChild(editBtn);
         row.appendChild(delBtn);
         listEl.appendChild(row);
       }
@@ -4717,7 +5165,11 @@ export class SweptPathApp {
           sharedOrigin: appendMode ? effectiveGeoOrigin : null
         });
 
-        this._applyGeoJsonScenario(scenario, inspectedFiles.map((f) => f.fileName), appendMode);
+        const fileRoles = {};
+        for (const e of entries) {
+          if (e.fileName && e.role && e.role !== "auto") fileRoles[e.fileName] = e.role;
+        }
+        this._applyGeoJsonScenario(scenario, inspectedFiles.map((f) => f.fileName), appendMode, fileRoles);
         closeModal();
       } catch (err) {
         console.error("Error al aplicar capas GeoJSON:", err);
@@ -4726,7 +5178,7 @@ export class SweptPathApp {
     });
   }
 
-  _applyGeoJsonScenario(scenario, fileNames = [], appendMode = false) {
+  _applyGeoJsonScenario(scenario, fileNames = [], appendMode = false, fileRoles = {}) {
     this.selectedScenarioId = "custom_geojson";
     const scSelect = document.getElementById("select-scenario");
     if (scSelect) {
@@ -4779,6 +5231,7 @@ export class SweptPathApp {
         this._registerImportedLayer({
           name: fname,
           format: "geojson",
+          role: fileRoles[fname] || null,
           obstacles: grp.obstacles,
           referenceAxes: grp.referenceAxes,
           backgroundEntities: grp.backgroundEntities
