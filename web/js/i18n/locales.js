@@ -236,6 +236,10 @@ export const LOCALES = {
     btn_measure_active: "📏 Medir [Activo]",
     btn_fit_2d: "⊡ Encuadrar 2D",
     btn_fit_3d: "⊡ Encuadrar 3D",
+    btn_fit_traj_2d: "🎯 Encuadrar trayectoria",
+    btn_fit_traj_3d: "🎯 Encuadrar trayectoria",
+    btn_fit_traj_title: "Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo",
+    toast_no_trajectory_to_fit: "No hay ninguna trayectoria o vehículo activo para encuadrar.",
     legend_title: "📋 Leyenda de líneas y barrido",
 
     // Panel de Curvas PK
@@ -529,6 +533,10 @@ export const LOCALES = {
     btn_measure_active: "📏 Measuring [Active]",
     btn_fit_2d: "⊡ Fit 2D",
     btn_fit_3d: "⊡ Fit 3D",
+    btn_fit_traj_2d: "🎯 Fit trajectory",
+    btn_fit_traj_3d: "🎯 Fit trajectory",
+    btn_fit_traj_title: "Zoom to the extent of the vehicle trajectory and swept envelope layers",
+    toast_no_trajectory_to_fit: "No active vehicle trajectory to zoom to.",
     legend_title: "📋 Legend & Swept Layers",
 
     // PK Curves Panel

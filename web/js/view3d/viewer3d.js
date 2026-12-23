@@ -338,6 +338,79 @@ export class Viewer3D {
     this.markDirty(15);
   }
 
+  fitToTrajectory() {
+    if (!this.available) return false;
+    let minX = +Infinity;
+    let minY = +Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    const addPt = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    };
+
+    if (this.simResult) {
+      if (Array.isArray(this.simResult.states) && this.simResult.states.length > 0) {
+        for (const s of this.simResult.states) {
+          if (s.tractorPolygon) {
+            for (const p of s.tractorPolygon) addPt(p[0], p[1]);
+          }
+          if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+            for (const tr of s.trailers) {
+              if (tr.polygon) {
+                for (const p of tr.polygon) addPt(p[0], p[1]);
+              }
+            }
+          } else if (s.trailerPolygon) {
+            for (const p of s.trailerPolygon) addPt(p[0], p[1]);
+          }
+        }
+      }
+      const envIslands = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+        ? this.simResult.envelopePolygons
+        : (Array.isArray(this.simResult.envelope) && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+      for (const isl of envIslands) {
+        for (const p of isl || []) addPt(p[0], p[1]);
+      }
+      if (this.layers?.margin !== false) {
+        const marginIslands = Array.isArray(this.simResult.marginEnvelopePolygons) && this.simResult.marginEnvelopePolygons.length > 0
+          ? this.simResult.marginEnvelopePolygons
+          : (Array.isArray(this.simResult.marginEnvelope) && this.simResult.marginEnvelope.length >= 3 ? [this.simResult.marginEnvelope] : []);
+        for (const isl of marginIslands) {
+          for (const p of isl || []) addPt(p[0], p[1]);
+        }
+      }
+    }
+
+    for (const wp of this.waypoints || []) {
+      const px = Array.isArray(wp) ? wp[0] : (wp?.x ?? NaN);
+      const py = Array.isArray(wp) ? wp[1] : (wp?.y ?? NaN);
+      addPt(px, py);
+    }
+
+    if (!Number.isFinite(minX)) {
+      return false;
+    }
+
+    const cx = 0.5 * (minX + maxX);
+    const cy = 0.5 * (minY + maxY);
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const pad = Math.max(4, Math.max(rawW, rawH) * 0.14);
+    const spanX = Math.max(12, rawW + pad * 2);
+    const spanY = Math.max(12, rawH + pad * 2);
+    const span = Math.max(16, Math.max(spanX, spanY));
+    this.controls.target.set(cx, 0, -cy);
+    this.camera.position.set(cx + span * 0.45, span * 0.75, -cy + span * 0.75);
+    this.controls.update();
+    this.markDirty(15);
+    return true;
+  }
+
   _clearGroup(group) {
     if (!group) return;
     group.traverse((obj) => {

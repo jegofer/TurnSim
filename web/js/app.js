@@ -1820,9 +1820,25 @@ export class SweptPathApp {
     document.getElementById("btn-fit-2d").addEventListener("click", () => {
       this.viewer2D.fitToScene();
     });
+    const btnFitTraj2D = document.getElementById("btn-fit-traj-2d");
+    if (btnFitTraj2D) {
+      btnFitTraj2D.addEventListener("click", () => {
+        if (!this.viewer2D.fitToTrajectory()) {
+          this.showToast(this.i18n.t("toast_no_trajectory_to_fit"), "info", 2600);
+        }
+      });
+    }
     document.getElementById("btn-fit-3d").addEventListener("click", () => {
       this.viewer3D.fitToScene();
     });
+    const btnFitTraj3D = document.getElementById("btn-fit-traj-3d");
+    if (btnFitTraj3D) {
+      btnFitTraj3D.addEventListener("click", () => {
+        if (!this.viewer3D.fitToTrajectory()) {
+          this.showToast(this.i18n.t("toast_no_trajectory_to_fit"), "info", 2600);
+        }
+      });
+    }
 
     // Control de Deshacer / Rehacer (UX-07)
     const btnUndo = document.getElementById("btn-undo");

@@ -779,6 +779,7 @@ ${cssContent}
                 <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
                 <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
                 <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
+                <button type="button" id="btn-fit-traj-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo" data-i18n="btn_fit_traj_2d" data-i18n-title="btn_fit_traj_title">🎯 Encuadrar trayectoria</button>
               </div>
               <span id="measure-result-pill" class="measure-result-floating" style="display:none;"></span>
             </div>
@@ -796,6 +797,7 @@ ${cssContent}
                 <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
                 <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
                 <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
+                <button type="button" id="btn-fit-traj-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo" data-i18n="btn_fit_traj_3d" data-i18n-title="btn_fit_traj_title">🎯 Encuadrar trayectoria</button>
               </div>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>

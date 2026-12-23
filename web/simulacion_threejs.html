@@ -3565,6 +3565,7 @@ body[data-theme="light"] .viewport-drop-overlay {
                 <button type="button" id="btn-measure-tool" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Activar herramienta para medir distancias métricas en planta (clic en P1 y clic en P2, con snap automático)" data-i18n="btn_measure">📏 Medir distancia</button>
                 <button type="button" id="btn-clear-measure" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);display:none;" title="Borrar cota medida (Esc)">✕</button>
                 <button type="button" id="btn-fit-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" data-i18n="btn_fit_2d">⊡ Encuadrar 2D</button>
+                <button type="button" id="btn-fit-traj-2d" class="btn btn-sm btn-outline" style="background:rgba(15,23,42,0.85);" title="Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo" data-i18n="btn_fit_traj_2d" data-i18n-title="btn_fit_traj_title">🎯 Encuadrar trayectoria</button>
               </div>
               <span id="measure-result-pill" class="measure-result-floating" style="display:none;"></span>
             </div>
@@ -3582,6 +3583,7 @@ body[data-theme="light"] .viewport-drop-overlay {
                 <button type="button" id="btn-iso-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista isométrica oblicua 3D" data-i18n="btn_iso_3d">📐 Isométrica</button>
                 <button type="button" id="btn-top-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Vista cenital ortogonal 3D" data-i18n="btn_top_3d">🛰️ Cenital</button>
                 <button type="button" id="btn-fit-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" data-i18n="btn_fit_3d">⊡ Encuadrar 3D</button>
+                <button type="button" id="btn-fit-traj-3d" class="btn btn-sm btn-outline" style="background:var(--bg-overlay);" title="Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo" data-i18n="btn_fit_traj_3d" data-i18n-title="btn_fit_traj_title">🎯 Encuadrar trayectoria</button>
               </div>
             </div>
             <div id="container-3d" style="width:100%;height:100%;"></div>
@@ -12905,6 +12907,10 @@ const LOCALES = {
     btn_measure_active: "📏 Medir [Activo]",
     btn_fit_2d: "⊡ Encuadrar 2D",
     btn_fit_3d: "⊡ Encuadrar 3D",
+    btn_fit_traj_2d: "🎯 Encuadrar trayectoria",
+    btn_fit_traj_3d: "🎯 Encuadrar trayectoria",
+    btn_fit_traj_title: "Hacer zoom extensión a las capas de trayectoria y envolvente del vehículo",
+    toast_no_trajectory_to_fit: "No hay ninguna trayectoria o vehículo activo para encuadrar.",
     legend_title: "📋 Leyenda de líneas y barrido",
 
     // Panel de Curvas PK
@@ -13198,6 +13204,10 @@ const LOCALES = {
     btn_measure_active: "📏 Measuring [Active]",
     btn_fit_2d: "⊡ Fit 2D",
     btn_fit_3d: "⊡ Fit 3D",
+    btn_fit_traj_2d: "🎯 Fit trajectory",
+    btn_fit_traj_3d: "🎯 Fit trajectory",
+    btn_fit_traj_title: "Zoom to the extent of the vehicle trajectory and swept envelope layers",
+    toast_no_trajectory_to_fit: "No active vehicle trajectory to zoom to.",
     legend_title: "📋 Legend & Swept Layers",
 
     // PK Curves Panel
@@ -23952,6 +23962,71 @@ class Viewer2D {
     this.render();
   }
 
+  fitToTrajectory() {
+    let minX = +Infinity;
+    let minY = +Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    const addPt = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    };
+
+    if (this.simResult) {
+      if (Array.isArray(this.simResult.states) && this.simResult.states.length > 0) {
+        for (const s of this.simResult.states) {
+          if (s.tractorPolygon) {
+            for (const p of s.tractorPolygon) addPt(p[0], p[1]);
+          }
+          if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+            for (const tr of s.trailers) {
+              for (const p of tr.polygon || []) addPt(p[0], p[1]);
+            }
+          } else if (s.trailerPolygon) {
+            for (const p of s.trailerPolygon) addPt(p[0], p[1]);
+          }
+        }
+      }
+      const envIslands = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+        ? this.simResult.envelopePolygons
+        : (Array.isArray(this.simResult.envelope) && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+      for (const isl of envIslands) {
+        for (const p of isl || []) addPt(p[0], p[1]);
+      }
+      if (this.layers?.margin !== false) {
+        const marginIslands = Array.isArray(this.simResult.marginEnvelopePolygons) && this.simResult.marginEnvelopePolygons.length > 0
+          ? this.simResult.marginEnvelopePolygons
+          : (Array.isArray(this.simResult.marginEnvelope) && this.simResult.marginEnvelope.length >= 3 ? [this.simResult.marginEnvelope] : []);
+        for (const isl of marginIslands) {
+          for (const p of isl || []) addPt(p[0], p[1]);
+        }
+      }
+    }
+
+    for (const wp of this.waypoints || []) {
+      addPt(this._wpX(wp), this._wpY(wp));
+    }
+
+    if (!Number.isFinite(minX)) {
+      return false;
+    }
+
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const pad = Math.max(4, Math.max(rawW, rawH) * 0.14);
+    this.camX = 0.5 * (minX + maxX);
+    this.camY = 0.5 * (minY + maxY);
+    const spanX = Math.max(12, rawW + pad * 2);
+    const spanY = Math.max(12, rawH + pad * 2);
+    this.scale = Math.max(0.02, Math.min(80, Math.min((this.width || 800) / spanX, (this.height || 600) / spanY)));
+    this.render();
+    return true;
+  }
+
   setData({ vehicle, simResult, obstacles, interferenceReport, cadBackgroundEntities, referenceAxes }) {
     this.vehicle = vehicle;
     this.simResult = simResult;
@@ -25944,6 +26019,79 @@ class Viewer3D {
     this.camera.position.set(cx + span * 0.45, span * 0.75, -cy + span * 0.75);
     this.controls.update();
     this.markDirty(15);
+  }
+
+  fitToTrajectory() {
+    if (!this.available) return false;
+    let minX = +Infinity;
+    let minY = +Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    const addPt = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    };
+
+    if (this.simResult) {
+      if (Array.isArray(this.simResult.states) && this.simResult.states.length > 0) {
+        for (const s of this.simResult.states) {
+          if (s.tractorPolygon) {
+            for (const p of s.tractorPolygon) addPt(p[0], p[1]);
+          }
+          if (Array.isArray(s.trailers) && s.trailers.length > 0) {
+            for (const tr of s.trailers) {
+              if (tr.polygon) {
+                for (const p of tr.polygon) addPt(p[0], p[1]);
+              }
+            }
+          } else if (s.trailerPolygon) {
+            for (const p of s.trailerPolygon) addPt(p[0], p[1]);
+          }
+        }
+      }
+      const envIslands = Array.isArray(this.simResult.envelopePolygons) && this.simResult.envelopePolygons.length > 0
+        ? this.simResult.envelopePolygons
+        : (Array.isArray(this.simResult.envelope) && this.simResult.envelope.length >= 3 ? [this.simResult.envelope] : []);
+      for (const isl of envIslands) {
+        for (const p of isl || []) addPt(p[0], p[1]);
+      }
+      if (this.layers?.margin !== false) {
+        const marginIslands = Array.isArray(this.simResult.marginEnvelopePolygons) && this.simResult.marginEnvelopePolygons.length > 0
+          ? this.simResult.marginEnvelopePolygons
+          : (Array.isArray(this.simResult.marginEnvelope) && this.simResult.marginEnvelope.length >= 3 ? [this.simResult.marginEnvelope] : []);
+        for (const isl of marginIslands) {
+          for (const p of isl || []) addPt(p[0], p[1]);
+        }
+      }
+    }
+
+    for (const wp of this.waypoints || []) {
+      const px = Array.isArray(wp) ? wp[0] : (wp?.x ?? NaN);
+      const py = Array.isArray(wp) ? wp[1] : (wp?.y ?? NaN);
+      addPt(px, py);
+    }
+
+    if (!Number.isFinite(minX)) {
+      return false;
+    }
+
+    const cx = 0.5 * (minX + maxX);
+    const cy = 0.5 * (minY + maxY);
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const pad = Math.max(4, Math.max(rawW, rawH) * 0.14);
+    const spanX = Math.max(12, rawW + pad * 2);
+    const spanY = Math.max(12, rawH + pad * 2);
+    const span = Math.max(16, Math.max(spanX, spanY));
+    this.controls.target.set(cx, 0, -cy);
+    this.camera.position.set(cx + span * 0.45, span * 0.75, -cy + span * 0.75);
+    this.controls.update();
+    this.markDirty(15);
+    return true;
   }
 
   _clearGroup(group) {
@@ -28694,9 +28842,25 @@ class SweptPathApp {
     document.getElementById("btn-fit-2d").addEventListener("click", () => {
       this.viewer2D.fitToScene();
     });
+    const btnFitTraj2D = document.getElementById("btn-fit-traj-2d");
+    if (btnFitTraj2D) {
+      btnFitTraj2D.addEventListener("click", () => {
+        if (!this.viewer2D.fitToTrajectory()) {
+          this.showToast(this.i18n.t("toast_no_trajectory_to_fit"), "info", 2600);
+        }
+      });
+    }
     document.getElementById("btn-fit-3d").addEventListener("click", () => {
       this.viewer3D.fitToScene();
     });
+    const btnFitTraj3D = document.getElementById("btn-fit-traj-3d");
+    if (btnFitTraj3D) {
+      btnFitTraj3D.addEventListener("click", () => {
+        if (!this.viewer3D.fitToTrajectory()) {
+          this.showToast(this.i18n.t("toast_no_trajectory_to_fit"), "info", 2600);
+        }
+      });
+    }
 
     // Control de Deshacer / Rehacer (UX-07)
     const btnUndo = document.getElementById("btn-undo");
