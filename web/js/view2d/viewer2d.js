@@ -1912,7 +1912,7 @@ export class Viewer2D {
 
     ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
-    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha"), cx, cy + 4);
+    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) en el panel izquierdo"), cx, cy + 4);
     ctx.fillText(this._t("v2d_empty_step2", "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo"), cx, cy + 25);
     ctx.fillText(this._t("v2d_empty_step3", "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria"), cx, cy + 46);
 

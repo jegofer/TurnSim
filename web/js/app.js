@@ -5822,13 +5822,9 @@ export class SweptPathApp {
       btnConfigPnoa.addEventListener("click", openPnoaModal);
     }
 
-    const btnStage1Pnoa = document.getElementById("btn-stage1-pnoa");
-    if (btnStage1Pnoa) {
-      btnStage1Pnoa.addEventListener("click", () => {
-        this.viewer2D.setPnoaConfig({ enabled: true });
-        syncPnoaButtonState();
-        openPnoaModal();
-      });
+    const btnStage4ConfigPnoa = document.getElementById("btn-stage4-config-pnoa");
+    if (btnStage4ConfigPnoa) {
+      btnStage4ConfigPnoa.addEventListener("click", openPnoaModal);
     }
     if (btnCloseModal) {
       btnCloseModal.addEventListener("click", closePnoaModal);
@@ -6175,8 +6171,8 @@ export class SweptPathApp {
     }
 
     if (btnConfigXyz) btnConfigXyz.addEventListener("click", openXyzModal);
-    const btnStage1Xyz = document.getElementById("btn-stage1-xyz");
-    if (btnStage1Xyz) btnStage1Xyz.addEventListener("click", openXyzModal);
+    const btnStage4ConfigXyz = document.getElementById("btn-stage4-config-xyz");
+    if (btnStage4ConfigXyz) btnStage4ConfigXyz.addEventListener("click", openXyzModal);
     if (btnCloseModal) btnCloseModal.addEventListener("click", closeXyzModal);
 
     if (sliderOpacity && lblOpacity) {

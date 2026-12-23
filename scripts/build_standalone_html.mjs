@@ -289,9 +289,20 @@ ${cssContent}
               <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;" data-i18n="opt1_desc">
                 Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:
               </div>
-              <div style="display:flex;gap:6px;">
-                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_pnoa">🛰️ Ortofoto PNOA</button>
-                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
+              <div class="stage1-basemap-row">
+                <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
+                  <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
+                  <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
+                </div>
+                <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
+                  <button type="button" id="btn-toggle-xyz" class="btn btn-sm" title="Mostrar u ocultar la ortoimagen del Servicio XYZ en el visor" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
+                  <button type="button" id="btn-config-xyz" class="btn btn-sm basemap-gear-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
+                </div>
+              </div>
+              <div class="toponym-search-container stage1-toponym-search" id="toponym-search-container">
+                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar el visor" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
+                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
+                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
               </div>
             </div>
 
@@ -587,8 +598,14 @@ ${cssContent}
                   <label class="layer-check"><input type="checkbox" id="chk-layer-dims" /> <span data-i18n="chk_dims">Cotas y holguras</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> <span data-i18n="chk_axles">Ruedas y kingpin</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> <span data-i18n="chk_grid">Cuadrícula métrica</span></label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
+                  <div class="layer-check-with-cfg">
+                    <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
+                    <button type="button" id="btn-stage4-config-pnoa" class="layer-cfg-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
+                  </div>
+                  <div class="layer-check-with-cfg">
+                    <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
+                    <button type="button" id="btn-stage4-config-xyz" class="layer-cfg-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
+                  </div>
                 </div>
 
                 <!-- Gestor de capas CAD / GeoJSON cargadas (Etapa 4) -->
@@ -757,23 +774,6 @@ ${cssContent}
               <span id="measure-result-pill" class="measure-result-floating" style="display:none;"></span>
             </div>
 
-            <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
-            <div class="basemap-dock" aria-label="Control de mapas base">
-              <span class="basemap-dock-label" data-i18n="lbl_basemaps_dock">Mapas base</span>
-              <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
-                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
-                <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
-              </div>
-              <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
-                <button type="button" id="btn-toggle-xyz" class="btn btn-sm" title="Mostrar u ocultar la ortoimagen del Servicio XYZ en el visor" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
-                <button type="button" id="btn-config-xyz" class="btn btn-sm basemap-gear-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
-              </div>
-              <div class="toponym-search-container" id="toponym-search-container">
-                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar el visor" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
-                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
-                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
-              </div>
-            </div>
             <canvas id="canvas-2d"></canvas>
             <div id="wp-context-menu" class="wp-context-menu" style="display:none;"></div>
           </div>

@@ -1110,31 +1110,22 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
   max-height: calc(100% - 222px);
 }
 
-/* Barra inferior de Mapas Base (PNOA / Servicio XYZ / Buscador OSM) */
-.basemap-dock {
-  position: absolute;
-  bottom: 66px;
-  right: 14px;
+/* Controles de Mapas Base (PNOA / Servicio XYZ / Buscador OSM) en el panel lateral */
+.stage1-basemap-row {
   display: flex;
-  align-items: center;
   gap: 6px;
-  background: var(--bg-overlay);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 5px 8px;
-  box-shadow: var(--shadow-panel);
-  z-index: 20;
-  flex-wrap: wrap;
 }
 
-.basemap-dock-label {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  margin-right: 2px;
-  user-select: none;
+.stage1-basemap-row .basemap-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage1-basemap-row .basemap-group .btn:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .basemap-group {
@@ -1149,7 +1140,7 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
 .basemap-group .btn {
   border: none !important;
   border-radius: 0 !important;
-  padding: 4px 8px;
+  padding: 5px 7px;
   font-size: 11px;
   white-space: nowrap;
   background: transparent !important;
@@ -1169,24 +1160,57 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
 
 .basemap-group .basemap-gear-btn {
   border-left: 1px solid var(--border-color) !important;
-  padding: 4px 6px !important;
+  padding: 5px 6px !important;
   color: var(--text-muted) !important;
+  flex-shrink: 0;
 }
 
 .basemap-group .basemap-gear-btn:hover {
   color: var(--accent-cyan) !important;
 }
 
-.basemap-dock .toponym-dropdown {
-  top: auto;
-  bottom: calc(100% + 6px);
+.layer-check-with-cfg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
 }
 
-/* Buscador Toponímico OpenStreetMap en el Visor 2D */
+.layer-check-with-cfg .layer-check {
+  flex: 1;
+  min-width: 0;
+}
+
+.layer-cfg-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 1px 4px;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1.2;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.layer-cfg-btn:hover {
+  color: var(--accent-cyan);
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+/* Buscador Toponímico OpenStreetMap en Etapa 1 */
 .toponym-search-container {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  width: 100%;
+}
+
+.stage1-toponym-search {
+  margin-top: 8px;
 }
 
 .toponym-input {
@@ -1195,11 +1219,11 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
   border-radius: 4px;
   color: var(--text-main);
   font-size: 11px;
-  padding: 4px 22px 4px 8px;
-  width: 175px;
-  height: 26px;
+  padding: 5px 24px 5px 8px;
+  width: 100%;
+  height: 28px;
   box-sizing: border-box;
-  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .toponym-input::placeholder {
@@ -1210,7 +1234,6 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
 .toponym-input:focus {
   outline: none;
   border-color: var(--accent-cyan);
-  width: 250px;
   box-shadow: 0 0 0 2px var(--accent-soft);
   background: var(--bg-input);
 }
@@ -1234,9 +1257,10 @@ body[data-theme="light"] .analysis-status-pill.status-CLEAR {
 .toponym-dropdown {
   position: absolute;
   top: calc(100% + 4px);
+  left: 0;
   right: 0;
-  width: 340px;
-  max-height: 270px;
+  width: 100%;
+  max-height: 240px;
   overflow-y: auto;
   background: var(--bg-panel);
   border: 1px solid var(--border-color);
@@ -1740,10 +1764,6 @@ details.viewport-legend:not([open]) > summary::after {
   flex-direction: column;
   transition: transform 0.2s ease, opacity 0.2s ease;
   overflow: hidden;
-}
-
-.workspace-main.curves-open .basemap-dock {
-  bottom: 12px;
 }
 
 .workspace-main.curves-open details.viewport-legend {
@@ -2647,7 +2667,6 @@ select:disabled,
 .drawer-header,
 .pane-toolbar,
 .floating-view-hud,
-.basemap-dock,
 .bottom-timeline-bar,
 .cad-statusbar,
 .btn,
@@ -3008,9 +3027,20 @@ body[data-theme="light"] .layer-mixed-warning {
               <div style="font-size:11px;color:var(--text-secondary);line-height:1.4;margin-bottom:8px;" data-i18n="opt1_desc">
                 Si no dispones de archivo DXF o GeoJSON, activa una ortofoto aérea para trazar directamente encima:
               </div>
-              <div style="display:flex;gap:6px;">
-                <button type="button" id="btn-stage1-pnoa" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_pnoa">🛰️ Ortofoto PNOA</button>
-                <button type="button" id="btn-stage1-xyz" class="btn btn-outline btn-sm" style="flex:1;" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
+              <div class="stage1-basemap-row">
+                <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
+                  <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
+                  <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
+                </div>
+                <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
+                  <button type="button" id="btn-toggle-xyz" class="btn btn-sm" title="Mostrar u ocultar la ortoimagen del Servicio XYZ en el visor" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
+                  <button type="button" id="btn-config-xyz" class="btn btn-sm basemap-gear-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
+                </div>
+              </div>
+              <div class="toponym-search-container stage1-toponym-search" id="toponym-search-container">
+                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar el visor" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
+                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
+                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
               </div>
             </div>
 
@@ -3306,8 +3336,14 @@ body[data-theme="light"] .layer-mixed-warning {
                   <label class="layer-check"><input type="checkbox" id="chk-layer-dims" /> <span data-i18n="chk_dims">Cotas y holguras</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-axles" checked /> <span data-i18n="chk_axles">Ruedas y kingpin</span></label>
                   <label class="layer-check"><input type="checkbox" id="chk-layer-grid" checked /> <span data-i18n="chk_grid">Cuadrícula métrica</span></label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
-                  <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
+                  <div class="layer-check-with-cfg">
+                    <label class="layer-check"><input type="checkbox" id="chk-layer-pnoa" /> <span data-i18n="chk_pnoa">🛰️ Ortofoto PNOA (IGN)</span></label>
+                    <button type="button" id="btn-stage4-config-pnoa" class="layer-cfg-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
+                  </div>
+                  <div class="layer-check-with-cfg">
+                    <label class="layer-check"><input type="checkbox" id="chk-layer-xyz" /> <span data-i18n="chk_xyz">🛰️ Servicio XYZ</span></label>
+                    <button type="button" id="btn-stage4-config-xyz" class="layer-cfg-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
+                  </div>
                 </div>
 
                 <!-- Gestor de capas CAD / GeoJSON cargadas (Etapa 4) -->
@@ -3476,23 +3512,6 @@ body[data-theme="light"] .layer-mixed-warning {
               <span id="measure-result-pill" class="measure-result-floating" style="display:none;"></span>
             </div>
 
-            <!-- Barra inferior derecha de Mapas Base y Buscador Toponímico -->
-            <div class="basemap-dock" aria-label="Control de mapas base">
-              <span class="basemap-dock-label" data-i18n="lbl_basemaps_dock">Mapas base</span>
-              <div class="basemap-group" title="Ortofotografía oficial PNOA (IGN)">
-                <button type="button" id="btn-toggle-pnoa" class="btn btn-sm" title="Mostrar u ocultar la ortofoto PNOA en el visor" data-i18n="btn_toggle_pnoa">🛰️ PNOA</button>
-                <button type="button" id="btn-config-pnoa" class="btn btn-sm basemap-gear-btn" title="Configurar ubicación y opacidad de PNOA">⚙️</button>
-              </div>
-              <div class="basemap-group" title="Ortoimagen externa por Servicio XYZ / TMS">
-                <button type="button" id="btn-toggle-xyz" class="btn btn-sm" title="Mostrar u ocultar la ortoimagen del Servicio XYZ en el visor" data-i18n="btn_toggle_xyz">🛰️ Servicio XYZ</button>
-                <button type="button" id="btn-config-xyz" class="btn btn-sm basemap-gear-btn" title="Configurar URL, token y parámetros del Servicio XYZ">⚙️</button>
-              </div>
-              <div class="toponym-search-container" id="toponym-search-container">
-                <input type="text" id="inp-viewer-toponym" class="toponym-input" placeholder="🔍 Buscar lugar en España (OSM)..." title="Buscar municipios, calles, glorietas o carreteras en España (OpenStreetMap) y centrar el visor" data-i18n-placeholder="placeholder_toponym_search" data-i18n-title="toponym_search_title" autocomplete="off" spellcheck="false" />
-                <button type="button" id="btn-clear-toponym" class="btn-clear-toponym" title="Limpiar búsqueda" style="display:none;">✕</button>
-                <div id="toponym-dropdown-results" class="toponym-dropdown"></div>
-              </div>
-            </div>
             <canvas id="canvas-2d"></canvas>
             <div id="wp-context-menu" class="wp-context-menu" style="display:none;"></div>
           </div>
@@ -12872,7 +12891,7 @@ const LOCALES = {
     v2d_calculating_sub: "Integrando cinemática RK4 y discretización geométrica...",
     v2d_empty_title: "Simulador de trayectorias de barrido TurnSim",
     v2d_empty_sub: "¿Cómo empezar? Elige cualquiera de estas opciones:",
-    v2d_empty_step1: "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha",
+    v2d_empty_step1: "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) en el panel izquierdo",
     v2d_empty_step2: "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo",
     v2d_empty_step3: "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria",
     v2d_dmin_prefix: "d_mín",
@@ -13162,7 +13181,7 @@ const LOCALES = {
     v2d_calculating_sub: "Integrating RK4 kinematics and geometric discretization...",
     v2d_empty_title: "TurnSim Swept Path Simulator",
     v2d_empty_sub: "How to start? Choose any of these options:",
-    v2d_empty_step1: "1. 🛰️ Enable a basemap (PNOA or XYZ Service) at the bottom right",
+    v2d_empty_step1: "1. 🛰️ Enable a basemap (PNOA or XYZ Service) in the left panel",
     v2d_empty_step2: "2. 📂 Or load a CAD (.DXF) / GIS (.GeoJSON) plan on the left panel",
     v2d_empty_step3: "3. ✏️ Click «Trace Route» above to draw the trajectory",
     v2d_dmin_prefix: "d_min",
@@ -24741,7 +24760,7 @@ class Viewer2D {
 
     ctx.font = "400 11.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
-    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) abajo a la derecha"), cx, cy + 4);
+    ctx.fillText(this._t("v2d_empty_step1", "1. 🛰️ Activa un mapa base (PNOA o Servicio XYZ) en el panel izquierdo"), cx, cy + 4);
     ctx.fillText(this._t("v2d_empty_step2", "2. 📂 O carga un plano CAD (.DXF) / cartografía (.GeoJSON) en el panel izquierdo"), cx, cy + 25);
     ctx.fillText(this._t("v2d_empty_step3", "3. ✏️ Pulsa «Trazar/Editar ruta» arriba para dibujar la trayectoria"), cx, cy + 46);
 
@@ -32614,13 +32633,9 @@ class SweptPathApp {
       btnConfigPnoa.addEventListener("click", openPnoaModal);
     }
 
-    const btnStage1Pnoa = document.getElementById("btn-stage1-pnoa");
-    if (btnStage1Pnoa) {
-      btnStage1Pnoa.addEventListener("click", () => {
-        this.viewer2D.setPnoaConfig({ enabled: true });
-        syncPnoaButtonState();
-        openPnoaModal();
-      });
+    const btnStage4ConfigPnoa = document.getElementById("btn-stage4-config-pnoa");
+    if (btnStage4ConfigPnoa) {
+      btnStage4ConfigPnoa.addEventListener("click", openPnoaModal);
     }
     if (btnCloseModal) {
       btnCloseModal.addEventListener("click", closePnoaModal);
@@ -32967,8 +32982,8 @@ class SweptPathApp {
     }
 
     if (btnConfigXyz) btnConfigXyz.addEventListener("click", openXyzModal);
-    const btnStage1Xyz = document.getElementById("btn-stage1-xyz");
-    if (btnStage1Xyz) btnStage1Xyz.addEventListener("click", openXyzModal);
+    const btnStage4ConfigXyz = document.getElementById("btn-stage4-config-xyz");
+    if (btnStage4ConfigXyz) btnStage4ConfigXyz.addEventListener("click", openXyzModal);
     if (btnCloseModal) btnCloseModal.addEventListener("click", closeXyzModal);
 
     if (sliderOpacity && lblOpacity) {
